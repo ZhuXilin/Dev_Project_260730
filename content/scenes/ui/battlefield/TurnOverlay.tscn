@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://bivdtthdqgj4k"]
 
-[ext_resource type="StyleBox" path="res://content/resource/stylebox/8bit_style_box_info.tres" id="1_info"]
+[ext_resource type="StyleBox" uid="uid://dtxyxl2vad7xo" path="res://content/resource/stylebox/8bit_style_box_info.tres" id="1_info"]
 
 [node name="TurnLayer" type="CanvasLayer" unique_id=1116661714]
 
@@ -10,9 +10,9 @@ anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_left = 112.0
-offset_top = 100.0
+offset_top = 94.0
 offset_right = -112.0
-offset_bottom = -100.0
+offset_bottom = -110.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2

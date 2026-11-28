@@ -147,6 +147,10 @@ func _build_unit_card(unit_idx: int) -> PanelContainer:
 	status_lb.add_theme_font_size_override("font_size", 7)
 	status_lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status_lb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# ★ 预留固定高度承载状态信息（可转职1行 / 转职后2行 / 超级化3行）。
+	#   三张卡片等高 → 卡片下方的献祭按钮横向对齐在同一条线，
+	#   不会因为某个单位转职后信息变多行而把它的按钮往下挤。
+	status_lb.custom_minimum_size = Vector2(0, 32)
 	vbox.add_child(status_lb)
 
 	if unit.advanced_class != "":
@@ -410,26 +414,28 @@ func _make_picker_panel(unit : UnitData, branches : Array) -> Control:
 		sprite_wrapper.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		col.add_child(sprite_wrapper)
 
-		# ★ 恢复为读取序列帧动画（局内图标）
+		# ★ 恢复为读取序列帧动画（局内图标）——统一染成我方主色（Config 色彩参数）
 		var texture_rect = null
 		if adv.sprite_frames_path != "" and ResourceLoader.exists(adv.sprite_frames_path):
 			var frames = load(adv.sprite_frames_path) as SpriteFrames
 			if frames and frames.has_animation("idle"):
+				# ★ 整份染色并缓存，逐帧切换都用染色后的纹理
+				var tinted_frames : SpriteFrames = Config.get_tinted_frames(frames, 0)
 				texture_rect = TextureRect.new()
 				texture_rect.custom_minimum_size = Vector2(32, 32)
 				texture_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 				texture_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 				texture_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-				
+
 				# 初始帧
-				texture_rect.texture = frames.get_frame_texture("idle", 0)
-				
+				texture_rect.texture = tinted_frames.get_frame_texture("idle", 0)
+
 				# 加入动画循环逻辑
 				var timer := Timer.new()
 				timer.wait_time = 0.25
 				timer.autostart = true
 				texture_rect.add_child(timer)
-				var frame_count := frames.get_frame_count("idle")
+				var frame_count := tinted_frames.get_frame_count("idle")
 				var idx := {"value": 0}
 				timer.timeout.connect(func():
 					# ★ v6.72aj：不用裸 return——GDScript 把它算进外层
@@ -437,7 +443,7 @@ func _make_picker_panel(unit : UnitData, branches : Array) -> Control:
 					#   "Not all code paths return a value"（337,1）。
 					if is_instance_valid(texture_rect):
 						idx["value"] = (idx["value"] + 1) % frame_count
-						var t = frames.get_frame_texture("idle", idx["value"])
+						var t = tinted_frames.get_frame_texture("idle", idx["value"])
 						if t: texture_rect.texture = t
 				)
 		
@@ -703,7 +709,8 @@ func _load_sprite_into(sprite: AnimatedSprite2D, path: String):
 	if not frames:
 		sprite.visible = false
 		return
-	sprite.sprite_frames = frames
+	# ★ 转职演出统一染成我方主色（与战场一致的 Config 参数）
+	sprite.sprite_frames = Config.get_tinted_frames(frames, 0)
 	sprite.visible = true
 	if frames.has_animation("idle"):
 		sprite.play("idle")

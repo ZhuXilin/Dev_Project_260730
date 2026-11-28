@@ -17,6 +17,7 @@ var _is_smooth_moving : bool = false
 # ★ 新增：记录上次平滑移动的目标，重复调用时避免 kill/rebuild
 var _last_smooth_target : Vector2 = Vector2.INF
 var _last_smooth_duration : float = -1.0
+var _last_smooth_ignore_time_scale : bool = false
 
 
 func _ready():
@@ -161,23 +162,28 @@ func _snap_to_grid(pos: Vector2) -> Vector2:
 	return Vector2(round(pos.x / grid_size) * grid_size, round(pos.y / grid_size) * grid_size)
 
 
-func smooth_move_to(target: Vector2, duration: float, restore_follow_mouse: bool = false):
+func smooth_move_to(target: Vector2, duration: float, restore_follow_mouse: bool = false, ignore_time_scale: bool = false):
 	target = _snap_to_grid(target)
 	target = _clamp_camera(target)
 
 	# ★ 目标相同且 tween 还在跑 → 跳过重启（连续滚轮切换时避免反复 kill/create）
 	if target == _last_smooth_target \
 			and is_equal_approx(duration, _last_smooth_duration) \
+			and ignore_time_scale == _last_smooth_ignore_time_scale \
 			and smooth_tween and smooth_tween.is_valid():
 		return
 
 	_last_smooth_target = target
 	_last_smooth_duration = duration
+	_last_smooth_ignore_time_scale = ignore_time_scale
 
 	if smooth_tween and smooth_tween.is_valid():
 		smooth_tween.kill()
 	_is_smooth_moving = true
 	smooth_tween = create_tween()
+	# ★ 回合切换等界面演出传 true：相机平移不被游戏倍速加速/减速
+	if ignore_time_scale:
+		smooth_tween.set_ignore_time_scale(true)
 	smooth_tween.tween_property(self, "global_position", target, duration).set_ease(Tween.EASE_IN_OUT)
 	smooth_tween.tween_callback(func():
 		_is_smooth_moving = false
@@ -195,6 +201,7 @@ func cancel_smooth_move():
 	_is_smooth_moving = false
 	_last_smooth_target = Vector2.INF
 	_last_smooth_duration = -1.0
+	_last_smooth_ignore_time_scale = false
 	follow_mouse()
 
 

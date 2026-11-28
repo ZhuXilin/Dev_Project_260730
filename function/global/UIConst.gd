@@ -43,6 +43,18 @@ static func style_button(btn: Button) -> void:
 		btn.add_theme_stylebox_override(state, sb)
 
 
+## 纯文字按钮（战场 Setting 菜单 / 队伍查看）：无底图无边框，hover 只轻微提亮字色。
+## normal 用 StyleBoxEmpty，UIButtonManager 会据此跳过，不会把通用按钮皮肤套回来。
+static func style_plain_button(btn: Button, base_color: Color = Color(0.78, 0.78, 0.8, 1)) -> void:
+	var empty := StyleBoxEmpty.new()
+	for state in ["normal", "pressed", "hover", "disabled", "focus"]:
+		btn.add_theme_stylebox_override(state, empty)
+	btn.add_theme_color_override("font_color", base_color)
+	btn.add_theme_color_override("font_hover_color", base_color.lightened(0.2))
+	btn.add_theme_color_override("font_pressed_color", base_color)
+	btn.add_theme_color_override("font_disabled_color", Color(0.45, 0.45, 0.48, 1))
+
+
 # ============================================================
 #  UI 动画 / 计时时长（秒）
 # ============================================================

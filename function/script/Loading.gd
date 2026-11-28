@@ -17,7 +17,8 @@ func _ready():
 	# 这样纯黑遮罩从上往下退开时，连同黑色背景和白色文字，会像是同一层被扫开
 	PanelRevealer.show_panel(self, 0.35, Color(0, 0, 0, 1))
 
-	timer.start(2.0)
+	# ★ 等待时长由 Loading.tscn 的 Timer.wait_time 配置，代码不再硬编码覆盖（项目约定）
+	timer.start()
 	timer.timeout.connect(_on_timer_timeout)
 
 

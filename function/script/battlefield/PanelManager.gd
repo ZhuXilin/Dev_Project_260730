@@ -132,9 +132,12 @@ func refresh_team_view() -> void:
 				elif frames.has_animation("idle"):
 					icon_texture = frames.get_frame_texture("idle", 0)
 			if icon_texture:
-				var cache_key : String = "%s|%s" % [
+				# ★ 统一染成我方主色（Config 色彩参数）——队伍视图只显示我方存活单位
+				icon_texture = Config.get_tinted_texture(icon_texture, unit.unit_stats.team_id)
+				var cache_key : String = "%s|%s|%d" % [
 					unit.unit_stats.unit_name,
-					unit.unit_stats.override_sprite_path
+					unit.unit_stats.override_sprite_path,
+					unit.unit_stats.team_id
 				]
 				if not _unit_icon_cache.has(cache_key):
 					var image = icon_texture.get_image()
@@ -166,10 +169,12 @@ func refresh_team_view() -> void:
 			var talent_line = format_unit_talents(unit)
 			if talent_line != "":
 				btn.text += "  [ " + talent_line + " ]"
-			btn.add_theme_font_size_override("font_size", UIConst.BUTTON_FONT_SIZE)   # ★ v6.72 统一按钮字号
+			btn.add_theme_font_size_override("font_size", UIConst.BUTTON_FONT_SIZE)
 			btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			if color != Color.WHITE:
-				btn.add_theme_color_override("font_color", color)
+			# ★ 队伍查看是菜单行：无底图无边框，hover 轻微提亮字色；
+			#   已攻击/已待机的状态色保留为常态字色
+			var base_color : Color = color if color != Color.WHITE else Color(0.78, 0.78, 0.8, 1)
+			UIConst.style_plain_button(btn, base_color)
 			btn.pressed.connect(on_team_member_selected.bind(unit))
 			_bf.team_view_container.add_child(btn)
 

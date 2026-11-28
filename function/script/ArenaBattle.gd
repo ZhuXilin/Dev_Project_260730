@@ -197,18 +197,19 @@ func _setup_unit_sprite(sprite: AnimatedSprite2D, unit_data: UnitData, team_id: 
 func _apply_team_shader(sprite: AnimatedSprite2D, team_id: int) -> ShaderMaterial:
 	var path = Config.PATHS.SHADER_REPLACE_COLOR
 	if not ResourceLoader.exists(path):
-		sprite.modulate = Globals.get_team_color(team_id, true)
+		sprite.modulate = Config.get_team_color(team_id, true)
 		return null
 	var shader = load(path) as Shader
 	if not shader:
-		sprite.modulate = Globals.get_team_color(team_id, true)
+		sprite.modulate = Config.get_team_color(team_id, true)
 		return null
 
+	# ★ 与战场/地图摆放同一组 Config 色彩参数（主色+副色）
 	var mat = ShaderMaterial.new()
 	mat.shader = shader
-	mat.set_shader_parameter("target_color_1", Globals.TARGET_COLOR_1)
-	mat.set_shader_parameter("target_color_2", Globals.TARGET_COLOR_2)
-	var colors = Globals.TEAM_COLORS.get(team_id, Globals.TEAM_COLORS[0])
+	mat.set_shader_parameter("target_color_1", Config.SPRITESHEET_TARGET["primary"])
+	mat.set_shader_parameter("target_color_2", Config.SPRITESHEET_TARGET["secondary"])
+	var colors : Dictionary = Config.get_team_colors(team_id)
 	mat.set_shader_parameter("assign_color_1", colors["primary"])
 	mat.set_shader_parameter("assign_color_2", colors["secondary"])
 	mat.set_shader_parameter("hit_offset_amount", Vector2.ZERO)

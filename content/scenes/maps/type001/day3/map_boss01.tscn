@@ -89,3 +89,6 @@ metadata/_custom_type_script = "uid://cjvddjaj43chx"
 
 [node name="VictoryObjectiveTrigger" type="Node2D" parent="."]
 script = ExtResource("99_vicobj")
+objective_type = 3
+objective_params = {}
+allow_dynamic_objective = false

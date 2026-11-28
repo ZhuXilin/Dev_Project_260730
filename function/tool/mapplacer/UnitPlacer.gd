@@ -509,14 +509,14 @@ func _apply_shader_to_sprite(sprite: CanvasItem, team_id: int):
 	if not sprite: return
 	var shader = preload(Config.PATHS.SHADER_REPLACE_COLOR) as Shader
 	if not shader:
-		var color = Color(0.1216, 0.2196, 0.9373) if team_id == 0 else Color(0.8784, 0.0, 0.3725)
-		sprite.modulate = color
+		sprite.modulate = Config.get_team_color(team_id, true)
 		return
+	# ★ 与战场/竞技场同一组 Config 色彩参数（主色+副色）
 	var mat = ShaderMaterial.new()
 	mat.shader = shader
-	mat.set_shader_parameter("target_color_1", Globals.TARGET_COLOR_1)
-	mat.set_shader_parameter("target_color_2", Globals.TARGET_COLOR_2)
-	var colors = Globals.TEAM_COLORS.get(team_id, Globals.TEAM_COLORS[0])
+	mat.set_shader_parameter("target_color_1", Config.SPRITESHEET_TARGET["primary"])
+	mat.set_shader_parameter("target_color_2", Config.SPRITESHEET_TARGET["secondary"])
+	var colors : Dictionary = Config.get_team_colors(team_id)
 	mat.set_shader_parameter("assign_color_1", colors["primary"])
 	mat.set_shader_parameter("assign_color_2", colors["secondary"])
 	sprite.material = mat

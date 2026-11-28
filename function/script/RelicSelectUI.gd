@@ -97,7 +97,9 @@ func _build_candidates():
 		desc_label.add_theme_font_size_override("font_size", 6)
 		desc_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		desc_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		desc_label.custom_minimum_size = Vector2(100, 0)
+		# ★ 预留固定高度承载描述（1~5 行不等）：三张候选卡片等高，
+		#   下方「选择」按钮横向对齐在同一条线，不会因某条描述变长而被往下挤。
+		desc_label.custom_minimum_size = Vector2(100, 44)
 		vbox.add_child(desc_label)
 
 		var btn = Button.new()

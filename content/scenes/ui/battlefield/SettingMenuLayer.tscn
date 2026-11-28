@@ -2,6 +2,7 @@
 
 [ext_resource type="StyleBox" uid="uid://6qbsaxkfwg3o" path="res://content/resource/stylebox/8bit_style_box_texture.tres" id="1_style"]
 [ext_resource type="Script" uid="uid://d0m4rrsfv7ll3" path="res://function/script/SettingMenu.gd" id="2_menu"]
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_plain"]
 
 [node name="SettingMenuLayer" type="CanvasLayer" unique_id=1745572386]
 
@@ -82,3 +83,12 @@ text = "画面尺寸"
 layout_mode = 2
 size_flags_vertical = 3
 theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.78, 0.78, 0.8, 1)
+theme_override_colors/font_hover_color = Color(0.98, 0.98, 1.0, 1)
+theme_override_colors/font_pressed_color = Color(0.78, 0.78, 0.8, 1)
+theme_override_colors/font_disabled_color = Color(0.45, 0.45, 0.48, 1)
+theme_override_styles/normal = SubResource("StyleBoxEmpty_plain")
+theme_override_styles/pressed = SubResource("StyleBoxEmpty_plain")
+theme_override_styles/hover = SubResource("StyleBoxEmpty_plain")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_plain")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_plain")

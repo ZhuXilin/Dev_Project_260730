@@ -1,10 +1,12 @@
 shader_type canvas_item;
 
 // ---- 颜色替换 ----
+// 默认值与 Config.gd  SPRITESHEET_TARGET / SPRITESHEET_TEAM_COLORS 保持一致
+// 全部运行时调用点都会显式 set_shader_parameter 覆盖，此处仅作编辑器预览兜底
 uniform vec3 target_color_1 : source_color = vec3(0.1216, 0.2196, 0.9373);
 uniform vec3 target_color_2 : source_color = vec3(1.0, 0.7490, 0.6863);
-uniform vec3 assign_color_1 : source_color = vec3(0.8784, 0.0, 0.3725);
-uniform vec3 assign_color_2 : source_color = vec3(1.0, 0.6549, 0.7529);
+uniform vec3 assign_color_1 : source_color = vec3(0.0706, 0.2039, 0.5294); // 我方主色 #123487
+uniform vec3 assign_color_2 : source_color = vec3(0.9137, 0.8118, 0.8196); // 我方副色 #e9cfd1（高亮偏白）
 uniform float tolerance : hint_range(0.0, 0.5) = 0.05;
 
 // ---- 受击效果 ----
@@ -37,7 +39,7 @@ void fragment() {
     float final_alpha = tex_color.a;
     vec2 texel_size = 1.0 / vec2(textureSize(TEXTURE, 0));
 
-    // ---- 颜色替换（半透明边缘也替换）----
+    // ---- 颜色替换（半透明边缘也替换；黑色不命中源色容差，天然保留）----
     if (final_alpha > 0.05) {
         if (distance(pixel_color, target_color_1) < tolerance) {
             final_color = assign_color_1;

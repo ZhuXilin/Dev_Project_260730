@@ -24,6 +24,7 @@ func _register_all():
 		preload("res://function/tool/checker/plugins/MapSceneTestPlugin.gd"),
 		preload("res://function/tool/checker/plugins/SkillRollTestPlugin.gd"),
 		preload("res://function/tool/checker/plugins/ArmorRollTestPlugin.gd"),
+		preload("res://function/tool/checker/plugins/UIComponentTestPlugin.gd"),
 	]
 	for s in plugin_scripts:
 		var p = s.new()

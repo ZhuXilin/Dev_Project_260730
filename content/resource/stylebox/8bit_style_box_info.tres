@@ -1,17 +1,15 @@
-[gd_resource type="StyleBoxTexture" format=3]
+[gd_resource type="StyleBoxTexture" format=3 uid="uid://dtxyxl2vad7xo"]
 
 [ext_resource type="Texture2D" uid="uid://de28wb1tmongf" path="res://content/images/ui/element/8bit_frame_info.png" id="1_info"]
 
 [resource]
-content_margin_left = 30.0
-content_margin_top = 12.0
-content_margin_right = 30.0
+content_margin_left = 18.0
+content_margin_top = 10.0
+content_margin_right = 18.0
 content_margin_bottom = 10.0
 texture = ExtResource("1_info")
-texture_margin_left = 34.0
-texture_margin_top = 14.0
-texture_margin_right = 34.0
-texture_margin_bottom = 12.0
-axis_stretch_horizontal = 1
-axis_stretch_vertical = 1
-region_rect = Rect2(0, 0, 92, 46)
+texture_margin_left = 20.0
+texture_margin_top = 11.0
+texture_margin_right = 20.0
+texture_margin_bottom = 11.0
+region_rect = Rect2(0, 0, 72, 36)

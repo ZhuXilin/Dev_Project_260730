@@ -202,9 +202,14 @@ func _make_shop_cell(idx: int, e: Dictionary) -> VBoxContainer:
 	if not sold_out:
 		btn.set_meta("slot_type", "relic_shop_item")
 		btn.set_meta("shop_candidate_idx", idx)
-	btn.tooltip_text = "已购买（空槽）" if sold_out else "%s\n%s\n%d G\n拖到%s槽购买" % [
-		str(d.get("name", "?")), str(d.get("description", "")), int(e.get("price", 0)),
-		"防具遗物" if is_roll else "团队遗物"]
+	# ★ 悬停信息改走左侧 DetailZone 信息面板（不再用 Godot 原生 tooltip 浮动框）：
+	#   左侧面板由 _detail 统一渲染，且主场景 _input 已支持右键切换「玩法 / 叙事」信息。
+	#   这里只连悬停信号；售罄空格不连（没有可展示的遗物）。
+	btn.tooltip_text = ""
+	if not sold_out and str(e.get("relic_id", "")) != "":
+		var rid : String = str(e.get("relic_id", ""))
+		btn.mouse_entered.connect(panel._on_relic_hover_entered.bind(rid))
+		btn.mouse_exited.connect(panel._on_relic_hover_exited)
 	# 保留点击购买作后备
 	if not sold_out:
 		btn.pressed.connect(_on_buy.bind(idx))

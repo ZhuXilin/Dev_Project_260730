@@ -10,18 +10,11 @@ const DEFAULT_SCALE : int = 4 # ★ 修改为 4 倍
 
 const DISPLAY_CONFIG_PATH : String = "user://display.cfg" # ★ 窗口配置独立保存
 
-const TARGET_COLOR_1 = Color(0.1216, 0.2196, 0.9373)
-const TARGET_COLOR_2 = Color(1.0, 0.7490, 0.6863)
-
-const TEAM_COLORS = {
-	0: { "primary": Color(0.1216, 0.2196, 0.9373), "secondary": Color(1.0, 0.7490, 0.6863) },
-	1: { "primary": Color(0.8784, 0.0, 0.3725),   "secondary": Color(1.0, 0.6549, 0.7529) }
-}
-
-const GRAY_COLORS = {
-	"primary": Color(0.4980, 0.0431, 0.0),
-	"secondary": Color(1.0, 0.6078, 0.2314)
-}
+# ★ 单位 spritesheet 色彩统一从 Config 读取（唯一真源），此处仅保留别名兼容旧调用
+const TARGET_COLOR_1 = Config.SPRITESHEET_TARGET["primary"]
+const TARGET_COLOR_2 = Config.SPRITESHEET_TARGET["secondary"]
+const TEAM_COLORS = Config.SPRITESHEET_TEAM_COLORS
+const GRAY_COLORS = Config.SPRITESHEET_GRAY
 
 var music_volume : float = 0.2
 var sound_volume : float = 0.2
@@ -170,8 +163,7 @@ func reset_all_game_state():
 
 
 func get_team_color(team_id: int, primary: bool = true) -> Color:
-	var colors = TEAM_COLORS.get(team_id, TEAM_COLORS[0])
-	return colors["primary"] if primary else colors["secondary"]
+	return Config.get_team_color(team_id, primary)
 
 
 func get_gray_color(primary: bool = true) -> Color:

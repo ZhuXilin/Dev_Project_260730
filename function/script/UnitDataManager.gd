@@ -293,14 +293,17 @@ static func get_sprite_frames(unit_name: String) -> SpriteFrames:
 			return sf
 	return null
 
-static func get_idle_texture(unit_name: String) -> Texture2D:
-	var key := normalize_unit_key(unit_name)
+## ★ 单位 UI 里显示的 spritesheet 统一染成我方主色（Config.SPRITESHEET_TEAM_COLORS[0]）
+## 缓存 key 带 team_id，将来若需显示敌方单位可直接传参
+static func get_idle_texture(unit_name: String, team_id: int = 0) -> Texture2D:
+	var key := "%s|%d" % [normalize_unit_key(unit_name), team_id]
 	if _idle_texture_cache.has(key): return _idle_texture_cache[key]
-	var sf = get_sprite_frames(key)
+	var sf = get_sprite_frames(unit_name)
 	if sf and sf.has_animation("idle") and sf.get_frame_count("idle") > 0:
 		var tex = sf.get_frame_texture("idle", 0)
-		_idle_texture_cache[key] = tex
-		return tex
+		var tinted : Texture2D = Config.get_tinted_texture(tex, team_id)
+		_idle_texture_cache[key] = tinted
+		return tinted
 	return null
 
 
@@ -310,10 +313,12 @@ static func get_empowered_idle_texture() -> Texture2D:
 	if _empowered_idle_texture != null: return _empowered_idle_texture
 	var sf := load(EMPOWERED_FRAMES_PATH) as SpriteFrames
 	if sf and sf.has_animation("idle") and sf.get_frame_count("idle") > 0:
-		_empowered_idle_texture = sf.get_frame_texture("idle", 0)
+		# ★ 统一染成我方主色（源色不匹配时原样保留，不影响专属配色）
+		_empowered_idle_texture = Config.get_tinted_texture(sf.get_frame_texture("idle", 0), 0)
 	return _empowered_idle_texture
 
-static func create_idle_texture_rect(unit_name: String, icon_size: Vector2 = Vector2(32, 32), override_path: String = "") -> TextureRect:
+## ★ 统一染色：用 Config 的队伍色把 spritesheet 源色换掉（默认我方 team 0）
+static func create_idle_texture_rect(unit_name: String, icon_size: Vector2 = Vector2(32, 32), override_path: String = "", team_id: int = 0) -> TextureRect:
 	var rect := TextureRect.new()
 	rect.custom_minimum_size = icon_size
 	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -327,17 +332,19 @@ static func create_idle_texture_rect(unit_name: String, icon_size: Vector2 = Vec
 		sf = get_sprite_frames(unit_name)
 
 	if sf and sf.has_animation("idle") and sf.get_frame_count("idle") > 0:
-		rect.texture = sf.get_frame_texture("idle", 0)
+		# ★ 整份 SpriteFrames 一次性染色并缓存，逐帧切换时直接取染色后的纹理
+		var tinted_frames : SpriteFrames = Config.get_tinted_frames(sf, team_id)
+		rect.texture = tinted_frames.get_frame_texture("idle", 0)
 		var timer := Timer.new()
 		timer.wait_time = 0.25
 		timer.autostart = true
 		rect.add_child(timer)
-		var frame_count := sf.get_frame_count("idle")
+		var frame_count := tinted_frames.get_frame_count("idle")
 		var idx := {"value": 0}
 		timer.timeout.connect(func():
 			if not is_instance_valid(rect): return
 			idx["value"] = (idx["value"] + 1) % frame_count
-			var t = sf.get_frame_texture("idle", idx["value"])
+			var t = tinted_frames.get_frame_texture("idle", idx["value"])
 			if t: rect.texture = t
 		)
 	else:

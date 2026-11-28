@@ -79,3 +79,109 @@ const PATHS : Dictionary = {
 	# 图片 / 纹理
 	"CURSOR_TEXTURE":       "res://content/images/system/cursor_001.png",
 }
+
+# ============================================================
+#  单位 spritesheet 统一色彩配置 —— 全游戏唯一真源
+#  战场 / 竞技场 / 地图摆放 / 各 UI 界面全部读这一组
+#  team_id: 0 = 我方(PLAYER)，1 = 敌方(ENEMY)
+# ============================================================
+
+## spritesheet 原图待替换的源色（亮蓝主色 + 肉色辅色）
+## shader 实时替换与像素级染色两条路径共用同一组源色与容差
+const SPRITESHEET_TARGET := {
+	"primary":   Color(0.1216, 0.2196, 0.9373), # #1F38EF 原图亮蓝
+	"secondary": Color(1.0,    0.7490, 0.6863), # #FFBFAF 原图肉色
+	"tolerance": 0.05,
+}
+
+## 敌我各一组 spritesheet 显示色
+## secondary = 高亮偏白部分；黑色（描边/轮廓）不命中源色匹配，天然保持原样
+const SPRITESHEET_TEAM_COLORS := {
+	0: { "primary": Color(0.0706, 0.2039, 0.5294), "secondary": Color(0.9137, 0.8118, 0.8196) }, # 我方 主#123487 副#e9cfd1
+	1: { "primary": Color(0.3725, 0.0980, 0.2431), "secondary": Color(0.9137, 0.6314, 0.6588) }, # 敌方 主#5f193e 副#e9a1a8
+}
+
+## 阵亡 / 灰显色
+const SPRITESHEET_GRAY := {
+	"primary":   Color(0.4980, 0.0431, 0.0),
+	"secondary": Color(1.0,    0.6078, 0.2314),
+}
+
+
+## 注意：Config 是 autoload 实例，这些方法用实例方法（非 static），
+## 调用点统一写 Config.xxx()，避免 STATIC_CALLED_ON_INSTANCE 警告。
+func get_team_colors(team_id: int) -> Dictionary:
+	return SPRITESHEET_TEAM_COLORS.get(team_id, SPRITESHEET_TEAM_COLORS[0])
+
+
+## 取队伍主色（快捷入口，等价于 get_team_colors(team_id)["primary"]）
+func get_team_color(team_id: int, primary: bool = true) -> Color:
+	var colors = get_team_colors(team_id)
+	return colors["primary"] if primary else colors["secondary"]
+
+
+# ------------------------------------------------------------
+#  像素级染色：给"不走 shader 的界面"（TextureRect / Button.icon 等）
+#  用同一组 config 参数把 spritesheet 源色换成队伍色，带缓存。
+# ------------------------------------------------------------
+var _tinted_texture_cache : Dictionary = {}
+var _tinted_frames_cache : Dictionary = {}
+
+
+func get_tinted_texture(src: Texture2D, team_id: int = 0) -> Texture2D:
+	if src == null: return null
+	var key : String = "%s|%d" % [src.get_instance_id(), team_id]
+	if _tinted_texture_cache.has(key): return _tinted_texture_cache[key]
+
+	var img : Image = src.get_image()
+	if img == null: return src
+	img = img.duplicate()
+	if img.get_format() != Image.FORMAT_RGBA8:
+		img.convert(Image.FORMAT_RGBA8)
+
+	var src_p : Color = SPRITESHEET_TARGET["primary"]
+	var src_s : Color = SPRITESHEET_TARGET["secondary"]
+	var tol : float = float(SPRITESHEET_TARGET["tolerance"])
+	var dst : Dictionary = get_team_colors(team_id)
+	var dst_p : Color = dst["primary"]
+	var dst_s : Color = dst["secondary"]
+
+	var w : int = img.get_width()
+	var h : int = img.get_height()
+	for y in range(h):
+		for x in range(w):
+			var px : Color = img.get_pixel(x, y)
+			if px.a <= 0.05: continue
+			# 只比 RGB（与 shader 一致，避免半透明边缘被距离计算漏掉）
+			# 黑色不命中源色（亮蓝/肉色）的容差匹配，天然不被替换
+			var d1 : float = Vector3(px.r - src_p.r, px.g - src_p.g, px.b - src_p.b).length()
+			var d2 : float = Vector3(px.r - src_s.r, px.g - src_s.g, px.b - src_s.b).length()
+			if d1 < tol:
+				img.set_pixel(x, y, Color(dst_p.r, dst_p.g, dst_p.b, px.a))
+			elif d2 < tol:
+				img.set_pixel(x, y, Color(dst_s.r, dst_s.g, dst_s.b, px.a))
+
+	var tex : ImageTexture = ImageTexture.create_from_image(img)
+	_tinted_texture_cache[key] = tex
+	return tex
+
+
+## 给整份 SpriteFrames 染色（转职演出等 AnimatedSprite2D 用）
+func get_tinted_frames(src: SpriteFrames, team_id: int = 0) -> SpriteFrames:
+	if src == null: return null
+	var key : String = "%s|%d" % [src.get_instance_id(), team_id]
+	if _tinted_frames_cache.has(key): return _tinted_frames_cache[key]
+
+	var out : SpriteFrames = src.duplicate(true) as SpriteFrames
+	for anim in out.get_animation_names():
+		var n : int = out.get_frame_count(anim)
+		for i in range(n):
+			var t : Texture2D = out.get_frame_texture(anim, i)
+			if t == null: continue
+			# Godot 4 的 SpriteFrames 没有 set_frame_texture()：
+			# 只能 remove_frame + add_frame(at=i)，并保留原帧时长
+			var dur : float = out.get_frame_duration(anim, i)
+			out.remove_frame(anim, i)
+			out.add_frame(anim, get_tinted_texture(t, team_id), dur, i)
+	_tinted_frames_cache[key] = out
+	return out

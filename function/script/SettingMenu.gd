@@ -53,6 +53,11 @@ func _ready():
 			# 如果不是标准的倍数，默认选中 4 倍（仅 UI 显示，不改变实际窗口）
 			screen_size_option.selected = Globals.DEFAULT_SCALE - 1
 
+	# ---- 画面尺寸下拉弹窗样式 ----
+	# OptionButton 本体是纯文字（写在 .tscn）；点击后弹出的 PopupMenu 是运行时内部节点，
+	# 只能在代码里给它挂主题。样式全部取自项目已有 .tres，不在代码里硬编码样式数值。
+	_apply_screen_size_popup_theme()
+
 	# ---- 信号连接 ----
 	if not music_volume_slider.value_changed.is_connected(_on_music_volume_changed):
 		music_volume_slider.value_changed.connect(_on_music_volume_changed)
@@ -100,6 +105,28 @@ func _update_speed_label(val: int):
 # ============================================================
 #  分辨率
 # ============================================================
+## 给画面尺寸 OptionButton 的内部 PopupMenu 套项目样式：
+##   弹窗底板 = 8bit 窗口框；菜单项 hover = 8bit 按钮 hover 皮肤；
+##   字号 / 字色与 SettingBar 的纯文字菜单保持一致。
+## 注意 PopupMenu 没有 pressed / font_pressed_color 主题项，别写无效键。
+func _apply_screen_size_popup_theme() -> void:
+	var popup : PopupMenu = screen_size_option.get_popup()
+	if popup == null:
+		return
+	var t := Theme.new()
+	var panel_sb : StyleBox = load(Config.PATHS.STYLEBOX_8BIT) as StyleBox
+	var hover_sb : StyleBox = load(Config.PATHS.STYLEBOX_8BIT_BUTTON_HOVER) as StyleBox
+	if panel_sb != null:
+		t.set_stylebox("panel", "PopupMenu", panel_sb)
+	if hover_sb != null:
+		t.set_stylebox("hover", "PopupMenu", hover_sb)
+	t.set_font_size("font_size", "PopupMenu", UIConst.BUTTON_FONT_SIZE)
+	t.set_color("font_color", "PopupMenu", Color(0.78, 0.78, 0.8, 1))
+	t.set_color("font_hover_color", "PopupMenu", Color(0.98, 0.98, 1.0, 1))
+	t.set_color("font_disabled_color", "PopupMenu", Color(0.45, 0.45, 0.48, 1))
+	popup.theme = t
+
+
 func _on_screen_size_selected(index: int):
 	_apply_window_size(index)
 

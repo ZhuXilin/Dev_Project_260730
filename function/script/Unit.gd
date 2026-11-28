@@ -865,17 +865,19 @@ func update_color():
 		return
 	var mat = ShaderMaterial.new()
 	mat.shader = shader
-	mat.set_shader_parameter("target_color_1", Globals.TARGET_COLOR_1)
-	mat.set_shader_parameter("target_color_2", Globals.TARGET_COLOR_2)
+	# ★ 与竞技场/地图摆放同一组 Config 色彩参数（主色+副色）
+	mat.set_shader_parameter("target_color_1", Config.SPRITESHEET_TARGET["primary"])
+	mat.set_shader_parameter("target_color_2", Config.SPRITESHEET_TARGET["secondary"])
 
 	var color1 : Color
 	var color2 : Color
 	if is_gray:
-		color1 = Globals.get_gray_color(true)
-		color2 = Globals.get_gray_color(false)
+		color1 = Config.SPRITESHEET_GRAY["primary"]
+		color2 = Config.SPRITESHEET_GRAY["secondary"]
 	else:
-		color1 = Globals.get_team_color(unit_stats.team_id, true)
-		color2 = Globals.get_team_color(unit_stats.team_id, false)
+		var colors : Dictionary = Config.get_team_colors(unit_stats.team_id)
+		color1 = colors["primary"]
+		color2 = colors["secondary"]
 	mat.set_shader_parameter("assign_color_1", color1)
 	mat.set_shader_parameter("assign_color_2", color2)
 	animated_sprite.material = mat

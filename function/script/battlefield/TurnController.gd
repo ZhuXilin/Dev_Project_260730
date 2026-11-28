@@ -68,11 +68,11 @@ func handle_turn_change_async(team : int) -> void:
 		if is_instance_valid(first_enemy): target_pos = _bf.grid_to_world(first_enemy.grid_cell)
 
 	if target_pos:
-		_bf.camera_controller.smooth_move_to(target_pos, _bf.turnlayer_manager.transition_duration, true)
+		_bf.camera_controller.smooth_move_to(target_pos, _bf.turnlayer_manager.transition_duration, true, true)
 	else:
 		var fallback_pos = _get_center_position()
 		if fallback_pos:
-			_bf.camera_controller.smooth_move_to(fallback_pos, _bf.turnlayer_manager.transition_duration, true)
+			_bf.camera_controller.smooth_move_to(fallback_pos, _bf.turnlayer_manager.transition_duration, true, true)
 
 	if not _bf.is_non_combat_mode:
 		var is_boss = GameState.current_map_data and GameState.current_map_data.node_type == MapNode.NodeType.BOSS

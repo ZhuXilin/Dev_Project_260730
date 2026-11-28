@@ -1,9 +1,7 @@
 [gd_scene format=3 uid="uid://coywhlbv4e5xs"]
 
 [ext_resource type="StyleBox" uid="uid://6qbsaxkfwg3o" path="res://content/resource/stylebox/8bit_style_box_texture.tres" id="1_style"]
-[ext_resource type="StyleBox" path="res://content/resource/stylebox/8bit_style_box_borderless.tres" id="2_plain"]
-[ext_resource type="StyleBox" path="res://content/resource/stylebox/8bit_style_box_borderless_hover.tres" id="3_hover"]
-[ext_resource type="StyleBox" path="res://content/resource/stylebox/8bit_style_box_borderless_pressed.tres" id="4_pressed"]
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_plain"]
 
 [node name="SettingBar" type="CanvasLayer" unique_id=976224142]
 
@@ -11,9 +9,9 @@
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 224.0
+offset_left = 242.0
 offset_top = 8.0
-offset_right = -88.0
+offset_right = -106.0
 offset_bottom = -116.0
 grow_horizontal = 2
 grow_vertical = 2
@@ -24,45 +22,61 @@ layout_mode = 2
 theme_override_constants/separation = 2
 
 [node name="TeamViewBtn" type="Button" parent="SettingPanel/SettingContainer" unique_id=537315907]
-custom_minimum_size = Vector2(64, 24)
+custom_minimum_size = Vector2(0, 24)
 layout_mode = 2
 theme_override_font_sizes/font_size = 8
-theme_override_styles/normal = ExtResource("2_plain")
-theme_override_styles/pressed = ExtResource("4_pressed")
-theme_override_styles/hover = ExtResource("3_hover")
-theme_override_styles/disabled = ExtResource("2_plain")
-theme_override_styles/focus = ExtResource("2_plain")
+theme_override_colors/font_color = Color(0.78, 0.78, 0.8, 1)
+theme_override_colors/font_hover_color = Color(0.98, 0.98, 1.0, 1)
+theme_override_colors/font_pressed_color = Color(0.78, 0.78, 0.8, 1)
+theme_override_colors/font_disabled_color = Color(0.45, 0.45, 0.48, 1)
+theme_override_styles/normal = SubResource("StyleBoxEmpty_plain")
+theme_override_styles/pressed = SubResource("StyleBoxEmpty_plain")
+theme_override_styles/hover = SubResource("StyleBoxEmpty_plain")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_plain")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_plain")
 text = "队伍查看"
 
 [node name="SettingBtn" type="Button" parent="SettingPanel/SettingContainer" unique_id=222727122]
-custom_minimum_size = Vector2(64, 24)
+custom_minimum_size = Vector2(0, 24)
 layout_mode = 2
 theme_override_font_sizes/font_size = 8
-theme_override_styles/normal = ExtResource("2_plain")
-theme_override_styles/pressed = ExtResource("4_pressed")
-theme_override_styles/hover = ExtResource("3_hover")
-theme_override_styles/disabled = ExtResource("2_plain")
-theme_override_styles/focus = ExtResource("2_plain")
+theme_override_colors/font_color = Color(0.78, 0.78, 0.8, 1)
+theme_override_colors/font_hover_color = Color(0.98, 0.98, 1.0, 1)
+theme_override_colors/font_pressed_color = Color(0.78, 0.78, 0.8, 1)
+theme_override_colors/font_disabled_color = Color(0.45, 0.45, 0.48, 1)
+theme_override_styles/normal = SubResource("StyleBoxEmpty_plain")
+theme_override_styles/pressed = SubResource("StyleBoxEmpty_plain")
+theme_override_styles/hover = SubResource("StyleBoxEmpty_plain")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_plain")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_plain")
 text = "设置游戏"
 
 [node name="BackCampBtn" type="Button" parent="SettingPanel/SettingContainer" unique_id=1591446175]
-custom_minimum_size = Vector2(64, 24)
+custom_minimum_size = Vector2(0, 24)
 layout_mode = 2
 theme_override_font_sizes/font_size = 8
-theme_override_styles/normal = ExtResource("2_plain")
-theme_override_styles/pressed = ExtResource("4_pressed")
-theme_override_styles/hover = ExtResource("3_hover")
-theme_override_styles/disabled = ExtResource("2_plain")
-theme_override_styles/focus = ExtResource("2_plain")
+theme_override_colors/font_color = Color(0.78, 0.78, 0.8, 1)
+theme_override_colors/font_hover_color = Color(0.98, 0.98, 1.0, 1)
+theme_override_colors/font_pressed_color = Color(0.78, 0.78, 0.8, 1)
+theme_override_colors/font_disabled_color = Color(0.45, 0.45, 0.48, 1)
+theme_override_styles/normal = SubResource("StyleBoxEmpty_plain")
+theme_override_styles/pressed = SubResource("StyleBoxEmpty_plain")
+theme_override_styles/hover = SubResource("StyleBoxEmpty_plain")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_plain")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_plain")
 text = "回到营地"
 
 [node name="BackToMenuBtn" type="Button" parent="SettingPanel/SettingContainer" unique_id=1051351478]
-custom_minimum_size = Vector2(64, 24)
+custom_minimum_size = Vector2(0, 24)
 layout_mode = 2
 theme_override_font_sizes/font_size = 8
-theme_override_styles/normal = ExtResource("2_plain")
-theme_override_styles/pressed = ExtResource("4_pressed")
-theme_override_styles/hover = ExtResource("3_hover")
-theme_override_styles/disabled = ExtResource("2_plain")
-theme_override_styles/focus = ExtResource("2_plain")
+theme_override_colors/font_color = Color(0.78, 0.78, 0.8, 1)
+theme_override_colors/font_hover_color = Color(0.98, 0.98, 1.0, 1)
+theme_override_colors/font_pressed_color = Color(0.78, 0.78, 0.8, 1)
+theme_override_colors/font_disabled_color = Color(0.45, 0.45, 0.48, 1)
+theme_override_styles/normal = SubResource("StyleBoxEmpty_plain")
+theme_override_styles/pressed = SubResource("StyleBoxEmpty_plain")
+theme_override_styles/hover = SubResource("StyleBoxEmpty_plain")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_plain")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_plain")
 text = "中断游戏"

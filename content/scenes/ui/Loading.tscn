@@ -50,5 +50,6 @@ horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="Timer" type="Timer" parent="." unique_id=278471956]
-wait_time = 2.0
+wait_time = 1.2
 one_shot = true
+ignore_time_scale = true
