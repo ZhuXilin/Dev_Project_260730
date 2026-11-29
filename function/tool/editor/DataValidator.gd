@@ -30,7 +30,12 @@ const VALID_AFFIX_TYPES : Array = [
 	"attack_flat", "defense_flat", "hp_flat", "crit_chance", "crit_damage",
 	"lifesteal", "counter", "soul_fire_gain", "heal_boost",
 	"flame_damage", "move_flat", "turn_regen", "start_shield",
-	"physical_penetration", "magic_penetration", "anti_crit"
+	"physical_penetration", "magic_penetration", "anti_crit",
+	# ★ v6.68：异常类词条——真正生效字段是 abnormal 子字典（AbnormalManager.get_profile），
+	#   顶层 type 只用于 AffixManager 分组/去重，校验器白名单需同步收录。
+	"abnormal_burn_apply", "abnormal_burn_consume",
+	"abnormal_frost_apply", "abnormal_frost_consume",
+	"abnormal_ash_apply", "abnormal_ash_consume"
 ]
 const VALID_UNLOCK_TYPES : Array = ["unit", "relic", "aura", "route", "talent", "transform_branch"]
 const VALID_ACTION_TYPES : Array = [
@@ -390,7 +395,11 @@ const VALID_RELIC_EFFECTS : Array = [
 	"first_spell_free", "turn_first_hit_regen", "strength_scale_damage",
 	"counter_damage_bonus", "heal_bonus", "auto_revive_once",
 	# ★ v6.70 钩子型遗物（方案A）
-	"cycle_kill_burn", "counter_frost"
+	"cycle_kill_burn", "counter_frost",
+	# ★ v6.59/v6.62k：老虎机经济遗物 + 出售返还遗物，运行时均已消费
+	"roll_cost_discount", "roll_spin_slower",
+	"roll_high_quality_boost", "roll_school_boost", "roll_school_target",
+	"roll_gold_rebate", "roll_no_price_growth", "relic_sell_rate_bonus"
 ]
 
 func _validate_relics():

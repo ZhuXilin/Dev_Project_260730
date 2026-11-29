@@ -1039,21 +1039,12 @@ func _compatible_units_of(talent_id: String) -> Array:
 	return cu
 
 
-## ★ v6.66：费用3技能只配阈值≥4的单位（快爆型阈值3单位永远在爆发态，
+## ★ v6.66 旧规则：费用3技能只配阈值≥4的单位（快爆型阈值3单位永远在爆发态，
 ##   费用3技能会让它失去"普通释放窗口"，故从这类单位的 roll 池排除）。
-##   数据源：技能 effect_params.soul_fire_cost == 3；单位阈值走 SoulFireIdentity。
-func _skill_cost_allowed_for_unit(talent_id: String, unit_key: String) -> bool:
-	var data := TalentManager.get_talent_data(talent_id)
-	if data == null:
-		return false
-	var ep: Dictionary = data.effect_params if data.effect_params != null else {}
-	var cost: int = int(ep.get("soul_fire_cost", 0))
-	if cost <= 0:
-		cost = 3 if data.effect_type == "heal" else 2
-	if cost < 3:
-		return true
-	var threshold: int = SoulFireIdentity.get_burst_threshold(unit_key)
-	return threshold >= 4
+## ★ v6.72d：按需求取消该过滤——初始 roll 的所有主动技能对全部单位开放，
+##   飞马/法师/龙裔（阈值3）也能 roll 到费用3技能。保留函数签名兼容现有调用点。
+func _skill_cost_allowed_for_unit(_talent_id: String, _unit_key: String) -> bool:
+	return true
 
 
 ## 某技能对某单位是否可落位（兼容 + 该单位尚未占用第 1 技能格）

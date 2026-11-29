@@ -59,6 +59,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 10
 text = "魂之竞技场"
+horizontal_alignment = 1
 
 [node name="HintLabel" type="Label" parent="Panel/VBox/TitleBar" unique_id=1121858861]
 modulate = Color(0.7, 0.7, 0.7, 1)
@@ -88,6 +89,19 @@ layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 theme_override_constants/separation = 3
+alignment = 0
+
+[node name="StreakLabel" type="Label" parent="Panel/VBox/MainHBox/CenterPanel" unique_id=1561900263]
+layout_mode = 2
+size_flags_vertical = 0
+theme_override_font_sizes/font_size = 8
+text = "最高连胜：0"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="UnitIconCenter" type="CenterContainer" parent="Panel/VBox/MainHBox/CenterPanel"]
+custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
 
 [node name="SelectedUnitLabel" type="Label" parent="Panel/VBox/MainHBox/CenterPanel" unique_id=1148970143]
 layout_mode = 2
@@ -101,14 +115,6 @@ autowrap_mode = 3
 layout_mode = 2
 size_flags_vertical = 0
 theme_override_font_sizes/font_size = 7
-horizontal_alignment = 1
-autowrap_mode = 3
-
-[node name="StreakLabel" type="Label" parent="Panel/VBox/MainHBox/CenterPanel" unique_id=1561900263]
-layout_mode = 2
-size_flags_vertical = 0
-theme_override_font_sizes/font_size = 8
-text = "最高连胜：0"
 horizontal_alignment = 1
 autowrap_mode = 3
 
@@ -149,11 +155,12 @@ anchor_top = 0.5
 anchor_right = 1.0
 anchor_bottom = 0.5
 offset_left = -112.0
-offset_top = -112.0
+offset_top = -94.0
 offset_right = -8.0
 offset_bottom = 112.0
 grow_horizontal = 0
 grow_vertical = 2
+custom_minimum_size = Vector2(104, 206)
 
 [connection signal="pressed" from="Panel/VBox/BottomBar/StartBtn" to="." method="_on_start_pressed"]
 [connection signal="pressed" from="Panel/VBox/BottomBar/BackButton" to="." method="_on_back_pressed"]

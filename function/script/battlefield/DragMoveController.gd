@@ -851,10 +851,9 @@ func _show_attack_menu(attacker: Unit, target: Unit, _is_after_move: bool) -> vo
 		if available_skills.size() == 1 and not emergency_available \
 				and not normal_attack_available and not normal_heal_available:
 			var only_skill = available_skills[0]
-			var only_heal : bool = str(only_skill.effect_type) == "heal" \
-				or (only_skill.effect_params is Dictionary and (only_skill.effect_params as Dictionary).has("heal_multiplier"))
-			# ★ v6.63：唯一技能项同样遵循"魂火≥3 自动爆发"
-			var final_id : String = "soul_fire_burst" if (will_burst and not target_is_ally and not only_heal) else str(only_skill.id)
+			# ★ v6.72：爆发时仍传真实技能 id——CombatManager 会按魂火阈值自动进入爆发，
+			#   同时保留 active_skill_data，身份爆发（击退/横扫/眩晕等）才能生效。
+			var final_id : String = str(only_skill.id)
 			call_deferred("_do_combat_async", attacker, target, final_id)
 			return
 		call_deferred("_do_combat_async", attacker, target, "")
@@ -926,15 +925,8 @@ func _show_attack_menu(attacker: Unit, target: Unit, _is_after_move: bool) -> vo
 		state["confirmed"] = true
 		Globals.is_attack_menu_active = false
 		var skill_id : String = str(meta.get("skill_id", ""))
-		# ★ v6.63：魂火 ≥3 时技能自动爆发——替换 skill_id，走 CombatManager 统一爆发通道。
-		#   仅技能项（is_skill）触发，普攻不自动爆发；治疗技能不触发爆发。
-		var picked_skill = TalentManager.get_talent_data(skill_id)
-		var is_heal_skill : bool = false
-		if picked_skill != null:
-			is_heal_skill = str(picked_skill.effect_type) == "heal" \
-				or (picked_skill.effect_params is Dictionary and (picked_skill.effect_params as Dictionary).has("heal_multiplier"))
-		if bool(meta.get("is_skill", false)) and will_burst and not target_is_ally and not is_heal_skill:
-			skill_id = "soul_fire_burst"
+		# ★ v6.72：爆发仍传真实技能 id。CombatManager 依据魂火阈值自动判定爆发，
+		#   保留 active_skill_data 后身份爆发（击退/横扫/眩晕等）才会执行。
 		popup.queue_free()
 		blocker.queue_free()
 		_active_attack_popup = null

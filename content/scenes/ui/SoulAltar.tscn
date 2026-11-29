@@ -43,7 +43,7 @@ anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_left = 8.0
-offset_top = 6.0
+offset_top = 2.0
 offset_right = -8.0
 offset_bottom = -6.0
 grow_horizontal = 2
@@ -58,11 +58,16 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 10
 text = "守火者"
+horizontal_alignment = 1
 
 [node name="SoulLabel" type="Label" parent="Panel/VBox/TitleBar" unique_id=890618964]
 layout_mode = 2
 theme_override_font_sizes/font_size = 8
 text = "魂: 0"
+
+[node name="TabSpacer" type="Control" parent="Panel/VBox"]
+custom_minimum_size = Vector2(0, 7)
+layout_mode = 2
 
 [node name="TabBar" type="HBoxContainer" parent="Panel/VBox" unique_id=1536596371]
 layout_mode = 2
@@ -131,7 +136,7 @@ size_flags_vertical = 0
 theme_override_constants/separation = 6
 
 [node name="SpriteContainer" type="Control" parent="Panel/VBox/MainHBox/InfoPanel/UnitHeader" unique_id=528006800]
-custom_minimum_size = Vector2(26, 26)
+custom_minimum_size = Vector2(32, 32)
 layout_mode = 2
 size_flags_vertical = 0
 mouse_filter = 2
@@ -175,6 +180,10 @@ theme_override_constants/separation = 6
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 6
+
+[node name="InfoRightSpacer" type="Control" parent="Panel/VBox/MainHBox"]
+custom_minimum_size = Vector2(80, 0)
+layout_mode = 2
 
 [node name="BackButton" type="Button" parent="Panel/VBox" unique_id=1091288172]
 custom_minimum_size = Vector2(64, 24)

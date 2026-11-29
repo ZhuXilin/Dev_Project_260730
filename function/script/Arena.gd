@@ -40,6 +40,7 @@ static var _arena_enemy_cache : Dictionary = {}
 @onready var info_panel = $InfoPanelContainer
 @onready var info_label : Label = $Panel/VBox/MainHBox/CenterPanel/InfoLabel
 @onready var streak_label : Label = $Panel/VBox/MainHBox/CenterPanel/StreakLabel
+@onready var unit_icon_center = $Panel/VBox/MainHBox/CenterPanel/UnitIconCenter
 @onready var start_btn : Button = $Panel/VBox/BottomBar/StartBtn
 @onready var back_btn : Button = $Panel/VBox/BottomBar/BackButton
 @onready var hint_label : Label = $Panel/VBox/TitleBar/HintLabel
@@ -47,6 +48,8 @@ static var _arena_enemy_cache : Dictionary = {}
 func _ready():
 	_apply_config()
 	MusicManager.play_arena_music()
+	# 标题居中：把提示文字移出 TitleBar，锚到画面右上角，避免标题被挤偏
+	_reposition_hint_label()
 	_refresh_hint_label()
 	_build_unit_list()
 	# ★ v6.35（A-B1）：监听 build 觉醒信号，竞技场也给仪式反馈
@@ -690,6 +693,45 @@ func _on_build_awakened_arena(unit_data, school: String, new_level: int, color: 
 	SignalBus.request_screen_shake.emit(0.25, 5.0, Vector2.ZERO)
 
 
+## 提示文字移到右上角不占布局；标题栏移出被收窄的 VBox、相对整个画面全宽居中
+func _reposition_hint_label():
+	var panel : Control = get_node_or_null("Panel")
+	var vbox : Control = get_node_or_null("Panel/VBox")
+	var title_bar : HBoxContainer = get_node_or_null("Panel/VBox/TitleBar")
+	if not panel or not vbox or not title_bar: return
+
+	# 提示文字锚到右上角，避免挤偏标题
+	if hint_label and hint_label.get_parent() == title_bar:
+		title_bar.remove_child(hint_label)
+		panel.add_child(hint_label)
+		hint_label.anchor_left = 1.0
+		hint_label.anchor_right = 1.0
+		hint_label.anchor_top = 0.0
+		hint_label.anchor_bottom = 0.0
+		hint_label.offset_left = -136.0
+		hint_label.offset_right = -8.0
+		hint_label.offset_top = 7.0
+		hint_label.offset_bottom = 17.0
+		hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+
+	# TitleBar 必须留在 VBox 里占独立一行，否则中部内容会顶到画面顶部与标题重叠。
+	# 但 VBox 为右侧面板收窄了 120px，标题在其中居中会偏左，
+	# 所以只把 TitleLabel 单独挂到 Panel 下全宽锚定居中，TitleBar 留作高度占位。
+	title_bar.custom_minimum_size = Vector2(0, 18)
+	var title_label : Label = title_bar.get_node_or_null("TitleLabel")
+	if title_label:
+		title_bar.remove_child(title_label)
+		panel.add_child(title_label)
+		title_label.anchor_left = 0.0
+		title_label.anchor_right = 1.0
+		title_label.anchor_top = 0.0
+		title_label.anchor_bottom = 0.0
+		title_label.offset_left = 8.0
+		title_label.offset_right = -8.0
+		title_label.offset_top = 6.0
+		title_label.offset_bottom = 22.0
+		title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
 func _refresh_hint_label():
 	if hint_label:
 		hint_label.text = "免费入场 · %d 胜通关 · 生存 %d 魂入场" % [CLEAR_TARGET, ENTRY_COST_SURVIVAL]
@@ -765,6 +807,15 @@ func _on_unit_selected(unit_type: String):
 	_refresh_center_panel()
 
 func _refresh_center_panel():
+	# ★ 中部区域显示当前选中单位的 idle 动画（32×32，与出战单位选择界面同尺寸）
+	if unit_icon_center:
+		for c in unit_icon_center.get_children():
+			unit_icon_center.remove_child(c)
+			c.queue_free()
+		if _current_player_data:
+			var icon := UnitDataManager.create_idle_texture_rect(_current_player_data.unit_name, Vector2(32, 32))
+			unit_icon_center.add_child(icon)
+
 	if not _current_player_data:
 		if info_panel: info_panel.clear_info()
 		return

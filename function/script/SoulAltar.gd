@@ -79,9 +79,20 @@ func _ready():
 		soul_label.queue_free()
 		soul_label = new_soul_label
 
-	if unit_name_label: unit_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	# 残魂信息区整体居中：图标 + 名称/描述作为一组居中，文字也居中
+	var unit_header : HBoxContainer = get_node_or_null("Panel/VBox/MainHBox/InfoPanel/UnitHeader")
+	if unit_header:
+		unit_header.alignment = BoxContainer.ALIGNMENT_CENTER
+		var spr := unit_header.get_node_or_null("SpriteContainer")
+		if spr: spr.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		# HeaderInfo 原本 FILL 撑满会把图标顶到最左，改 SHRINK_CENTER 让整组真正居中
+		var hi := unit_header.get_node_or_null("HeaderInfo")
+		if hi:
+			hi.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			hi.custom_minimum_size.x = 90.0  # 防止 autowrap 描述收得过窄
+	if unit_name_label: unit_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if unit_desc_label: 
-		unit_desc_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		unit_desc_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		unit_desc_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 	_ensure_layout()
@@ -99,10 +110,14 @@ func _ensure_layout():
 		_unit_info_panel.anchor_right = 1.0
 		_unit_info_panel.anchor_top = 0.5
 		_unit_info_panel.anchor_bottom = 0.5
-		_unit_info_panel.offset_left = -112.0
+		_unit_info_panel.offset_left = -114.0
 		_unit_info_panel.offset_right = -8.0
-		_unit_info_panel.offset_top = -112.0
-		_unit_info_panel.offset_bottom = 112.0
+		# ★ 顶部按截图红框对齐：面板顶部落在游戏坐标 y≈26（原 y≈17，偏高）
+		# 底部保持 y≈222 不变，故高度收紧为 196
+		_unit_info_panel.offset_top = -94.0
+		_unit_info_panel.offset_bottom = 102.0
+		# 覆盖模板的 104x224 最小尺寸，否则 PanelContainer 会把高度撑回去
+		_unit_info_panel.custom_minimum_size = Vector2(106, 196)
 		_unit_info_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 		_unit_info_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 		
@@ -273,17 +288,24 @@ func _build_unit_list():
 					_current_unit_type = ut
 					break
 
+## ★ v6.72d：临时测试口径——所有非 Boss、非隐藏单位都作为可唤醒候选。
+## 正式流程恢复时，把这里改回 initial_candidates + eligible_units 即可。
+func _get_awaken_candidates() -> Array:
+	var out : Array = []
+	for unit_type in UnitDataManager.get_all_unit_ids():
+		var data : Dictionary = UnitDataManager.get_unit_data(unit_type)
+		if data.is_empty(): continue
+		if bool(data.get("is_boss", false)): continue
+		if bool(data.get("hidden_from_roster", false)): continue
+		out.append(unit_type)
+	return out
+
+
 func _build_locked_unit_list():
 	for c in unit_list.get_children():
 		unit_list.remove_child(c); c.queue_free()
 
-	var initial : Array = Globals.get_initial_candidates()
-	var eligible : Array = Globals.get_eligible_units()
-	var all_candidates : Array = []
-	for k in initial:
-		if k not in all_candidates: all_candidates.append(k)
-	for k in eligible:
-		if k not in all_candidates: all_candidates.append(k)
+	var all_candidates : Array = _get_awaken_candidates()
 
 	var locked : Array = []
 	for unit_type in all_candidates:
@@ -322,27 +344,35 @@ func _build_locked_unit_list():
 		else:
 			_current_unit_type = ""
 
-# 替换右侧大图刷新函数
+## 中部信息区显示当前单位的 idle 动画（32×32，与出战单位选择界面同尺寸）。
+## ★ 只占一个小图标位，不再用旧的 54×54 带框头像，避免挤压右侧文字。
 func _update_right_panel_avatar(unit_type: String):
-	var sprite_container = $Panel/VBox/MainHBox/InfoPanel/UnitHeader/SpriteContainer
-	if not sprite_container: return
-	
+	var unit_header : HBoxContainer = get_node_or_null("Panel/VBox/MainHBox/InfoPanel/UnitHeader")
+	var sprite_container = get_node_or_null("Panel/VBox/MainHBox/InfoPanel/UnitHeader/SpriteContainer")
+	if not unit_header: return
+
+	# 清理旧的 idle 图标（UnitHeader 与 SpriteContainer 都清，保留 UnitSprite 节点本身）
+	for parent_node in [unit_header, sprite_container]:
+		if parent_node == null: continue
+		for c in parent_node.get_children():
+			if c.name == "IdleDisplay":
+				parent_node.remove_child(c)
+				c.queue_free()
 	unit_sprite.visible = false
-	
-	var tex_rect = sprite_container.get_node_or_null("AvatarDisplay")
-	if tex_rect == null:
-		tex_rect = UnitDataManager.create_unit_avatar_with_frame(unit_type, Vector2(54, 54), Vector2(48, 48))
-		tex_rect.name = "AvatarDisplay"
-		sprite_container.add_child(tex_rect)
-		sprite_container.custom_minimum_size = Vector2(54, 54)
-	else:
-		var avatar_rect = tex_rect.get_child(1)
-		if avatar_rect is TextureRect:
-			var tex = IconManager.get_icon_or_null(GameState.get_unit_avatar(unit_type))
-			if tex: avatar_rect.texture = tex
-			else: avatar_rect.texture = UnitDataManager.get_idle_texture(unit_type)
-	
-	tex_rect.visible = true
+	# SpriteContainer 原本用 PRESET_FULL_RECT 让图标被容器高度顶偏下；
+	# 改为把 idle 图标直接作为 UnitHeader 首个子节点，与名称同一行顶部对齐（落在红框处）。
+	if sprite_container: sprite_container.visible = false
+
+	if unit_type == "" or UnitDataManager.get_unit_data(unit_type).is_empty():
+		return
+
+	var icon := UnitDataManager.create_idle_texture_rect(unit_type, Vector2(32, 32))
+	icon.name = "IdleDisplay"
+	# ★ 必须顶部对齐：HeaderInfo 的名称+多行描述会把 UnitHeader 撑高，
+	# 若用 SIZE_SHRINK_CENTER 图标会被垂直居中顶到下方（黄框），顶部对齐才落在红框位置。
+	icon.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	unit_header.add_child(icon)
+	unit_header.move_child(icon, 0)
 
 
 func _is_unit_in_list(unit_type: String) -> bool:
@@ -389,7 +419,7 @@ func _refresh_attr_cap_panel():
 	if _current_unit_type == "":
 		unit_name_label.text = "（未选择）"
 		unit_desc_label.text = ""
-		unit_sprite.visible = false
+		_update_right_panel_avatar("")
 		return
 
 	var display : String = UnitDataManager.get_unit_type_display_name(_current_unit_type)
@@ -399,7 +429,7 @@ func _refresh_attr_cap_panel():
 
 	unit_name_label.text = "%s   等级上限 Lv %d / %d" % [display, cur_cap, max_cap]
 	unit_desc_label.text = dict.get("description", "")
-	unit_sprite.visible = false
+	_update_right_panel_avatar(_current_unit_type)
 
 	# 1级基础属性
 	var base_hp = int(dict.get("max_hp", 0))
@@ -539,7 +569,7 @@ func _clear_attr_container():
 
 func _refresh_soul_fire_panel():
 	_clear_attr_container()
-	unit_sprite.visible = false
+	_update_right_panel_avatar("")
 	unit_name_label.text = "魂火祭坛"
 	unit_desc_label.text = ""
 
@@ -593,14 +623,7 @@ func _on_upgrade_soul_fire_initial():
 
 func _refresh_unit_unlock_panel():
 	_clear_attr_container()
-	var initial : Array = Globals.get_initial_candidates()
-	var eligible : Array = Globals.get_eligible_units()
-
-	var all_candidates : Array = []
-	for k in initial:
-		if k not in all_candidates: all_candidates.append(k)
-	for k in eligible:
-		if k not in all_candidates: all_candidates.append(k)
+	var all_candidates : Array = _get_awaken_candidates()
 
 	var any_locked : bool = false
 	for unit_type in all_candidates:
@@ -610,10 +633,11 @@ func _refresh_unit_unlock_panel():
 		break
 
 	if not any_locked:
-		unit_sprite.visible = false
+		_update_right_panel_avatar("")
 		unit_name_label.text = "所有残魂已唤醒"
 		unit_desc_label.text = "守火者的火光照亮了每一个角落。"
 		attr_container.add_child(_make_info("—— 无待唤醒的残魂 ——"))
+		_center_attr_children()
 		return
 
 	if _current_unit_type == "" or Globals.is_unit_unlocked(_current_unit_type):
@@ -633,7 +657,7 @@ func _refresh_unit_unlock_panel():
 
 	unit_name_label.text = "%s   （未唤醒）" % display
 	unit_desc_label.text = dict.get("description", "")
-	unit_sprite.visible = false
+	_update_right_panel_avatar(_current_unit_type)
 
 	attr_container.add_child(_make_title("— 残魂信息 —"))
 	attr_container.add_child(_make_info("HP：%d" % int(dict.get("max_hp", 0))))
@@ -643,21 +667,21 @@ func _refresh_unit_unlock_panel():
 	attr_container.add_child(_make_info("移动力：%d" % int(dict.get("move_range", 0))))
 
 	attr_container.add_child(HSeparator.new())
-	attr_container.add_child(_make_info("需要魂：%d   (当前: %d)" % [cost, GameState.soul]))
 
+	# 花费与提示不再单独占行，直接写进唤醒按钮文字（如「120魂 唤醒」）
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 4)
-	row.add_child(_make_info("唤醒此残魂？"))
 	var btn := Button.new()
-	btn.text = "唤醒"
+	btn.text = "%d魂 唤醒" % cost
 	btn.add_theme_font_size_override("font_size", UIConst.BUTTON_FONT_SIZE)
 	UIConst.style_button(btn)
-	btn.custom_minimum_size = Vector2(50, 0)
+	btn.custom_minimum_size = Vector2(64, 0)
 	btn.disabled = not can_afford
 	if can_afford:
 		btn.pressed.connect(_on_unlock_unit_pressed)
 	row.add_child(btn)
 	attr_container.add_child(row)
+	_center_attr_children()
 
 func _on_unlock_unit_pressed():
 	if _current_unit_type == "": return
@@ -690,6 +714,19 @@ func _make_info(text: String) -> Label:
 	lb.add_theme_font_size_override("font_size", UIConst.FONT_SIZE_SMALL)
 	lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	return lb
+
+## 残魂 tab 专用：把信息块内的文本与按钮行整体水平居中
+func _center_attr_children():
+	for c in attr_container.get_children():
+		if c is Label:
+			# 只设 alignment 不撑满宽度是无效的（Label 会缩到内容宽），必须同时给 FILL
+			c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			c.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		elif c is HBoxContainer:
+			c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			c.alignment = BoxContainer.ALIGNMENT_CENTER
+		elif c is HSeparator:
+			c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 func _make_upgrade_row(label_text: String, cost: int, cb: Callable) -> HBoxContainer:
 	var row = HBoxContainer.new()
