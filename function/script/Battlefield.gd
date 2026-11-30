@@ -749,6 +749,14 @@ func _watchdog_check_input_lock() -> void:
 
 
 func _input(event: InputEvent):
+	# ★ 战斗测试台全屏菜单弹出时：屏蔽一切战场输入（空格/回车/鼠标等），
+	#   仅放行测试台自己的 Esc（由 BattleTestConsole 的 _input 处理开关）。
+	if Globals.is_battle_test_console_active:
+		if event is InputEventKey and event.keycode == KEY_ESCAPE:
+			return
+		get_viewport().set_input_as_handled()
+		return
+
 	# ★ v6.68b：空格是自动战斗专用开关，先于面板/过场判断处理，
 	#   避免被攻击菜单、对话、await 链或过场标志吞掉。结算/确认页优先。
 	if event is InputEventKey and event.pressed and not event.echo \

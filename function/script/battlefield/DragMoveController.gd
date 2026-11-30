@@ -742,12 +742,14 @@ func _show_attack_menu(attacker: Unit, target: Unit, _is_after_move: bool) -> vo
 	var target_wounded : bool = target.hit_points < target.unit_stats.max_hp
 
 	var ally_only_effects : Array = ["heal", "buff"]
+	var enemy_only_effects : Array = ["attack", "magic"]   # ★ 伤害类技能只对敌人；对友军不该算作可选动作挤掉急救
 	var ready_skills = TalentManager.get_ready_active_skills(attacker)
 	var available_skills = []
 	for sid in ready_skills:
 		var sdata = TalentManager.get_talent_data(sid)
 		if sdata == null: continue
 		if sdata.effect_type in ally_only_effects and not target_is_ally: continue
+		if sdata.effect_type in enemy_only_effects and target_is_ally: continue
 		var cost = CombatManager._get_active_skill_cost(sdata)
 		if SoulFireManager.can_spend(cost):
 			available_skills.append(sdata)
@@ -912,6 +914,15 @@ func _show_attack_menu(attacker: Unit, target: Unit, _is_after_move: bool) -> vo
 		popup.add_item("%s·%s" % [skill_data.display_name, skill_block_text], next_id)
 		popup.set_item_disabled(popup.item_count - 1, true)
 		meta_by_id[next_id] = {"kind": "disabled"}
+		next_id += 1
+
+	# ★ 恢复急救菜单项：v6.68j 把急救改为「无其他动作时才自动走」，但 5d1c96f
+	#   误删了弹出菜单里的 add_item，导致 emergency_available 为 true 时菜单里
+	#   根本没有急救项、只能走普攻 → 魂火急救彻底失效。这里有普攻/技能等共存时
+	#   仍把急救作为可选项列出来。
+	if emergency_available:
+		popup.add_item("急救·%d魂" % emergency_cost, next_id)
+		meta_by_id[next_id] = {"kind": "emergency_heal"}
 		next_id += 1
 
 	# ★ v6.71：Build 觉醒技已删除，技能位不再有觉醒项/灰显倒数。

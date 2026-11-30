@@ -203,14 +203,7 @@ func _validate_property(property : Dictionary) -> void:
 		}
 		
 		# ★ 强制重读最新 JSON，绕过引擎缓存
-		if Engine.is_editor_hint() and FileAccess.file_exists(UNIT_DATA_PATH):
-			var f = FileAccess.open(UNIT_DATA_PATH, FileAccess.READ)
-			if f:
-				var data = JSON.parse_string(f.get_as_text())
-				f.close()
-				if data is Dictionary:
-					_editor_unit_db = data
-					
+		_ensure_editor_unit_db()
 		var source_dict = _editor_unit_db if Engine.is_editor_hint() else UnitDataManager.get_all_unit_data()
 		
 		for k in source_dict.keys():
@@ -267,8 +260,80 @@ func _get_branches_for_unit(unit_key : String) -> Array:
 # ============================================================
 #  生命周期 / 预览 / 警告
 # ============================================================
+## 编辑器下确保 unit_data.json 缓存就绪（_build_preview 可能早于 Inspector 的
+## _validate_property 执行；若不主动加载，data 为空会回退到默认蓝色骑士贴图，
+## 导致敌方单位显示为蓝色/我方色、朝向也不对）。
+func _ensure_editor_unit_db() -> void:
+	if not Engine.is_editor_hint():
+		return
+	if not FileAccess.file_exists(UNIT_DATA_PATH):
+		return
+	var f = FileAccess.open(UNIT_DATA_PATH, FileAccess.READ)
+	if f:
+		var parsed = JSON.parse_string(f.get_as_text())
+		f.close()
+		if parsed is Dictionary:
+			_editor_unit_db = parsed
+
+
+## 新建一份染色后的 SpriteFrames：逐帧把 spritesheet 源色（Config 标准蓝/肉色）
+## 换成队伍色。不 duplicate 原资源（避免 AtlasTexture 深拷贝后 atlas 引用失效），
+## 也不依赖 Config autoload 的运行时方法（编辑器 @tool 上下文更稳妥）。
+func _make_tinted_frames(src: SpriteFrames, team_id: int) -> SpriteFrames:
+	var out := SpriteFrames.new()
+	if src == null:
+		return out
+	var src_p: Color = Config.SPRITESHEET_TARGET["primary"]
+	var src_s: Color = Config.SPRITESHEET_TARGET["secondary"]
+	var tol: float = float(Config.SPRITESHEET_TARGET["tolerance"])
+	var colors: Dictionary = Config.SPRITESHEET_TEAM_COLORS.get(team_id, Config.SPRITESHEET_TEAM_COLORS[0])
+	var dst_p: Color = colors["primary"]
+	var dst_s: Color = colors["secondary"]
+	var tint_cache: Dictionary = {}
+	for anim in src.get_animation_names():
+		out.add_animation(anim)
+		out.set_animation_speed(anim, src.get_animation_speed(anim))
+		var n: int = src.get_frame_count(anim)
+		for i in range(n):
+			var tex: Texture2D = src.get_frame_texture(anim, i)
+			var dur: float = src.get_frame_duration(anim, i)
+			var tinted: Texture2D = tex
+			if tex != null:
+				var iid: int = tex.get_instance_id()
+				if not tint_cache.has(iid):
+					tint_cache[iid] = _tint_texture(tex, src_p, src_s, tol, dst_p, dst_s)
+				tinted = tint_cache[iid]
+			out.add_frame(anim, tinted, dur)
+	return out
+
+
+## 把单张纹理里的源色像素替换成目标色（只比 RGB，保留原 alpha）
+func _tint_texture(tex: Texture2D, src_p: Color, src_s: Color, tol: float, dst_p: Color, dst_s: Color) -> Texture2D:
+	var img: Image = tex.get_image()
+	if img == null:
+		return tex
+	img = img.duplicate()
+	if img.get_format() != Image.FORMAT_RGBA8:
+		img.convert(Image.FORMAT_RGBA8)
+	var w: int = img.get_width()
+	var h: int = img.get_height()
+	for y in range(h):
+		for x in range(w):
+			var px: Color = img.get_pixel(x, y)
+			if px.a <= 0.05:
+				continue
+			var d1: float = Vector3(px.r - src_p.r, px.g - src_p.g, px.b - src_p.b).length()
+			var d2: float = Vector3(px.r - src_s.r, px.g - src_s.g, px.b - src_s.b).length()
+			if d1 < tol:
+				img.set_pixel(x, y, Color(dst_p.r, dst_p.g, dst_p.b, px.a))
+			elif d2 < tol:
+				img.set_pixel(x, y, Color(dst_s.r, dst_s.g, dst_s.b, px.a))
+	return ImageTexture.create_from_image(img)
+
+
 func _ready():
 	if Engine.is_editor_hint():
+		_ensure_editor_unit_db()
 		_refresh_avatar_preview()
 		_build_preview()
 		return
@@ -443,21 +508,27 @@ func _build_unit_preview():
 				adv_hp_bonus = int(sb.get("max_hp", 0))
 				break
 
+	var team_id : int = 0 if team == Team.玩家 else 1
 	var anim_sprite = unit_instance.get_node("Sprite") as AnimatedSprite2D
 	if anim_sprite:
 		var loaded_ok = false
 		if frames_path != "" and ResourceLoader.exists(frames_path):
 			var frames = load(frames_path) as SpriteFrames
 			if frames:
-				anim_sprite.sprite_frames = frames
+				# ★ 用像素级染色把 spritesheet 源色换成队伍色（编辑器 2D 视图不保证
+				#   实时渲染 @tool 动态创建的 ShaderMaterial）。这里不用
+				#   Config.get_tinted_frames 的 duplicate(true)——它会深拷贝
+				#   AtlasTexture 使 atlas 引用失效，编辑器里帧变空、回退成默认骑士图。
+				#   改为新建 SpriteFrames 逐帧染色，行为确定。
+				anim_sprite.sprite_frames = _make_tinted_frames(frames, team_id)
 				anim_sprite.visible = true
 				anim_sprite.z_index = 1
 				loaded_ok = true
-		if not loaded_ok: 
+		if not loaded_ok:
 			anim_sprite.visible = false
 
-		var team_id = 0 if team == Team.玩家 else 1
-		_apply_shader_to_sprite(anim_sprite, team_id)
+		# ★ 朝向：与战场 Unit 一致，敌方镜像。
+		#   注意敌人支持通过 set_facing_direction 改朝向，但静态摆放预览统一相对我方。
 		anim_sprite.flip_h = (team_id == 1)
 
 	var hp_label = unit_instance.get_node_or_null("HPLabel") as Label

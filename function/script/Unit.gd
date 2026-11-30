@@ -892,6 +892,18 @@ func update_color():
 		animated_sprite.modulate = Color.WHITE
 
 
+## 击退位移到位后调用：若主伤害延迟了受击动画（hurt_fx_deferred），
+##   用记录的方向补播一次并清标记；否则用 fallback 方向正常播。
+func flush_pending_hurt(fallback_dir: Vector2) -> void:
+	if has_meta("hurt_fx_deferred") and bool(get_meta("hurt_fx_deferred")):
+		var d: Vector2 = get_meta("pending_hurt_dir") if has_meta("pending_hurt_dir") else fallback_dir
+		remove_meta("hurt_fx_deferred")
+		if has_meta("pending_hurt_dir"): remove_meta("pending_hurt_dir")
+		play_hit_effect(d, true)
+	else:
+		play_hit_effect(fallback_dir, true)
+
+
 func play_hit_effect(direction: Vector2, is_hit: bool):
 	if not animated_sprite or not _color_material: return
 	var dir_norm = direction.normalized()

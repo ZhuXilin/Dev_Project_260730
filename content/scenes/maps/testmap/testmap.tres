@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="MapData" format=3]
+
+[ext_resource type="PackedScene" path="res://content/scenes/maps/testmap/testmap.tscn" id="1_efy8n"]
+[ext_resource type="Script" uid="uid://ljo1eo241sn4" path="res://function/resource/MapData.gd" id="2_3db4b"]
+
+[resource]
+script = ExtResource("2_3db4b")
+map_name = "战斗测试地图"
+scene = ExtResource("1_efy8n")
+metadata/_custom_type_script = "uid://ljo1eo241sn4"

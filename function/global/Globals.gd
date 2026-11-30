@@ -59,6 +59,9 @@ var current_map_day: int = -1
 
 var is_attack_menu_active : bool = false
 
+## ★ 战斗测试台（GM 工具）全屏菜单弹出中：屏蔽战场输入，避免误操作
+var is_battle_test_console_active : bool = false
+
 func _ready():
 	_load_display_settings() # ★ 启动时加载窗口设置，替代原来的强制设置
 	_apply_game_speed()

@@ -604,22 +604,21 @@ func _evaluate_attack(unit: Unit, allow_healer: bool = false):
 	return {"type": "attack", "unit": unit, "target": best_target, "weapon_id": unit.get_equipped_weapon_id()}
 
 
-## ★ v6.68：击退落点评分——撞墙 / 连撞 / 危险地形三类收益的静态预判。
-##   不依赖动画，只做静态预判：沿主轴方向推 N 格，优先撞墙、其次连撞、再次危险地块。
+## ★ 击退落点评分——撞墙 / 撞敌方单位 / 撞友军 / 危险地形四类收益的静态预判。
+##   与 GridPushManager.push 的三分支一致，只沿主轴静态预判，不依赖动画。
+##   撞墙/撞友军：被推者吃 50% 主伤害+眩晕；撞敌方单位：对方吃 50% 主伤害。
 func _knockback_position_bonus(unit: Unit, target: Unit) -> int:
 	var trait_d: Dictionary = SoulFireIdentity.get_burst_trait(unit.unit_stats.unit_name, unit.unit_stats.advanced_class)
 	var kb: int = int(trait_d.get("knockback", 0))
 	if kb <= 0:
 		return 0
 	var diff: Vector2i = target.grid_cell - unit.grid_cell
-	var dir: Vector2i = Vector2i.ZERO
-	if absi(diff.x) >= absi(diff.y):
-		dir = Vector2i(1 if diff.x >= 0 else -1, 0)
-	else:
-		dir = Vector2i(0, 1 if diff.y >= 0 else -1)
+	# ★ 斜向攻击沿斜向格子推，与 CombatManager.apply_knockback 一致
+	var dir: Vector2i = Vector2i(signi(diff.x), signi(diff.y))
 	if dir == Vector2i.ZERO:
 		return 0
 	var cfg: Dictionary = GridPushManager.get_config()
+	var my_team: int = unit.unit_stats.team_id if unit.unit_stats != null else -99
 	var cur: Vector2i = target.grid_cell
 	for _i in range(kb):
 		var nxt: Vector2i = cur + dir
@@ -631,8 +630,13 @@ func _knockback_position_bonus(unit: Unit, target: Unit) -> int:
 			terrain_block = not bool(td.get("passable", true))
 		if out or terrain_block:
 			return 90 + 30 * int(cfg.get("wall_stun_rounds", 1))
-		# ★ v6.68：撞到单位不再简单按撞墙算——连撞可继续推，按深度给收益。
-		if UnitManager.get_unit_at_cell(nxt) != null:
+		var occupant: Unit = UnitManager.get_unit_at_cell(nxt)
+		if occupant != null and is_instance_valid(occupant):
+			var occ_team: int = occupant.unit_stats.team_id if occupant.unit_stats != null else -99
+			if my_team >= 0 and occ_team == my_team:
+				# 撞友军 → 等同撞墙（被推者自伤+眩晕）
+				return 90 + 30 * int(cfg.get("wall_stun_rounds", 1))
+			# 撞敌方单位 → 对方吃 50% 主伤害，收益略低于撞墙
 			return 60 + 20 * clampi(int(cfg.get("max_chain_depth", 3)), 1, 8)
 		if PositionManager.is_danger_cell(nxt):
 			return 70

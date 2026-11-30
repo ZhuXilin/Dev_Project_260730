@@ -382,6 +382,13 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 
 	_face_each_other(attacker, defender)
 	Globals.is_performing_action = true
+	# 每次攻击开始清空击退标记（技能自带击退/身份爆发击退共用，避免重复推）
+	attacker.set_meta("kb_applied_this_attack", false)
+	# 先清掉上次攻击可能残留的受击延迟标记（如上次目标被击杀未消费）；
+	# 击退格数与延迟标记在下面确认「本次是主动技能攻击」后才设置（普攻不推人）。
+	if is_instance_valid(defender):
+		if defender.has_meta("hurt_fx_deferred"): defender.remove_meta("hurt_fx_deferred")
+		if defender.has_meta("pending_hurt_dir"): defender.remove_meta("pending_hurt_dir")
 
 	if attacker.get_weapon_type() == "staff" \
 			and defender.unit_stats.team_id == attacker.unit_stats.team_id:
@@ -449,6 +456,17 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 		# 无原技能的旧入口：退化为普攻形态爆发
 		burst_cost = SoulFireManager.current
 		is_soul_fire_burst = true
+
+	# ★ 击退只在「主动技能攻击」时触发（技能自带击退），普攻不推人。
+	#   has_skill 在 skill 分支里才置 true；治疗技能被回退为普攻时不会置位。
+	#   延后到本次攻击所有段（主伤害/贯穿/横扫/多段/追击/反击）打完后统一执行。
+	var pending_kb : int = 0
+	if has_skill:
+		pending_kb = int(SoulFireIdentity.get_burst_trait(
+			attacker.unit_stats.unit_name, attacker.unit_stats.advanced_class).get("knockback", 0))
+	# 有击退：主伤害的受击 shader 动画延后到击退位移到位后再播（只播一次）
+	if pending_kb > 0 and is_instance_valid(defender):
+		defender.set_meta("hurt_fx_deferred", true)
 
 	await _play_lunge_attack(attacker, defender)
 
@@ -665,6 +683,19 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 
 	await get_tree().create_timer(PRE_DAMAGE_DELAY, true, false, true).timeout
 	var defeated = _apply_damage_with_effects(defender, damage, attacker, is_crit)
+
+	# ★ 击退表现提前：主伤害命中后立刻启动位移动画（与受击/震屏同一时刻），
+	#   只改视觉 position；逻辑落点在所有攻击段打完后由 push 统一提交（见收尾）。
+	#   这样后续段（贯穿/横扫/追击/反击）仍基于 defender 原格结算，不会打空。
+	var kb_dir: Vector2i = Vector2i.ZERO
+	var kb_resolved: Dictionary = {}
+	if pending_kb > 0 and is_instance_valid(defender) and defender.hit_points > 0:
+		var kb_diff: Vector2i = defender.grid_cell - attacker.grid_cell
+		kb_dir = Vector2i(signi(kb_diff.x), signi(kb_diff.y))
+		if kb_dir != Vector2i.ZERO:
+			kb_resolved = GridPushManager.resolve(attacker, defender, pending_kb, kb_dir)
+			GridPushManager.play_travel(defender, kb_dir, kb_resolved)
+
 	await _wait_dialogue()
 
 	# ★ v5.0：主伤害命中但未击杀 → on_hit(1)
@@ -737,6 +768,7 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 	if active_skill_data:
 		if splash_percent > 0.0: await _apply_splash(attacker, defender, damage, splash_percent, is_crit)
 		if aoe_percent > 0.0: await _apply_aoe(attacker, defender, damage, aoe_percent, is_crit)
+		# ★ 击退已在攻击开头记入 pending_kb，统一延后到所有攻击段打完后执行。
 		# ★ v6.64：爆发=true 时叠加单位/转职特有的爆发附加（横扫 / AOE灼烧 / 团队治疗 / 嘲讽）
 		if is_soul_fire_burst and not burst_trait.is_empty():
 			await _apply_burst_trait_effects(attacker, defender, damage, is_crit, burst_trait)
@@ -892,6 +924,12 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 		Globals.is_performing_action = false
 		return true
 
+	# ★ 所有攻击段（主伤害/贯穿/横扫/多段/二次/连击/追击/反击）打完后，统一结算一次击退。
+	#   位移动画已在主伤害命中后提前播（见上），这里只提交逻辑落点与位置后果伤害。
+	#   defender 若被任一段击杀则 apply_knockback 内部会安全跳过。
+	if pending_kb > 0:
+		await apply_knockback(attacker, defender, pending_kb, damage, kb_dir, kb_resolved)
+
 	var free_action : bool = _consume_first_spell_free(attacker)
 	# 如果是魂火爆发，绝对不允许“免费行动”（比如某些法术的被动），强制结束该单位回合
 	if is_soul_fire_burst:
@@ -1033,11 +1071,17 @@ func _play_hurt_effect(defender: Unit, attacker: Unit) -> void:
 	if is_instance_valid(attacker):
 		var d = defender.global_position - attacker.global_position
 		if d.length() > 0.001: hit_dir = d.normalized()
-	defender.play_hit_effect(hit_dir, true)
+	# ★ 屏幕震动与音效属于打击感，无论是否延后都立即触发
 	SignalBus.request_screen_shake.emit(0.15, 4.0, hit_dir)
 	var snd_tween = defender.create_tween()
 	snd_tween.set_ignore_time_scale(true)
 	snd_tween.tween_callback(func(): SoundManager.play_hit_sound()).set_delay(MapConst.HIT_OFFSET_DURATION * 0.35)
+	# ★ 若本次攻击会击退：受击 shader 动画延后到击退位移到位后统一播（只播一次），
+	#   这里只记方向、跳过播放。
+	if bool(defender.get_meta("hurt_fx_deferred", false)):
+		defender.set_meta("pending_hurt_dir", hit_dir)
+		return
+	defender.play_hit_effect(hit_dir, true)
 
 
 func _play_death_animation(unit: Unit) -> void:
@@ -1387,49 +1431,7 @@ func _apply_burst_trait_effects(attacker: Unit, defender: Unit, base_damage: int
 	if dr > 0.0:
 		var cap : float = float(SoulFireIdentity.get_burst_config().get("shield_reduction_cap", 0.75))
 		attacker.buff_damage_reduction = minf(attacker.buff_damage_reduction + dr, cap)
-	# 6) ★ v6.68：击退 / 撞墙 / 连撞 / 危险地形——从攻击者指向目标的主轴方向推开。
-	#    GridPushManager 只产出伤害事件；这里统一结算，全部 trigger_abnormal=false。
-	var kb : int = int(cfg.get("knockback", 0))
-	if kb > 0 and is_instance_valid(defender) and defender.hit_points > 0:
-		var diff : Vector2i = defender.grid_cell - attacker.grid_cell
-		var dir : Vector2i = Vector2i.ZERO
-		if absi(diff.x) >= absi(diff.y):
-			dir = Vector2i(1 if diff.x >= 0 else -1, 0)
-		else:
-			dir = Vector2i(0, 1 if diff.y >= 0 else -1)
-		if dir != Vector2i.ZERO:
-			var kb_res: Dictionary = await GridPushManager.push(attacker, defender, kb, dir)
-			var events: Array = kb_res.get("events", [])
-			var hints: Array[String] = []
-			for ev_v in events:
-				if not (ev_v is Dictionary):
-					continue
-				var ev: Dictionary = ev_v as Dictionary
-				var victim_v: Variant = ev.get("unit", null)
-				if not (victim_v is Unit):
-					continue
-				var victim: Unit = victim_v as Unit
-				if not is_instance_valid(victim) or victim.hit_points <= 0:
-					continue
-				var source: Unit = attacker
-				var source_v: Variant = ev.get("source", null)
-				if source_v is Unit and is_instance_valid(source_v as Unit):
-					source = source_v as Unit
-				var dmg: int = int(ev.get("damage", 0))
-				if dmg > 0:
-					match str(ev.get("kind", "")):
-						"wall":
-							hints.append("撞墙！额外 %d 伤害" % dmg)
-						"unit_collision":
-							hints.append("连撞！%s 受 %d 伤害" % [victim.unit_stats.unit_name, dmg])
-						"danger":
-							hints.append("推入危险地形！额外 %d 伤害" % dmg)
-					await apply_position_damage(victim, dmg, source)
-				var st: int = int(ev.get("stun", 0))
-				if st > 0 and is_instance_valid(victim) and victim.hit_points > 0:
-					victim.stun_rounds = maxi(victim.stun_rounds, st)
-			if hints.size() > 0:
-				SignalBus.request_hint_override.emit(hints[hints.size() - 1], 0.9)
+	# 6) 击退已在 execute_attack 开头记入 pending_kb，统一在所有攻击段打完后执行（见收尾段）。
 	# 7) ★ v6.72h-P0：飞马爆发眩晕（stun_rounds）
 	var bstun : int = int(cfg.get("stun_rounds", 0))
 	if bstun > 0 and is_instance_valid(defender) and defender.hit_points > 0:
@@ -1611,8 +1613,10 @@ func _apply_damage_with_effects(defender: Unit, damage: int, attacker: Unit, is_
 
 	# ★ v6 烈焰样板：攻击附带灼烧（按本次伤害的比例追加一次无视减伤的伤害）
 	#   机制 Lv 由 BuildManager 从防具流派并入结果计算；一件即生效、同流派并入升 Lv。
-	if not defeated and is_instance_valid(attacker) and damage > 0 \
-		and defender.unit_stats.team_id != attacker.unit_stats.team_id:
+	# ★ 撞墙/连撞/危险地形等位置后果传 trigger_abnormal=false，这里必须一并跳过，
+	#   否则撞墙会被攻击者的烈焰流派再追加一次灼烧伤害（表现为"撞墙掉两次血"）。
+	if trigger_abnormal and not defeated and is_instance_valid(attacker) and damage > 0 \
+			and defender.unit_stats.team_id != attacker.unit_stats.team_id:
 		var flame_lv := BuildManager.get_flame_level(attacker)
 		if flame_lv > 0:
 			var burn : int = maxi(1, int(damage * BuildManager.get_flame_burn_ratio(flame_lv)))
@@ -1693,6 +1697,59 @@ func _apply_damage_with_effects(defender: Unit, damage: int, attacker: Unit, is_
 					SignalBus.request_damage_popup.emit(attacker.global_position, actual, false, false, true)
 
 	return defeated
+
+
+## 击退结算（技能 knockback 与身份爆发 knockback 共用）。
+##   kb: 格数；main_damage: 本次主伤害，位置后果按其 50% 结算。
+##   dir / resolved: 主伤害命中后提前算好的方向与落点（表现层已据此播位移动画）；
+##                   缺省时这里现算，供测试台等直接调用。
+##   位移动画已提前，这里只提交逻辑落点与撞击伤害，避免二次播放。
+func apply_knockback(attacker: Unit, defender: Unit, kb: int, main_damage: int, \
+		dir: Vector2i = Vector2i.ZERO, resolved: Dictionary = {}) -> void:
+	if kb <= 0 or not is_instance_valid(attacker) or not is_instance_valid(defender):
+		return
+	if defender.hit_points <= 0:
+		return
+	if dir == Vector2i.ZERO:
+		var diff : Vector2i = defender.grid_cell - attacker.grid_cell
+		# ★ 斜向攻击沿斜向格子推（只看斜前方一格，不要求正交方向为空）
+		dir = Vector2i(signi(diff.x), signi(diff.y))
+	if dir == Vector2i.ZERO:
+		return
+	attacker.set_meta("kb_applied_this_attack", true)
+	var kb_res: Dictionary = GridPushManager.push(attacker, defender, kb, dir, main_damage, resolved)
+	var events: Array = kb_res.get("events", [])
+	var hints: Array[String] = []
+	for ev_v in events:
+		if not (ev_v is Dictionary):
+			continue
+		var ev: Dictionary = ev_v as Dictionary
+		var victim_v: Variant = ev.get("unit", null)
+		if not (victim_v is Unit):
+			continue
+		var victim: Unit = victim_v as Unit
+		if not is_instance_valid(victim) or victim.hit_points <= 0:
+			continue
+		var source: Unit = attacker
+		var source_v: Variant = ev.get("source", null)
+		if source_v is Unit and is_instance_valid(source_v as Unit):
+			source = source_v as Unit
+		var dmg: int = int(ev.get("damage", 0))
+		if dmg > 0:
+			match str(ev.get("kind", "")):
+				"wall":
+					hints.append("撞墙/撞友军！%s 受 %d 伤害" % [victim.unit_stats.unit_name, dmg])
+				"unit_collision":
+					hints.append("连撞！%s 受 %d 伤害（%s 不再二次扣）" % [
+						victim.unit_stats.unit_name, dmg, defender.unit_stats.unit_name])
+				"danger":
+					hints.append("推入危险地形！额外 %d 伤害" % dmg)
+			await apply_position_damage(victim, dmg, source)
+		var st: int = int(ev.get("stun", 0))
+		if st > 0 and is_instance_valid(victim) and victim.hit_points > 0:
+			victim.stun_rounds = maxi(victim.stun_rounds, st)
+	if hints.size() > 0:
+		SignalBus.request_hint_override.emit(hints[hints.size() - 1], 0.9)
 
 
 ## ★ v6.68：位置后果伤害统一出口（撞墙 / 连撞 / 危险地形）。

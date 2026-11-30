@@ -98,8 +98,8 @@
       },
       "burst_trait": {
         "id": "line_sweep_knockback",
-        "desc": "直线贯穿所有敌人并击退2格",
-        "knockback": 2
+        "desc": "直线贯穿所有敌人并击退1格",
+        "knockback": 1
       },
       "burst_threshold": 4
     },
@@ -245,10 +245,10 @@
     "shield_reduction_cap": 0.75
   },
   "knockback": {
-    "_doc": "v6.68 击退/撞墙/连撞配置：cells_by_threshold=按爆发阈值给的基础击退格数；wall_damage_per_cell=撞墙时每多推一格造成的额外伤害(按攻击者攻击力比例)；wall_stun_rounds=撞墙眩晕回合；push_damage=撞到单位时按攻击者攻击力比例的碰撞伤害基数；max_chain_depth=连撞递归最大层数；chain_damage_falloff=每深入一层碰撞伤害的衰减系数；min_chain_cells=被撞单位至少被继续推的格数；step_frames=逐格位移帧数提示(表现)。",
+    "_doc": "击退/位置后果配置（三分支）：cells_by_threshold=按爆发阈值给的基础击退格数(现统一1格)；位置后果伤害一律按本次主伤害的50%结算——撞墙(不可通行有碰撞地形如山/墙壁，不含水面)/撞我方单位→被推者自伤+眩晕，撞敌方单位→对方吃伤害且不位移、被推者不再二次扣；wall_stun_rounds=撞墙眩晕回合；step_frames=逐格位移帧数；push_travel_duration=击退位移到下一格的表演时长(秒，短于原逐格0.08s，位移到位后才播shader受击动画，不额外等待、纳入表演时长)；bounce_amplitude/bounce_duration=撞退弹回动画的冲出距离(px)与总时长(秒)。墙/我方单位撞击会播撞退+弹回动画。旧字段 wall_damage_per_cell/push_damage/max_chain_depth/chain_damage_falloff/min_chain_cells 仅为历史存档兼容保留，新规则不再读取。",
     "cells_by_threshold": {
       "3": 1,
-      "4": 2,
+      "4": 1,
       "5": 1
     },
     "wall_damage_per_cell": 0.2,
@@ -257,7 +257,10 @@
     "max_chain_depth": 3,
     "chain_damage_falloff": 0.6,
     "min_chain_cells": 1,
-    "step_frames": 3
+    "step_frames": 3,
+    "push_travel_duration": 0.05,
+    "bounce_amplitude": 3.0,
+    "bounce_duration": 0.18
   },
   "position": {
     "_doc": "v6.68 位置后果统一配置。flanking=夹击（攻击者阵营在目标四周的存活单位数≥min_allies 即成立，damage_bonus 为主伤害加成，no_counter=被夹击者不可反击）；danger_terrain=危险地形（灰烬地块作为危险地块，push_damage_multiplier=被推入时按地块基础伤害的倍数追加，trigger_abnormal=false）；zoc=守护卡位（providers=单位 key 列表，provider_advanced=转职 key 列表，单位身份里的 zoc=true 亦可；stop_on_enter=进入敌方控制区即停步，block_leave=处于敌方控制区时无法离开，ignore_flying=飞行单位无视）。",
