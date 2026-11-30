@@ -6,7 +6,7 @@
 [ext_resource type="StyleBox" uid="uid://6qbsaxkfwg3o" path="res://content/resource/stylebox/8bit_style_box_texture.tres" id="8bit_sb"]
 [ext_resource type="StyleBox" uid="uid://coiwrbgx8d7aa" path="res://content/resource/stylebox/8bit_style_box_button.tres" id="8bit_btn"]
 
-[node name="UnitSelectUI" type="CanvasLayer" unique_id=206783988]
+[node name="UnitSelectUI" type="CanvasLayer" unique_id=206783988 groups=["hide_soul_display"]]
 layer = 10
 script = ExtResource("1")
 

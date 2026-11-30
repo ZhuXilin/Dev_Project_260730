@@ -16,8 +16,8 @@ var _launching : bool = false
 
 
 func _ready():
-	# ★ 发布版禁用测试工具
-	if not OS.is_debug_build():
+	# ★ v6.72aw：导出防护双保险——release_build feature 或 非 debug build 都禁用测试工具
+	if OS.has_feature("release_build") or not OS.is_debug_build():
 		queue_free()
 		return
 

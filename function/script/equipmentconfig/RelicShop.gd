@@ -25,15 +25,10 @@ func get_refresh_cost() -> int:
 	return _refresh_cost
 
 
-## ★ v6.62j：只刷新商店上方的持有金币标签（不重建格子），供出售/购买后同步金币显示。
+## ★ v6.72bb：金币改由 SoulDisplayManager 在画面右上角统一显示，
+##   本地「持有金币」标签已删除。保留函数签名兼容外部调用。
 func refresh_gold_label() -> void:
-	if panel == null or panel.shop_container == null: return
-	var rows : Node = panel.shop_container.get_node_or_null("RelicShopRows")
-	if rows == null: return
-	var lb : Node = rows.get_node_or_null("ShopGoldLabel")
-	if lb is Label:
-		var gold_val : int = panel._context.get_gold() if panel._context != null else 0
-		(lb as Label).text = "持有金币: %d G" % gold_val
+	pass
 
 
 func generate() -> void:
@@ -98,15 +93,8 @@ func render(container: Control, filter_roll = null) -> void:
 	rows.add_theme_constant_override("separation", Style.ITEM_GRID_GAP)
 	container.add_child(rows)
 
-	# ★ v6.62h：商品区上方显示持有金币（魂栈模式顶部 gold_label 被隐藏，故在此补）
-	var gold_lb := Label.new()
-	gold_lb.name = "ShopGoldLabel"
-	var gold_val : int = panel._context.get_gold() if panel != null and panel._context != null else 0
-	gold_lb.text = "持有金币: %d G" % gold_val
-	gold_lb.add_theme_font_size_override("font_size", 8)
-	gold_lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	gold_lb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	rows.add_child(gold_lb)
+	# ★ v6.72bb：本地「持有金币」标签已删除——金币统一由 SoulDisplayManager
+	#   在画面右上角显示（格式「金币：N G」），避免重复。
 
 	# ★ v6.72o：商品区分组标题——明确上排是团队遗物、下排是防具抽取遗物。
 	#   标题占独立行，把原有两行图标/按钮自然往下推。

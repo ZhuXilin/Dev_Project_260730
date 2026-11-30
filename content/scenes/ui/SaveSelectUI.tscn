@@ -5,7 +5,7 @@
 [ext_resource type="Texture2D" uid="uid://cfuanmvb8e6am" path="res://content/images/ui/subui_equipment_01.png" id="3_bg"]
 [ext_resource type="StyleBox" uid="uid://coiwrbgx8d7aa" path="res://content/resource/stylebox/8bit_style_box_button.tres" id="8bit_btn"]
 
-[node name="SaveSelectUI" type="CanvasLayer" unique_id=119837041]
+[node name="SaveSelectUI" type="CanvasLayer" unique_id=119837041 groups=["hide_soul_display"]]
 layer = 20
 script = ExtResource("1_1bulp")
 

@@ -3,7 +3,7 @@ extends CanvasLayer
 
 signal closed
 
-@onready var soul_label : Label = $Panel/VBox/TitleBar/SoulLabel
+# ★ v6.72ay：魂数量统一由 SoulDisplayManager 显示，本界面不再自带魂标签。
 @onready var hint_label : Label = $Panel/VBox/HintLabel
 @onready var back_btn : Button = $Panel/VBox/BackBtn
 
@@ -47,27 +47,9 @@ func _load_special_items() -> Dictionary:
 
 func _build_layout():
 	var panel = $Panel
-	
-	# 恢复居中锚点
-	panel.anchor_top = 0.5
-	panel.anchor_bottom = 0.5
-	panel.anchor_left = 0.5
-	panel.anchor_right = 0.5
-	panel.offset_left = -170
-	panel.offset_right = 170
-	panel.offset_top = -105
-	panel.offset_bottom = 105
-
-	var bg = panel.get_node_or_null("BackgroundImage")
-	if bg:
-		bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-		bg.offset_left = 0
-		bg.offset_top = 0
-		bg.offset_right = 0
-		bg.offset_bottom = 0
-
+	# ★ v6.72az：Panel 已改为标准全屏写法（留 8/6 边距），背景图铺满与 VBox 边距
+	#   全部写在 .tscn 里（Inspector 可调整），代码不再覆盖这些引擎设置。
 	var vbox = panel.get_node("VBox")
-	vbox.offset_bottom = -8
 	
 	var old_buy_btn = vbox.get_node_or_null("BuyBtn")
 	if old_buy_btn: old_buy_btn.queue_free()
@@ -138,7 +120,7 @@ func _input(event: InputEvent):
 
 
 func _refresh_ui():
-	soul_label.text = "当前魂: %d" % GameState.soul
+	# ★ v6.72ay：魂数量由 SoulDisplayManager 统一显示，这里不再维护本地标签。
 	if _item_list == null: return
 	
 	for c in _item_list.get_children():

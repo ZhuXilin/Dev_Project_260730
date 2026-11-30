@@ -16,7 +16,7 @@
 [ext_resource type="PackedScene" uid="uid://bwskxaknuph6w" path="res://content/scenes/ui/battlefield/TeamViewLayer.tscn" id="31_teamviewlayer"]
 [ext_resource type="PackedScene" uid="uid://dnpuqss31s4ae" path="res://content/scenes/ui/battlefield/SettingMenuLayer.tscn" id="33_settingmenulayer"]
 
-[node name="Battlefield" type="Node2D" unique_id=1906074632]
+[node name="Battlefield" type="Node2D" unique_id=1906074632 groups=["hide_soul_display"]]
 script = ExtResource("1_s4k4j")
 
 [node name="Camera2D" parent="." unique_id=1063326630 instance=ExtResource("20_bcam")]

@@ -19,7 +19,11 @@ var _hint : Label
 
 
 func _ready():
-	if not OS.is_debug_build():
+	# ★ v6.72aw：导出防护双保险——
+	#   - Release 预设的 custom_features=release_build（与是否勾 Export With Debug 无关）
+	#   - OS.is_debug_build() 兜底
+	# 编辑器里两个都为 false/true 的合理组合，GM 照常可用。
+	if OS.has_feature("release_build") or not OS.is_debug_build():
 		queue_free()
 		return
 

@@ -37,8 +37,8 @@ var _node_power_cache : Dictionary = {}
 @onready var interrupt_btn = $BottomBar/InterruptButton
 @onready var abandon_btn = $BottomBar/AbandonButton
 @onready var day_label = $TopBar/DayLabel
-@onready var soul_label = $TopBar/SoulLabel
-@onready var gold_label = $TopBar/GoldLabel
+# ★ v6.72ay：魂数量统一由 SoulDisplayManager 显示，TopBar 不再重复显示。
+# ★ v6.72bc：地图（局内）本地金币标签已删（红框处），金币由右上角统一标签显示。
 @onready var soul_fire_label = $TopBar/SoulFireLabel
 # ★ v6.72：每日祝福已删除，ResonanceLabel 不再使用
 
@@ -234,10 +234,6 @@ func _save_game():
 func update_all_displays():
 	if day_label:
 		day_label.add_theme_font_size_override("font_size", FONT_SIZE)
-	if soul_label:
-		soul_label.add_theme_font_size_override("font_size", FONT_SIZE)
-	if gold_label:
-		gold_label.add_theme_font_size_override("font_size", FONT_SIZE)
 	if soul_fire_label:
 		soul_fire_label.add_theme_font_size_override("font_size", FONT_SIZE)
 
@@ -247,12 +243,6 @@ func update_all_displays():
 	var perm_label = $TopBar/PermanentResourcesLabel
 	if perm_label:
 		perm_label.add_theme_font_size_override("font_size", FONT_SIZE)
-
-	if gold_label:
-		gold_label.text = "金币: " + str(EconomyManager.get_temp_gold())
-
-	if soul_label:
-		soul_label.text = "魂: " + str(GameState.soul)
 
 	_update_soul_fire_display()
 
@@ -273,11 +263,13 @@ func update_all_displays():
 
 
 func update_gold_display():
-	gold_label.text = "金币:" + str(EconomyManager.get_temp_gold())
+	# ★ v6.72bc：金币由 SoulDisplayManager 在右上角统一显示（仅局内），此处保留函数签名兼容外部调用。
+	pass
 
 
 func update_soul_display():
-	soul_label.text = "魂:" + str(GameState.soul)
+	# ★ v6.72ay：魂数量由 SoulDisplayManager 统一显示，此处保留函数签名兼容外部调用。
+	pass
 
 
 # ---- 按钮回调 ----
@@ -913,10 +905,6 @@ func _apply_unified_font_size():
 	var perm_label = $TopBar/PermanentResourcesLabel
 	if perm_label:
 		perm_label.add_theme_font_size_override("font_size", FONT_SIZE)
-	if soul_label:
-		soul_label.add_theme_font_size_override("font_size", FONT_SIZE)
-	if gold_label:
-		gold_label.add_theme_font_size_override("font_size", FONT_SIZE)
 
 
 func _restore_map_from_snapshot():

@@ -5,7 +5,7 @@
 [ext_resource type="StyleBox" uid="uid://6qbsaxkfwg3o" path="res://content/resource/stylebox/8bit_style_box_texture.tres" id="2"]
 [ext_resource type="PackedScene" uid="uid://c41l2ybryfqfh" path="res://content/scenes/ui/components/ItemInfoPanel.tscn" id="3_item"]
 
-[node name="EquipmentConfig" type="CanvasLayer" unique_id=7633716]
+[node name="EquipmentConfig" type="CanvasLayer" unique_id=7633716 groups=["soul_display", "gold_display"]]
 layer = 10
 
 [node name="Background" type="ColorRect" parent="." unique_id=179662438]

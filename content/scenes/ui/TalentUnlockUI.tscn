@@ -5,7 +5,7 @@
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_full"]
 
-[node name="TalentUnlockUI" type="CanvasLayer" unique_id=999000101]
+[node name="TalentUnlockUI" type="CanvasLayer" unique_id=999000101 groups=["hide_soul_display"]]
 layer = 28
 script = ExtResource("1_script")
 

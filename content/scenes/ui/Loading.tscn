@@ -3,7 +3,7 @@
 [ext_resource type="Script" uid="uid://co36xeo7r6mki" path="res://function/script/Loading.gd" id="1_eppwq"]
 [ext_resource type="Texture2D" uid="uid://cfuanmvb8e6am" path="res://content/images/ui/subui_equipment_01.png" id="bg_equip"]
 
-[node name="Loading" type="Control" unique_id=1926892029]
+[node name="Loading" type="Control" unique_id=1926892029 groups=["hide_soul_display"]]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0

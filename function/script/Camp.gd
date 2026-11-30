@@ -13,8 +13,8 @@ const SLIDE_DURATION : float = 0.35
 const ARROW_W : int = 26
 const ARROW_H : int = 64
 
-@onready var soul_label : Label = $ResourcePanel/SoulLabel
-@onready var soul_fire_label : Label = $ResourcePanel/SoulFireLabel
+# ★ v6.72ay：魂数量统一由 SoulDisplayManager 在画面右上角显示，资源栏不再重复显示。
+# ★ v6.72bc：营地（局外）不再显示魂火，节点已删。
 @onready var fire_sprite : TextureRect = $FireSprite
 
 @onready var entrance_gate : TextureButton = $EntranceGate
@@ -483,13 +483,6 @@ func _ensure_default_party():
 #  原有：显示刷新
 # ============================================================
 func update_display():
-	if soul_label:
-		soul_label.text = "魂: %d" % GameState.soul
-	if soul_fire_label:
-		soul_fire_label.text = "魂火: %d / %d" % [
-			SoulFireManager.current, SoulFireManager.get_max_carried()
-		]
-	
 	# ★ v4.5：显示死眠之钥
 	var key_label = get_node_or_null("ResourcePanel/KeyLabel")
 	if key_label == null:

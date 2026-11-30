@@ -6,7 +6,7 @@
 [ext_resource type="Texture2D" uid="uid://blse78ub2cov1" path="res://content/images/ui/subui_heroshrine_01.png" id="3_ue3lo"]
 [ext_resource type="Texture2D" uid="uid://c1r1ek7v0uthi" path="res://content/images/ui/subui_heroshrine_02.png" id="4_mdwkw"]
 
-[node name="HeroShrineUI" type="CanvasLayer" unique_id=999000001]
+[node name="HeroShrineUI" type="CanvasLayer" unique_id=999000001 groups=["soul_display", "gold_display"]]
 layer = 22
 script = ExtResource("1_script")
 

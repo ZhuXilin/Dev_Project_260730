@@ -3,7 +3,7 @@
 [ext_resource type="Script" uid="uid://cpgg1d57qh6bf" path="res://function/script/Camp.gd" id="1"]
 [ext_resource type="StyleBox" uid="uid://6qbsaxkfwg3o" path="res://content/resource/stylebox/8bit_style_box_texture.tres" id="2"]
 
-[node name="Camp" type="CanvasLayer" unique_id=1348850475]
+[node name="Camp" type="CanvasLayer" unique_id=1348850475 groups=["soul_display"]]
 script = ExtResource("1")
 
 [node name="Background" type="ColorRect" parent="." unique_id=1669925166]
@@ -32,15 +32,6 @@ offset_right = 120.0
 offset_bottom = 50.0
 theme_override_constants/separation = 2
 
-[node name="SoulLabel" type="Label" parent="ResourcePanel" unique_id=1106377332]
-layout_mode = 2
-theme_override_font_sizes/font_size = 8
-text = "魂: 0"
-
-[node name="SoulFireLabel" type="Label" parent="ResourcePanel" unique_id=1106377333]
-layout_mode = 2
-theme_override_font_sizes/font_size = 8
-text = "魂火: 0/5"
 
 [node name="FireSprite" type="TextureRect" parent="." unique_id=2000000001]
 offset_left = 168.0

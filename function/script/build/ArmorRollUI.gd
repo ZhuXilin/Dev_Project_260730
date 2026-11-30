@@ -107,6 +107,11 @@ func _get_units() -> Array:
 
 func _ready() -> void:
 	layer = 30
+	# ★ v6.72bg：Roll 界面（防具轮盘 / 开局技能轮盘）整体算局内——
+	#   两种模式都走 GameState.temp_gold / soul，右上角统一显示「金币+魂」。
+	#   用户明确：局内就该金币和魂都显示。组是逻辑标记，非引擎资源属性。
+	add_to_group("soul_display")
+	add_to_group("gold_display")
 	# ★ v6.56：Roll 界面共用 BGM（关闭后由目标场景音乐覆盖恢复）
 	MusicManager.play_roll_music()
 	if _skill_mode:

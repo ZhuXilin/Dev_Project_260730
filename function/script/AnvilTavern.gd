@@ -23,7 +23,7 @@ func setup(tab: int) -> void:
 var current_tab : Tab = Tab.AURA_RESEARCH
 
 @onready var title_label : Label = $Panel/VBox/TitleBar/TitleLabel
-@onready var materials_label : Label = $Panel/VBox/TitleBar/MaterialsLabel
+# ★ v6.72ay：魂数量统一由 SoulDisplayManager 显示，本界面不再自带魂标签。
 @onready var content_container : VBoxContainer = $Panel/VBox/ContentScroll/ContentContainer
 
 var _sub_tab_bar : HBoxContainer = null
@@ -108,17 +108,17 @@ func _clear_sub_tab_bar():
 		child.queue_free()
 
 func _refresh_resource_label():
-	if materials_label: materials_label.text = "魂: %d" % GameState.soul
+	# ★ v6.72ay：魂数量由 SoulDisplayManager 统一显示，这里不再维护本地标签。
+	pass
 
 func _switch_tab(tab: Tab):
 	current_tab = tab
 	_clear_content()
 	_clear_sub_tab_bar()
 
-	if tab == Tab.AURA_RESEARCH:
-		title_label.text = "灰烬铁匠 · 光环研究"
-	else:
-		title_label.text = "灰烬铁匠 · 遗物精炼"
+	# ★ v6.72ax：抬头固定为「灰烬铁匠」，子标签（光环研究/遗物精炼）由下方按钮体现，
+	#   标题不再拼接 "灰烬铁匠 · XXX"，并在场景里居中对齐。
+	title_label.text = "灰烬铁匠"
 
 	var ab := Button.new()
 	ab.text = "光环研究"

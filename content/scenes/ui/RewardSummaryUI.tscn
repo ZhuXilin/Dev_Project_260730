@@ -5,7 +5,7 @@
 [ext_resource type="StyleBox" uid="uid://coiwrbgx8d7aa" path="res://content/resource/stylebox/8bit_style_box_button.tres" id="8bit_btn"]
 [ext_resource type="Texture2D" uid="uid://damc5su6pig37" path="res://content/images/ui/subui_reward_01.png" id="3_qc04u"]
 
-[node name="RewardSummaryUI" type="CanvasLayer" unique_id=1189025735]
+[node name="RewardSummaryUI" type="CanvasLayer" unique_id=1189025735 groups=["hide_soul_display"]]
 layer = 30
 script = ExtResource("1")
 

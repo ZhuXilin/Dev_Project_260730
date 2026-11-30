@@ -6,7 +6,7 @@
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_full"]
 
-[node name="RelicSelectUI" type="CanvasLayer" unique_id=2025224505]
+[node name="RelicSelectUI" type="CanvasLayer" unique_id=2025224505 groups=["soul_display", "gold_display"]]
 layer = 21
 script = ExtResource("1")
 

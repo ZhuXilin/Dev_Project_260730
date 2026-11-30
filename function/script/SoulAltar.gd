@@ -15,7 +15,7 @@ var _unit_info_panel : Control = null
 var _hover_type : String = ""
 var _hover_id : String = ""
 
-@onready var soul_label : Label = $Panel/VBox/TitleBar/SoulLabel
+# ★ v6.72ay：魂数量统一由 SoulDisplayManager 在画面右上角显示，本界面不再自建居中标签。
 @onready var soul_fire_tab_btn : Button = $Panel/VBox/TabBar/SoulFireTabBtn
 @onready var attr_cap_tab_btn : Button = $Panel/VBox/TabBar/AttrCapTabBtn
 @onready var left_title : Label = $Panel/VBox/MainHBox/LeftColumn/LeftTitle
@@ -59,25 +59,6 @@ func _ready():
 			if child is Button:
 				child.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 				child.custom_minimum_size = Vector2(58, 20)
-
-	var title_bar = $Panel/VBox/TitleBar
-	if title_bar and soul_label:
-		title_bar.remove_child(soul_label)
-		var new_soul_label = Label.new()
-		new_soul_label.name = "CenterSoulLabel"
-		new_soul_label.text = "魂: 0"
-		new_soul_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		new_soul_label.add_theme_font_size_override("font_size", 9)
-		new_soul_label.modulate = Color(0.9, 0.8, 0.6)
-		
-		var main_vbox = $Panel/VBox
-		main_vbox.add_child(new_soul_label)
-		var tab_bar_node = $Panel/VBox/TabBar
-		if tab_bar_node:
-			main_vbox.move_child(new_soul_label, tab_bar_node.get_index() + 1)
-		
-		soul_label.queue_free()
-		soul_label = new_soul_label
 
 	# 残魂信息区整体居中：图标 + 名称/描述作为一组居中，文字也居中
 	var unit_header : HBoxContainer = get_node_or_null("Panel/VBox/MainHBox/InfoPanel/UnitHeader")
@@ -749,8 +730,8 @@ func _make_upgrade_row(label_text: String, cost: int, cb: Callable) -> HBoxConta
 	return row
 
 func _refresh_soul():
-	if soul_label:
-		soul_label.text = "魂: " + str(GameState.soul)
+	# ★ v6.72ay：魂数量由 SoulDisplayManager 统一显示，此处保留函数签名兼容外部调用。
+	pass
 
 func _show_msg(msg: String):
 	if not hint_label: return

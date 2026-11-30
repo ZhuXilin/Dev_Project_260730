@@ -6,7 +6,7 @@
 [ext_resource type="PackedScene" uid="uid://dinsoae8vsksx" path="res://content/scenes/ui/components/UnitInfoPanel.tscn" id="3_info"]
 [ext_resource type="Texture2D" uid="uid://b7uf7o2w50jp7" path="res://content/images/ui/subui_arena_01.png" id="3_pfvru"]
 
-[node name="Arena" type="CanvasLayer" unique_id=938146822]
+[node name="Arena" type="CanvasLayer" unique_id=938146822 groups=["soul_display", "hide_gold_display"]]
 layer = 20
 script = ExtResource("1_script")
 

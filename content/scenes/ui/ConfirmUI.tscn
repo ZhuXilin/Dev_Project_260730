@@ -6,7 +6,7 @@
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_full"]
 
-[node name="ConfirmUI" type="CanvasLayer" unique_id=271728603]
+[node name="ConfirmUI" type="CanvasLayer" unique_id=271728603 groups=["hide_soul_display"]]
 layer = 99
 script = ExtResource("2_c2j6i")
 

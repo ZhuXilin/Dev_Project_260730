@@ -9,8 +9,8 @@ var _ready_done : bool = false
 
 
 func _ready():
-	# ★ 发布版不注册任何测试插件
-	if not OS.is_debug_build():
+	# ★ v6.72aw：导出防护双保险——release_build feature 或 非 debug build 都不注册测试插件
+	if OS.has_feature("release_build") or not OS.is_debug_build():
 		return
 	if _ready_done:
 		return

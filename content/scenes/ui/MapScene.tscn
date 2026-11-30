@@ -3,7 +3,7 @@
 [ext_resource type="Script" uid="uid://o6cwea18dlbl" path="res://function/script/MapScene.gd" id="1"]
 [ext_resource type="StyleBox" uid="uid://6qbsaxkfwg3o" path="res://content/resource/stylebox/8bit_style_box_texture.tres" id="2"]
 
-[node name="MapScene" type="CanvasLayer" unique_id=310431039]
+[node name="MapScene" type="CanvasLayer" unique_id=310431039 groups=["soul_display", "gold_display"]]
 layer = 10
 script = ExtResource("1")
 
@@ -36,21 +36,12 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 8
 text = "魂火: 0 / 5"
 
-[node name="GoldLabel" type="Label" parent="TopBar" unique_id=607983664]
-layout_mode = 2
-theme_override_font_sizes/font_size = 8
-text = "金币: 0"
-
 [node name="PermanentResourcesLabel" type="Label" parent="TopBar" unique_id=2046018790]
 modulate = Color(0.7, 0.7, 0.7, 1)
 layout_mode = 2
 theme_override_font_sizes/font_size = 6
 text = "———————"
 
-[node name="SoulLabel" type="Label" parent="TopBar" unique_id=1362804397]
-layout_mode = 2
-theme_override_font_sizes/font_size = 8
-text = "魂: 0"
 
 [node name="NodeContainer" type="Node2D" parent="." unique_id=295783475]
 position = Vector2(40, 0)
