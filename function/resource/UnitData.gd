@@ -258,7 +258,6 @@ func apply_level_up() -> bool:
 		match mk:
 			"range_plus_1":                 attack_range_bonus += 1
 			"move_plus_1":                  move_range += 1
-			"crit_damage_plus_20":          static_crit_damage_bonus += 0.20
 	level += 1
 	return true
 

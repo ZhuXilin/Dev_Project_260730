@@ -103,7 +103,7 @@ const CAP_MAX_LEVEL : int = 5
 const LEVEL_MECHANICS_LIST : Array = [
 	{"id": "range_plus_1",                 "label": "射程 +1"},
 	{"id": "move_plus_1",                  "label": "移动 +1"},
-	{"id": "crit_damage_plus_20",          "label": "暴伤 +20%"},
+	# ★ v6.77：暴伤 +20% 已从等级机制移除（暴伤走词条/套装，不再通过升级获得）
 ]
 
 const BOSS_TRIGGERS : Array = ["initial", "hp_below", "on_death"]

@@ -49,7 +49,7 @@ const MAX_CAP_LEVEL : int = 5
 
 # ★ 步 5：新增机制白名单
 const VALID_LEVEL_MECHANICS : Array = [
-	"range_plus_1", "move_plus_1", "crit_damage_plus_20"
+	"range_plus_1", "move_plus_1"
 ]
 
 enum Level { ERROR, WARN }

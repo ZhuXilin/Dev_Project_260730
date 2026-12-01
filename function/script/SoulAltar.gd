@@ -458,7 +458,6 @@ func _refresh_attr_cap_panel():
 			match k:
 				"range_plus_1":                 mech_parts.append("射程 +1 (Lv%d)" % (lv_idx+2))
 				"move_plus_1":                  mech_parts.append("移动 +1 (Lv%d)" % (lv_idx+2))
-				"crit_damage_plus_20":          mech_parts.append("暴伤 +20%% (Lv%d)" % (lv_idx+2))
 				
 	if not mech_parts.is_empty():
 		attr_container.add_child(_make_title("— 等级解锁机制 —"))
@@ -510,7 +509,6 @@ func _format_level_desc(lv : int, attr : Dictionary, mech : Dictionary) -> Strin
 		match k:
 			"range_plus_1":                 parts.append("射程 +1")
 			"move_plus_1":                  parts.append("移动 +1")
-			"crit_damage_plus_20":          parts.append("暴伤 +20%")
 	if parts.is_empty():
 		return "Lv%d：（无加成）" % lv
 	return "Lv%d：%s" % [lv, ", ".join(parts)]

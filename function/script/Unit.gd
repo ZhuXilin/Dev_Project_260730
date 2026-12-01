@@ -721,8 +721,6 @@ func apply_level_up() -> bool:
 				unit_stats.attack_range_bonus = bonus_attack_range
 			"move_plus_1":
 				unit_stats.move_range += 1
-			"crit_damage_plus_20":
-				static_crit_damage_bonus += 0.20
 
 	current_level += 1
 	unit_stats.level = current_level
