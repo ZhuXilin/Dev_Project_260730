@@ -101,13 +101,13 @@ const SPRITESHEET_TEAM_COLORS := {
 	1: { "primary": Color(0.3725, 0.0980, 0.2431), "secondary": Color(0.9137, 0.6314, 0.6588) }, # 敌方 主#5f193e 副#e9a1a8
 }
 
-## 待机（行动完毕 / 阵亡灰显）饱和度比例：保留队伍色相，饱和度降到原色的 20%
-const IDLE_SATURATION_SCALE : float = 0.2
+## 待机（行动完毕 / 阵亡灰显）饱和度比例：保留队伍色相，饱和度降到原色的 40%
+const IDLE_SATURATION_SCALE : float = 0.4
 
-## 兼容旧调用的待机色（我方队伍色的 20% 饱和度版本）；实际按队伍取色请用 get_idle_colors()
+## 兼容旧调用的待机色（我方队伍色的 40% 饱和度版本）；实际按队伍取色请用 get_idle_colors()
 const SPRITESHEET_GRAY := {
-	"primary":   Color(0.5333, 0.5686, 0.6549), # #8891a7
-	"secondary": Color(0.9137, 0.8941, 0.8941), # #e9e4e4
+	"primary":   Color(0.4149, 0.4824, 0.6549), # #6a7ba7
+	"secondary": Color(0.9137, 0.8729, 0.8761), # #e9dfdf
 }
 
 
@@ -123,7 +123,7 @@ func get_team_color(team_id: int, primary: bool = true) -> Color:
 	return colors["primary"] if primary else colors["secondary"]
 
 
-## 待机色：沿用队伍色相与明度，只把饱和度压到 IDLE_SATURATION_SCALE（20%）。
+## 待机色：沿用队伍色相与明度，只把饱和度压到 IDLE_SATURATION_SCALE（40%）。
 ## 这样待机单位仍看得出敌我 hue，但和“固有颜色”明显区分。
 func get_idle_colors(team_id: int) -> Dictionary:
 	var colors : Dictionary = get_team_colors(team_id)

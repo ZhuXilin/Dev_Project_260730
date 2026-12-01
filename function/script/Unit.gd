@@ -882,7 +882,7 @@ func update_color():
 	var color1 : Color
 	var color2 : Color
 	if is_gray:
-		# ★ 待机/阵亡：沿用本队伍色相，饱和度降到 20%，与正常态明确区分
+		# ★ 待机/阵亡：沿用本队伍色相，饱和度降到 40%，与正常态明确区分
 		var idle_colors : Dictionary = Config.get_idle_colors(unit_stats.team_id)
 		color1 = idle_colors["primary"]
 		color2 = idle_colors["secondary"]
@@ -1152,10 +1152,10 @@ func set_hp_label_visible(v: bool) -> void:
 func get_total_move_range() -> int:
 	var base : int = unit_stats.get_effective_attr("move_range")
 	if unit_stats.team_id == 0 and SoulFireManager.get_state() == SoulFireManager.State.BURNING:
-		# ★ v6.64：燃烧底盘移动 +1；单位身份可覆盖（飞马 +2）。非燃烧态无加成。
+		# ★ v6.74：燃烧态通用移动 +1 已移除，改为单位专属——只有 burn_trait.move_bonus_override
+		#   的单位（飞马 +2、剑狂战 +2）才有移动加成，其余单位靠各自的差异化强化。
 		var bt : Dictionary = SoulFireIdentity.get_burn_trait(unit_stats.unit_name, unit_stats.advanced_class)
-		var override : int = int(bt.get("move_bonus_override", 0))
-		base += override if override > 0 else SoulFireManager.get_move_bonus()
+		base += int(bt.get("move_bonus_override", 0))
 	# ★ v6.62y：冻寒每层移动 -1，封顶 -2，至少保留 1 格（不硬控、不跳过行动）
 	var frost : int = int(abnormal_stacks.get("冻寒", {}).get("stacks", 0))
 	if frost > 0:

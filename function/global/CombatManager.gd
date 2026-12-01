@@ -226,6 +226,11 @@ func calculate_damage(attacker: Unit, defender: Unit, apply_heavy: bool = true) 
 	var total_attack = base_attack + atk_bonus + attacker.buff_attack_flat
 	if is_magic: total_attack += attacker.buff_magic_attack_flat
 	total_attack *= (1.0 + attacker.buff_attack_percent + attacker.school_sacrifice_attack_bonus)
+	# ★ v6.74：燃烧态单位专属攻击加成——输出型 burn_trait.attack_bonus，防守/机动/辅助型无此字段。
+	#   替代原「燃烧通用溅射 50%」，攻击加成简单直观、且做出单位差异化。
+	if attacker.unit_stats.team_id == 0 and SoulFireManager.get_state() == SoulFireManager.State.BURNING:
+		var atk_bt : Dictionary = SoulFireIdentity.get_burn_trait(s.unit_name, s.advanced_class)
+		total_attack *= (1.0 + float(atk_bt.get("attack_bonus", 0.0)))
 	if attacker.relic_strength_scale_damage > 0.0:
 		var str_val = s.get_effective_attr("strength")
 		total_attack *= (1.0 + str_val * attacker.relic_strength_scale_damage)
@@ -288,6 +293,10 @@ func _calculate_damage_ignore_defense(attacker: Unit, defender: Unit, apply_heav
 	if is_magic:
 		total_attack += attacker.buff_magic_attack_flat
 	total_attack *= (1.0 + attacker.buff_attack_percent + attacker.school_sacrifice_attack_bonus)
+	# ★ v6.74：燃烧态单位专属攻击加成（无视防御路径同步）。
+	if attacker.unit_stats.team_id == 0 and SoulFireManager.get_state() == SoulFireManager.State.BURNING:
+		var atk_bt2 : Dictionary = SoulFireIdentity.get_burn_trait(s.unit_name, s.advanced_class)
+		total_attack *= (1.0 + float(atk_bt2.get("attack_bonus", 0.0)))
 	if attacker.relic_strength_scale_damage > 0.0:
 		var str_val : int = s.get_effective_attr("strength")
 		total_attack *= (1.0 + str_val * attacker.relic_strength_scale_damage)
@@ -686,10 +695,8 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 		SignalBus.request_damage_popup.emit(defender.global_position, flame_bonus, false, false, false)
 		if extra_flame_dead: defeated = true
 
-	# BURNING 状态被动溅射——被动效果，不计入 on_hit
-	var splash_sf : float = SoulFireManager.get_splash_percent()
-	if splash_sf > 0.0 and attacker.unit_stats.team_id == 0 and defender.hit_points > 0:
-		await _apply_burning_splash(attacker, defender, damage, splash_sf)
+	# ★ v6.74：燃烧通用溅射 50% 已移除——改为各单位 burn_trait 差异化强化（输出型 attack_bonus 等）。
+	#   _apply_burning_splash 保留供旧调用/编辑器兼容，不再由燃烧底盘自动触发。
 
 	# ★ v6.72h-P0：燃烧态直线贯穿（弓手 pierce_targets / 枪兵 second_target_multiplier）
 	if is_soul_fire_burst == false and SoulFireManager.get_state() == SoulFireManager.State.BURNING \

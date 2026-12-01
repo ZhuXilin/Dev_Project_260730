@@ -1,13 +1,14 @@
 {
-  "_doc": "v6.64 魂火身份表：燃烧态特有效果 + 爆发附加 + 转职身份改造。燃烧(移动+1/溅射50%)为通用底盘，单位额外叠加 burn_trait；爆发=原技能效果×倍率+burst_trait+清空魂火+结束行动。数值字段由 CombatManager 解释，未知字段安全忽略。 【v6.66：burst_threshold=该单位技能自动爆发阈值（快爆3/中节奏4/慢攒5），转职覆盖可改阈值；缺省回退 burst_multiplier.threshold=3】",
+  "_doc": "v6.74 魂火身份表：燃烧态特有效果 + 爆发附加 + 转职身份改造。燃烧态只保留阈值(>50%)，移动+1/溅射50%通用底盘已移除，改为各单位 burn_trait 差异化强化（机动型加移动、防守型加防御/反弹、输出型统一 attack_bonus +20%、辅助型治疗强化）。爆发态=魂火≥单位 burst_threshold(快爆3/中4/慢5，转职可覆盖)，普攻获固定倍率+burst_trait，不清火不结束行动。数值字段由 CombatManager 解释，未知字段安全忽略。",
   "units": {
     "swordsman": {
       "burst_label": "横扫击退",
       "name": "剑士",
       "burn_trait": {
         "id": "cleave_adjacent",
-        "desc": "普攻后对相邻敌人追加50%攻击横扫",
-        "adjacent_multiplier": 0.5
+        "desc": "燃烧：横扫相邻敌人50%攻击 + 攻击力+20%",
+        "adjacent_multiplier": 0.5,
+        "attack_bonus": 0.2
       },
       "burst_trait": {
         "id": "sweep_knockback",
@@ -22,9 +23,9 @@
       "name": "法师",
       "burn_trait": {
         "id": "spell_amp",
-        "desc": "技能范围+1、技能伤害+20%",
-        "range_bonus": 1,
-        "damage_bonus": 0.2
+        "desc": "燃烧：技能伤害+20% + 攻击力+20%",
+        "damage_bonus": 0.2,
+        "attack_bonus": 0.2
       },
       "burst_trait": {
         "id": "magic_nova",
@@ -39,7 +40,7 @@
       "name": "牧师",
       "burn_trait": {
         "id": "heal_engine",
-        "desc": "治疗量+30%，治疗时给目标回1魂火",
+        "desc": "燃烧：治疗+30%、治疗时回1魂火（辅助型，不加攻击）",
         "heal_bonus": 0.3,
         "soulfire_on_heal": 1
       },
@@ -57,7 +58,7 @@
       "name": "重甲",
       "burn_trait": {
         "id": "thorns",
-        "desc": "受击减伤+15%、反弹+30%",
+        "desc": "燃烧：受击减伤+15%、反弹+30%（防守型，不加攻击）",
         "damage_reduction": 0.15,
         "reflect": 0.3
       },
@@ -76,9 +77,9 @@
       "name": "弓手",
       "burn_trait": {
         "id": "pierce_shot",
-        "desc": "射程+1，普攻可穿透一个目标",
-        "range_bonus": 1,
-        "pierce_targets": 1
+        "desc": "燃烧：普攻穿透1目标 + 攻击力+20%",
+        "pierce_targets": 1,
+        "attack_bonus": 0.2
       },
       "burst_trait": {
         "id": "snipe_armorbreak",
@@ -93,8 +94,9 @@
       "name": "枪兵",
       "burn_trait": {
         "id": "line_pierce",
-        "desc": "普攻贯穿直线，对第二目标50%伤害",
-        "second_target_multiplier": 0.5
+        "desc": "燃烧：普攻贯穿直线，第二目标50%伤害 + 攻击力+20%",
+        "second_target_multiplier": 0.5,
+        "attack_bonus": 0.2
       },
       "burst_trait": {
         "id": "line_sweep_knockback",
@@ -108,7 +110,7 @@
       "name": "飞马",
       "burn_trait": {
         "id": "swift_charge",
-        "desc": "移动+2（替代+1），可穿越敌方单位",
+        "desc": "燃烧：移动+2、可穿越敌方单位（机动型，不加攻击）",
         "move_bonus_override": 2,
         "pass_through": true
       },
@@ -124,8 +126,9 @@
       "name": "斧手",
       "burn_trait": {
         "id": "armor_shred",
-        "desc": "普攻附带破甲（减防20%，1回合）",
-        "defense_shred": 0.2
+        "desc": "燃烧：普攻破甲20% + 攻击力+20%",
+        "defense_shred": 0.2,
+        "attack_bonus": 0.2
       },
       "burst_trait": {
         "id": "execute_again",
@@ -141,8 +144,9 @@
       "name": "龙裔",
       "burn_trait": {
         "id": "dragon_breath",
-        "desc": "普攻/技能附带锥形龙息（额外30%伤害）",
-        "breath_multiplier": 0.3
+        "desc": "燃烧：锥形龙息额外30%伤害 + 攻击力+20%",
+        "breath_multiplier": 0.3,
+        "attack_bonus": 0.2
       },
       "burst_trait": {
         "id": "dragon_nova",
@@ -177,9 +181,10 @@
       "burst_label": "横扫引爆",
       "burn_trait": {
         "id": "cleave_adjacent_burn",
-        "desc": "横扫附带灼烧",
+        "desc": "燃烧：横扫附带灼烧 + 攻击力+20%",
         "adjacent_multiplier": 0.5,
-        "burn_stacks": 1
+        "burn_stacks": 1,
+        "attack_bonus": 0.2
       },
       "burst_trait": {
         "id": "sweep_knockback_detonate",
@@ -231,10 +236,8 @@
     }
   },
   "common_base": {
-    "_doc": "魂火通用底盘（所有单位共用，不在各单位身份里重复）：燃烧阈值/移动/溅射；非燃烧态无增益、归零不补负面。",
-    "burning_threshold": 0.5,
-    "move_bonus": 1,
-    "splash_percent": 0.5
+    "_doc": "v6.74 魂火通用底盘：只保留燃烧阈值；移动+1与溅射50%已移除，改为各单位 burn_trait 专属强化（移动型加移动、防守型加防御、输出型统一加攻击）。",
+    "burning_threshold": 0.5
   },
   "burst_multiplier": {
     "_doc": "v6.73 爆发态：threshold=全局兜底阈值（单位身份可覆盖）；魂火≥阈值即进入持续爆发态，不清空魂火、不结束行动，普攻获得 burst_damage_mult 固定倍率 + 单位 burst_trait 特效；主动技能照常释放、不触发爆发。force_crit=爆发普攻强制暴击；shield_reduction_cap=护盾近似减伤的上限。旧字段 extra_damage_per_soulfire/flat_damage_per_soulfire 已废弃不再读取。",

@@ -114,15 +114,15 @@ func is_bursting(unit_name: String = "", advanced_class: String = "") -> bool:
 	return current >= threshold
 
 
+## ★ v6.74 废弃：燃烧通用移动 +1 已移除，移动改为单位 burn_trait.move_bonus_override。
+##   保留 API 返回 0 兼容旧调用；实际移动加成在 Unit.get_total_move_range() 里读 burn_trait。
 func get_move_bonus() -> int:
-	if get_state() != State.BURNING:
-		return 0
-	return int(SoulFireIdentity.get_common_base().get("move_bonus", 1))
+	return 0
 
+## ★ v6.74 废弃：燃烧通用溅射 50% 已移除（理解成本高），改为单位 burn_trait 差异化强化。
+##   保留 API 返回 0 兼容旧调用。
 func get_splash_percent() -> float:
-	if get_state() != State.BURNING:
-		return 0.0
-	return float(SoulFireIdentity.get_common_base().get("splash_percent", 0.5))
+	return 0.0
 
 ## ★ v6.62z：删除枯竭暴伤——低魂火/归零不提供任何额外增益。
 ##   保留 API 返回 0 供旧调用点兼容；余烬「耗尽必暴」走 CombatManager 的独立机制。
