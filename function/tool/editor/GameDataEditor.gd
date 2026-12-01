@@ -201,6 +201,8 @@ var _unit_unlock_mapping_box : VBoxContainer = null
 var _unit_unlock_status : Label = null
 var _unit_unlock_right_title : Label = null
 var _unit_db_dirty : bool = false
+# ★ v6.76：单位编辑切换时暂存到内存（不写盘），_unit_edit_stashed 标记有未保存改动
+var _unit_edit_stashed : bool = false
 var _edit_boss_dialogue_opts : Dictionary = {}
 var _edit_right_content : VBoxContainer = null
 var _validator_raw_log : String = ""
@@ -1589,6 +1591,9 @@ func _refresh_unit_list():
 
 func _select_edit_unit(key : String):
 	if not _unit_db.has(key): return
+	# ★ v6.76：切换单位前先把当前面板编辑暂存到内存（不写盘），避免丢失未保存改动
+	if _current_unit_key != "" and _current_unit_key != key:
+		_stash_current_edit()
 	_current_unit_key = key
 	var d : Dictionary = _unit_db[key]
 
@@ -1662,6 +1667,10 @@ func _select_edit_unit(key : String):
 		var target_id = str(hooks.get(k, ""))
 		_select_option_by_meta(opt, target_id)
 
+	# ★ v6.76：有未写盘暂存时提示用户
+	if _unit_edit_stashed:
+		_set_edit_status("⚠ 已暂存编辑（未写盘，点保存生效）")
+
 
 func _select_option_by_meta(opt : OptionButton, target_id : String):
 	if opt == null: return
@@ -1674,6 +1683,7 @@ func _select_option_by_meta(opt : OptionButton, target_id : String):
 
 
 func _reset_unit_db():
+	_unit_edit_stashed = false   # ★ v6.76：重置丢弃内存暂存
 	_unit_db = _load_json(UNIT_DATA_PATH)
 	_unit_keys = _unit_db.keys()
 	_unit_keys.sort()
@@ -1686,11 +1696,23 @@ func _reset_unit_db():
 	_edit_status.text = "已重置"
 
 
+## ★ v6.76：把当前面板编辑写回内存字典（不写盘），供切换单位前暂存。
+func _stash_current_edit():
+	if _current_unit_key == "": return
+	_apply_unit_edits(_current_unit_key, false)
+	_unit_edit_stashed = true
+
+
 func _save_unit_db():
 	if _current_unit_key == "": return
-	var d : Dictionary = _unit_db[_current_unit_key]
+	_apply_unit_edits(_current_unit_key, true)
 
-	d["unit_name"] = _current_unit_key
+
+## 把当前 UI 的编辑写回 _unit_db[key]；_write=true 时写盘并刷新。
+func _apply_unit_edits(key : String, _write : bool):
+	var d : Dictionary = _unit_db[key]
+
+	d["unit_name"] = key
 	d["display_name"] = _edit_name_edit.text
 	d["faction"] = _edit_faction_edit.text
 	d["description"] = _edit_desc_edit.text
@@ -1795,6 +1817,10 @@ func _save_unit_db():
 	else:
 		d["phases"] = phases
 
+	# ★ v6.76：_write=false 时只暂存到内存字典，不写盘、不刷新
+	if not _write:
+		return
+
 	var f := FileAccess.open(UNIT_DATA_PATH, FileAccess.WRITE)
 	if f == null:
 		_edit_status.text = "❌ 保存失败"
@@ -1802,6 +1828,7 @@ func _save_unit_db():
 	f.store_string(JSON.stringify(_unit_db, "  "))
 	f.close()
 
+	_unit_edit_stashed = false   # ★ v6.76：已写盘，暂存标记清除
 	UnitDataManager.reload_all()
 	_frames_texture_cache.clear()
 	_refresh_sim_unit_lists()
