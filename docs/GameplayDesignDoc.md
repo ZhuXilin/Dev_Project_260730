@@ -425,25 +425,25 @@ BOSS 战后进入英灵殿可免费转职。转职：
 
 | id | 名称 | 费用 | 冷却 | anchor | 流派倾向 | 效果 |
 |---|---|---:|---:|---|---|---|
-| active_charge | 冲锋 | 2 | 2 | soul_skill | 献祭 | ×1.8 |
-| active_pierce | 贯穿 | 2 | 2 | soul_skill | 余烬 | ×1.2，正后方溅射 50% |
-| active_heavy_slash | 蓄力斩 | 2 | 2 | soul_skill | 献祭 | ×1.8 |
-| active_snipe | 狙击 | 3 | 2 | soul_skill | 余烬 | ×1.5，必暴，无视 30% 物减，射程 +2 |
-| active_dive | 俯冲 | 2 | 2 | soul_skill | 灰烬 | ×1.6 |
-| active_fireball | 火球 | 3 | 2 | soul_skill | 烈焰 | 相邻格 50% 伤害 |
+| active_charge | 冲锋 | 2 | 0 | soul_skill | 献祭 | ×1.8 |
+| active_pierce | 贯穿 | 2 | 0 | soul_skill | 余烬 | ×1.2，正后方溅射 50% |
+| active_heavy_slash | 蓄力斩 | 2 | 0 | soul_skill | 献祭 | ×1.8 |
+| active_snipe | 狙击 | 3 | 0 | soul_skill | 余烬 | ×1.5，必暴，无视 30% 物减，射程 +2 |
+| active_dive | 俯冲 | 2 | 0 | soul_skill | 灰烬 | ×1.6 |
+| active_fireball | 火球 | 3 | 0 | soul_skill | 烈焰 | 相邻格 50% 伤害 |
 | active_mass_heal | 群体治愈 | 3 | 2 | soul_skill | 轮回 | 其他友军回复 70% |
-| active_dragon_breath | 龙息 | 3 | 2 | soul_skill | 灰烬 | ×1.5，射程 +1 |
+| active_dragon_breath | 龙息 | 3 | 0 | soul_skill | 灰烬 | ×1.5，射程 +1 |
 | active_taunt | 嘲讽 | 2 | 3 | soul_skill | 守护 | 相邻敌人下回合强制攻击自己 |
-| active_cleave | 横扫 | 2 | 2 | both | 献祭 | ×1.25，侧后方溅射 50% |
-| active_guard_break | 破甲击 | 2 | 2 | basic_attack | 余烬 | ×1.3，无视 50% 物减 |
-| active_swift_shot | 速射 | 2 | 1 | basic_attack | 灰烬 | ×1.2，冷却 -1 |
-| active_whirlwind | 旋风斩 | 3 | 2 | both | 烈焰 | ×1.15，相邻 50% 伤害 |
+| active_cleave | 横扫 | 2 | 0 | both | 献祭 | ×1.25，侧后方溅射 50% |
+| active_guard_break | 破甲击 | 2 | 0 | basic_attack | 余烬 | ×1.3，无视 50% 物减 |
+| active_swift_shot | 速射 | 2 | 0 | basic_attack | 灰烬 | ×1.2 |
+| active_whirlwind | 旋风斩 | 3 | 0 | both | 烈焰 | ×1.15，相邻 50% 伤害 |
 | active_battle_cry | 战吼 | 2 | 2 | soul_skill | 守护 | ×1.1，嘲讽相邻敌人 1 回合 |
-| active_soul_burn | 焚魂 | 2 | 2 | basic_attack | 献祭 | 消耗 8% 当前 HP，×1.45 |
-| active_magic_pierce | 魔穿 | 3 | 2 | soul_skill | 余烬 | ×1.3，无视 50% 魔减 |
+| active_soul_burn | 焚魂 | 2 | 0 | basic_attack | 献祭 | 消耗 8% 当前 HP，×1.45 |
+| active_magic_pierce | 魔穿 | 3 | 0 | soul_skill | 余烬 | ×1.3，无视 50% 魔减 |
 | active_execute | 斩杀 | 3 | 2 | soul_skill | 轮回 | ×1.6，必暴 |
 
-主动技能对全部单位开放；费用 3 技能不再按单位阈值过滤。技能按钮显示：
+主动技能对全部单位开放；费用 3 技能不再按单位阈值过滤。大多数技能无冷却、有魂即可释放；只有嘲讽（3 回合）、群体治愈 / 战吼 / 斩杀（2 回合）保留冷却倒数。技能按钮显示：
 
 - 魂火不足：`需 N 魂` 灰显；冷却中：`冷 N`。
 - 普通态：`技能名·N魂▶M`（费用 → 阈值）。
@@ -1373,7 +1373,7 @@ Day3 战场：深渊龙主。
 | 武器 | 铁剑，common，standard |
 | 属性系数 | 灵巧 0.3、力量 0.4 |
 | 核心特质 | 无 |
-| 基础魂火技能 | active_charge（冲锋，费用 2，冷却 2） |
+| 基础魂火技能 | active_charge（冲锋，费用 2，无冷却） |
 | 爆发阈值 | 4 |
 | 机制槽 | 3 |
 | 击杀经验 | 30 |
@@ -1431,7 +1431,7 @@ Day3 战场：深渊龙主。
 | 武器 | 铁剑，common，standard |
 | 属性系数 | 灵巧 0.3、力量 0.4 |
 | 核心特质 | bulwark |
-| 基础魂火技能 | active_taunt（嘲讽，费用 2，冷却 3） |
+| 基础魂火技能 | active_taunt（嘲讽，费用 2，冷却 3；少数保留冷却的特殊技能） |
 | 爆发阈值 | 5 |
 | 机制槽 | 1 |
 | ZOC | true |
@@ -1490,7 +1490,7 @@ Day3 战场：深渊龙主。
 | 物减 / 魔减 | 12% / 5% |
 | 武器 | 长弓，rare，ranged |
 | 属性系数 | 灵巧 0.7 |
-| 基础魂火技能 | active_snipe（狙击，费用 3，冷却 2） |
+| 基础魂火技能 | active_snipe（狙击，费用 3，无冷却） |
 | 爆发阈值 | 4 |
 | 机制槽 | 2 |
 | 击杀经验 | 30 |

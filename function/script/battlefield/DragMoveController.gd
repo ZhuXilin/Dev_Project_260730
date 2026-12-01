@@ -766,7 +766,6 @@ func _show_attack_menu(attacker: Unit, target: Unit, _is_after_move: bool) -> vo
 
 	# ★ v6.73：魂火爆发改为持续状态——魂火≥单位阈值即爆发态，普攻获增益。
 	#   主动技能照常释放、不触发爆发；爆发态只加成普攻。
-	var burst_threshold : int = SoulFireIdentity.get_burst_threshold(attacker.unit_stats.unit_name, attacker.unit_stats.advanced_class)
 	var will_burst : bool = SoulFireManager.is_bursting(
 		attacker.unit_stats.unit_name, attacker.unit_stats.advanced_class)
 

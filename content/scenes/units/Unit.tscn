@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" uid="uid://yuv4t2m4ngum" path="res://function/script/Unit.gd" id="1_owedm"]
 [ext_resource type="SpriteFrames" uid="uid://dikxhl7ou11c4" path="res://content/images/characters/unit_knight_frames.tres" id="4_qkgtl"]
+[ext_resource type="Texture2D" uid="uid://nkgyd310qi8n" path="res://content/images/ui/element/8bit_soulfire_icon.png" id="5_soulfire"]
 
 [node name="Unit" type="Area2D" unique_id=721344515]
 script = ExtResource("1_owedm")
@@ -30,6 +31,33 @@ color = Color(0, 0.36019146, 0.7086734, 1)
 [node name="AbnormalIcons" type="Node2D" parent="."]
 z_index = 11
 position = Vector2(-9, -21)
+
+[node name="BurstIcon" type="TextureRect" parent="AbnormalIcons"]
+visible = false
+z_index = 12
+mouse_filter = 2
+offset_left = 3.0
+offset_top = 3.0
+offset_right = 9.0
+offset_bottom = 9.0
+texture = ExtResource("5_soulfire")
+modulate = Color(1, 1, 1, 1)
+
+[node name="BurstNumber" type="Label" parent="AbnormalIcons"]
+visible = false
+z_index = 12
+mouse_filter = 2
+offset_left = 9.0
+offset_top = 1.0
+offset_right = 16.0
+offset_bottom = 11.0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 2
+theme_override_font_sizes/font_size = 8
+text = ""
+horizontal_alignment = 0
+vertical_alignment = 1
 
 [node name="HPLabel" type="Label" parent="." unique_id=1464611416]
 visible = false

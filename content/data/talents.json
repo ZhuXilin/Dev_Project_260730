@@ -288,14 +288,13 @@
 	"rarity": "rare",
 	"icon": "item_115.png",
 	"is_active_skill": true,
-	"skill_cooldown": 2,
+	"skill_cooldown": 0,
 	"accumulation_threshold": 1,
-	"cooldown_after_trigger": 2,
+	"cooldown_after_trigger": 0,
 	"effect_type": "attack",
 	"effect_params": {
 	  "damage_mult": 1.8,
-	  "soul_fire_cost": 2,
-	  "cooldown_reduction": 1
+	  "soul_fire_cost": 2
 	},
 	"compatible_units": [],
 	"unlock_type": "default",
@@ -308,7 +307,7 @@
       "击退"
 	],
 	"cost": 2,
-	"cooldown": 2,
+	"cooldown": 0,
 	"school_affinity": "献祭"
   },
   "active_pierce": {
@@ -320,9 +319,9 @@
 	"rarity": "epic",
 	"icon": "item_116.png",
 	"is_active_skill": true,
-	"skill_cooldown": 2,
+	"skill_cooldown": 0,
 	"accumulation_threshold": 1,
-	"cooldown_after_trigger": 2,
+	"cooldown_after_trigger": 0,
 	"effect_type": "attack",
 	"effect_params": {
 	  "damage_mult": 1.2,
@@ -340,7 +339,7 @@
       "远程"
 	],
 	"cost": 2,
-	"cooldown": 2,
+	"cooldown": 0,
 	"school_affinity": "余烬"
   },
   "active_heavy_slash": {
@@ -352,9 +351,9 @@
 	"rarity": "epic",
 	"icon": "item_117.png",
 	"is_active_skill": true,
-	"skill_cooldown": 2,
+	"skill_cooldown": 0,
 	"accumulation_threshold": 1,
-	"cooldown_after_trigger": 2,
+	"cooldown_after_trigger": 0,
 	"effect_type": "attack",
 	"effect_params": {
 	  "damage_mult": 1.8,
@@ -371,7 +370,7 @@
       "破甲"
 	],
 	"cost": 2,
-	"cooldown": 2,
+	"cooldown": 0,
 	"school_affinity": "献祭"
   },
   "active_snipe": {
@@ -383,9 +382,9 @@
 	"rarity": "epic",
 	"icon": "item_118.png",
 	"is_active_skill": true,
-	"skill_cooldown": 2,
+	"skill_cooldown": 0,
 	"accumulation_threshold": 1,
-	"cooldown_after_trigger": 2,
+	"cooldown_after_trigger": 0,
 	"effect_type": "attack",
 	"effect_params": {
 	  "damage_mult": 1.5,
@@ -405,7 +404,7 @@
       "破甲"
 	],
 	"cost": 3,
-	"cooldown": 2,
+	"cooldown": 0,
 	"school_affinity": "余烬"
   },
   "active_dive": {
@@ -417,9 +416,9 @@
 	"rarity": "rare",
 	"icon": "item_119.png",
 	"is_active_skill": true,
-	"skill_cooldown": 2,
+	"skill_cooldown": 0,
 	"accumulation_threshold": 1,
-	"cooldown_after_trigger": 2,
+	"cooldown_after_trigger": 0,
 	"effect_type": "attack",
 	"effect_params": {
 	  "damage_mult": 1.6,
@@ -436,7 +435,7 @@
       "异常"
 	],
 	"cost": 2,
-	"cooldown": 2,
+	"cooldown": 0,
 	"school_affinity": "灰烬"
   },
   "active_fireball": {
@@ -448,9 +447,9 @@
 	"rarity": "epic",
 	"icon": "item_120.png",
 	"is_active_skill": true,
-	"skill_cooldown": 2,
+	"skill_cooldown": 0,
 	"accumulation_threshold": 1,
-	"cooldown_after_trigger": 2,
+	"cooldown_after_trigger": 0,
 	"effect_type": "attack",
 	"effect_params": {
 	  "aoe_percent": 0.5,
@@ -467,7 +466,7 @@
       "异常"
 	],
 	"cost": 3,
-	"cooldown": 2,
+	"cooldown": 0,
 	"school_affinity": "烈焰"
   },
   "active_mass_heal": {
@@ -510,9 +509,9 @@
 	"rarity": "legendary",
 	"icon": "item_122.png",
 	"is_active_skill": true,
-	"skill_cooldown": 2,
+	"skill_cooldown": 0,
 	"accumulation_threshold": 1,
-	"cooldown_after_trigger": 2,
+	"cooldown_after_trigger": 0,
 	"effect_type": "attack",
 	"effect_params": {
 	  "damage_mult": 1.5,
@@ -530,7 +529,7 @@
       "异常"
 	],
 	"cost": 3,
-	"cooldown": 2,
+	"cooldown": 0,
 	"school_affinity": "灰烬"
   },
   "active_taunt": {
@@ -573,9 +572,9 @@
 	"rarity": "rare",
 	"icon": "item_115.png",
 	"is_active_skill": true,
-	"skill_cooldown": 2,
+	"skill_cooldown": 0,
 	"accumulation_threshold": 1,
-	"cooldown_after_trigger": 2,
+	"cooldown_after_trigger": 0,
 	"effect_type": "attack",
 	"effect_params": {
 	  "damage_mult": 1.25,
@@ -592,7 +591,7 @@
       "范围"
 	],
 	"cost": 2,
-	"cooldown": 2,
+	"cooldown": 0,
 	"school_affinity": "献祭"
   },
   "active_guard_break": {
@@ -604,9 +603,9 @@
 	"rarity": "rare",
 	"icon": "item_116.png",
 	"is_active_skill": true,
-	"skill_cooldown": 2,
+	"skill_cooldown": 0,
 	"accumulation_threshold": 1,
-	"cooldown_after_trigger": 2,
+	"cooldown_after_trigger": 0,
 	"effect_type": "attack",
 	"effect_params": {
 	  "damage_mult": 1.3,
@@ -622,25 +621,24 @@
       "破甲"
 	],
 	"cost": 2,
-	"cooldown": 2,
+	"cooldown": 0,
 	"school_affinity": "余烬"
   },
   "active_swift_shot": {
 	"id": "active_swift_shot",
 	"display_name": "速射",
-	"description": "下次攻击伤害 ×1.2，并缩短本技能 1 回合冷却",
+	"description": "下次攻击伤害 ×1.2",
 	"flavor": "",
 	"school": "敏捷",
 	"rarity": "rare",
 	"icon": "item_118.png",
 	"is_active_skill": true,
-	"skill_cooldown": 1,
+	"skill_cooldown": 0,
 	"accumulation_threshold": 1,
-	"cooldown_after_trigger": 1,
+	"cooldown_after_trigger": 0,
 	"effect_type": "attack",
 	"effect_params": {
 	  "damage_mult": 1.2,
-	  "cooldown_reduction": 1,
 	  "soul_fire_cost": 2
 	},
 	"compatible_units": [],
@@ -652,7 +650,7 @@
       "连击"
 	],
 	"cost": 2,
-	"cooldown": 1,
+	"cooldown": 0,
 	"school_affinity": "灰烬"
   },
   "active_whirlwind": {
@@ -664,9 +662,9 @@
 	"rarity": "epic",
 	"icon": "item_117.png",
 	"is_active_skill": true,
-	"skill_cooldown": 2,
+	"skill_cooldown": 0,
 	"accumulation_threshold": 1,
-	"cooldown_after_trigger": 2,
+	"cooldown_after_trigger": 0,
 	"effect_type": "attack",
 	"effect_params": {
 	  "damage_mult": 1.15,
@@ -683,7 +681,7 @@
       "连击"
 	],
 	"cost": 3,
-	"cooldown": 2,
+	"cooldown": 0,
 	"school_affinity": "烈焰"
   },
   "active_battle_cry": {
@@ -725,9 +723,9 @@
 	"rarity": "epic",
 	"icon": "item_120.png",
 	"is_active_skill": true,
-	"skill_cooldown": 2,
+	"skill_cooldown": 0,
 	"accumulation_threshold": 1,
-	"cooldown_after_trigger": 2,
+	"cooldown_after_trigger": 0,
 	"effect_type": "attack",
 	"effect_params": {
 	  "damage_mult": 1.45,
@@ -744,7 +742,7 @@
       "献祭"
 	],
 	"cost": 2,
-	"cooldown": 2,
+	"cooldown": 0,
 	"school_affinity": "献祭"
   },
   "active_magic_pierce": {
@@ -756,9 +754,9 @@
 	"rarity": "epic",
 	"icon": "item_121.png",
 	"is_active_skill": true,
-	"skill_cooldown": 2,
+	"skill_cooldown": 0,
 	"accumulation_threshold": 1,
-	"cooldown_after_trigger": 2,
+	"cooldown_after_trigger": 0,
 	"effect_type": "attack",
 	"effect_params": {
 	  "damage_mult": 1.3,
@@ -775,7 +773,7 @@
       "远程"
 	],
 	"cost": 3,
-	"cooldown": 2,
+	"cooldown": 0,
 	"school_affinity": "余烬"
   },
   "active_execute": {

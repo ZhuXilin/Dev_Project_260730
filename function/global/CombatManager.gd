@@ -415,7 +415,6 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 	#   爆发态只作用于【普攻】：普攻获得固定倍率 + 单位/转职 burst_trait 特效。
 	#   主动技能照常释放（照常扣 cost），不再触发爆发、不叠加 burst_trait。
 	#   旧入口 soul_fire_burst 视为普攻爆发，兼容保留。
-	var burst_threshold : int = SoulFireIdentity.get_burst_threshold(attacker.unit_stats.unit_name, attacker.unit_stats.advanced_class)
 	var is_soul_fire_burst : bool = SoulFireManager.is_bursting(
 		attacker.unit_stats.unit_name, attacker.unit_stats.advanced_class)
 	if forced_skill_id == "soul_fire_burst":
