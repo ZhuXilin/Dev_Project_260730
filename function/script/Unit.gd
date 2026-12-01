@@ -256,6 +256,8 @@ func refresh_burst_ready_icon() -> void:
 
 	if is_instance_valid(burst_icon_node):
 		burst_icon_node.modulate = BURST_ICON_ORANGE if bursting else Color.WHITE
+		# 无数字时图标单独居中（数字存在时图标靠左、数字接右侧）
+		burst_icon_node.position = Vector2(6.0, 3.0) if bursting else Vector2(3.0, 3.0)
 		burst_icon_node.visible = _burst_icon_visible
 	if is_instance_valid(burst_number_node):
 		burst_number_node.text = "" if bursting else str(fire_lack)

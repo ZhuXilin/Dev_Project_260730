@@ -30,6 +30,8 @@ const LUNGE_DURATION : float = 0.15
 const PRE_DAMAGE_DELAY : float = 0.10
 const POST_DAMAGE_DELAY : float = 0.28
 const EXTRA_HIT_DELAY : float = 0.15
+const POSITION_POPUP_DELAY : float = 0.30   # 击退二次伤害跳字比主伤害晚一拍，顺序显示
+const POSITION_POPUP_GAP : float = 0.15     # 多个位置后果跳字之间的间隔
 
 const DEBUG_DAMAGE_LOG : bool = true
 
@@ -1508,7 +1510,7 @@ func _apply_aoe(attacker: Unit, center: Unit, base_damage: int, percent: float, 
 
 ## ★ v6.63：trigger_abnormal 控制异常施加/消费——只有普攻/技能主伤害触发；
 ##   溅射 / AOE / 追击 / 反击只算附加伤害，不触发异常（体系的统一出口约束）。
-func _apply_damage_with_effects(defender: Unit, damage: int, attacker: Unit, is_crit: bool = false, trigger_abnormal: bool = true) -> bool:
+func _apply_damage_with_effects(defender: Unit, damage: int, attacker: Unit, is_crit: bool = false, trigger_abnormal: bool = true, show_popup: bool = true) -> bool:
 	if defender.unit_stats.team_id == 0 and defender.get_meta("gm_god", false):
 		damage = 0
 
@@ -1606,7 +1608,8 @@ func _apply_damage_with_effects(defender: Unit, damage: int, attacker: Unit, is_
 	var old_hp : int = defender.hit_points
 
 	var defeated = defender.apply_damage(damage)
-	SignalBus.request_damage_popup.emit(defender.global_position, damage, is_crit, false, false)
+	if show_popup:
+		SignalBus.request_damage_popup.emit(defender.global_position, damage, is_crit, false, false)
 	_play_hurt_effect(defender, attacker)
 
 	# ★ v6 烈焰样板：攻击附带灼烧（按本次伤害的比例追加一次无视减伤的伤害）
@@ -1722,6 +1725,7 @@ func apply_knockback(attacker: Unit, defender: Unit, kb: int, main_damage: int, 
 	var kb_res: Dictionary = GridPushManager.push(attacker, defender, kb, dir, main_damage, info)
 	var events: Array = kb_res.get("events", [])
 	var hints: Array[String] = []
+	var popup_idx : int = 0
 	for ev_v in events:
 		if not (ev_v is Dictionary):
 			continue
@@ -1746,7 +1750,10 @@ func apply_knockback(attacker: Unit, defender: Unit, kb: int, main_damage: int, 
 						victim.unit_stats.unit_name, dmg, defender.unit_stats.unit_name])
 				"danger":
 					hints.append("推入危险地形！额外 %d 伤害" % dmg)
-			await apply_position_damage(victim, dmg, source)
+			# ★ 二次伤害跳字延后到主伤害跳字之后，且多个位置后果依次出现
+			await apply_position_damage(victim, dmg, source, \
+				POSITION_POPUP_DELAY + float(popup_idx) * POSITION_POPUP_GAP)
+			popup_idx += 1
 		var st: int = int(ev.get("stun", 0))
 		if st > 0 and is_instance_valid(victim) and victim.hit_points > 0:
 			victim.stun_rounds = maxi(victim.stun_rounds, st)
@@ -1756,13 +1763,19 @@ func apply_knockback(attacker: Unit, defender: Unit, kb: int, main_damage: int, 
 
 ## ★ v6.68：位置后果伤害统一出口（撞墙 / 连撞 / 危险地形）。
 ##   不触发异常、不触发异常消费，只算附加伤害；击杀归属 source，死亡清理与主伤害同口径。
-func apply_position_damage(victim: Unit, damage: int, source: Unit) -> void:
+##   popup_delay > 0 时跳字延后发射，确保与主伤害跳字是「先主后次」的顺序关系。
+func apply_position_damage(victim: Unit, damage: int, source: Unit, popup_delay: float = 0.0) -> void:
 	if not is_instance_valid(victim) or victim.hit_points <= 0 or damage <= 0:
 		return
 	var real_source: Unit = source
 	if not is_instance_valid(real_source):
 		real_source = victim
-	var defeated: bool = _apply_damage_with_effects(victim, damage, real_source, false, false)
+	var popup_pos : Vector2 = victim.global_position
+	var defeated: bool = _apply_damage_with_effects(victim, damage, real_source, false, false, false)
+	if popup_delay > 0.0:
+		_emit_delayed_damage_popup(popup_pos, damage, popup_delay)
+	else:
+		SignalBus.request_damage_popup.emit(popup_pos, damage, false, false, false)
 	if not defeated:
 		return
 	if _try_boss_revive(victim, real_source):
@@ -1773,6 +1786,12 @@ func apply_position_damage(victim: Unit, damage: int, source: Unit) -> void:
 		return
 	UnitManager.unregister_unit(victim)
 	victim.queue_free()
+
+
+## 位置后果跳字延后发射（不阻塞攻击链）：用真实时间计时，避免倍速下顺序错乱。
+func _emit_delayed_damage_popup(world_pos: Vector2, damage: int, delay: float) -> void:
+	await get_tree().create_timer(delay, true, false, true).timeout
+	SignalBus.request_damage_popup.emit(world_pos, damage, false, false, false)
 
 
 # ============================================================
