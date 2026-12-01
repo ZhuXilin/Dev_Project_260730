@@ -156,7 +156,8 @@ func _is_magic_attack(s: UnitData) -> bool:
 
 func _calc_reduction(defender: Unit, is_magic: bool) -> float:
 	var s = defender.unit_stats
-	var base : float = s.magic_reduction if is_magic else s.physical_reduction
+	# ★ v6.75：单位固有减伤已移除，base 恒为 0；减伤来自防具 + 词条 + buff + 地形 + 遗物
+	var base : float = 0.0
 	var armor_bonus : float = 0.0
 	for slot in defender.armor_slots:
 		if slot:

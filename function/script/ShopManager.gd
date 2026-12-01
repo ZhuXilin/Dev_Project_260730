@@ -91,13 +91,12 @@ func reset_shop() -> int:
 
 func _get_team_tag_weights() -> Dictionary:
 	var weights: Dictionary = {}
-	for ud in GameState.party:
-		if ud.is_dead:
+	# ★ v6.75：单位不再带流派标签，改从队伍防具统计（build 方向由装备驱动）
+	var armor_tags : Dictionary = SetBonusManager.get_team_armor_tag_counts()
+	for tag in armor_tags:
+		if tag not in ARMOR_TAGS:
 			continue
-		for tag in ud.tags:
-			if tag not in ARMOR_TAGS:
-				continue
-			weights[tag] = weights.get(tag, 0) + 3
+		weights[tag] = weights.get(tag, 0) + int(armor_tags[tag]) * 3
 	for tag in GameState.tag_purchase_count:
 		if tag not in ARMOR_TAGS:
 			continue

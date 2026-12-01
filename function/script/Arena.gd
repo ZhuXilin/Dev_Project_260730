@@ -856,8 +856,4 @@ func _sync_advanced_class_to_gamestate(src_unit: UnitData):
 			u.intelligence = src_unit.intelligence
 			u.faith = src_unit.faith
 			u.move_range = src_unit.move_range
-
-			u.tags.clear()
-			for t in src_unit.tags:
-				u.tags.append(t)
 			return

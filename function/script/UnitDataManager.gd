@@ -86,8 +86,6 @@ static func get_default_stats(unit_name: String) -> UnitData:
 	data.faith = dict.get("faith", 3)
 	data.move_range = dict.get("move_range", 5)
 	data.ignore_terrain_cost = dict.get("ignore_terrain_cost", false)
-	data.physical_reduction = float(dict.get("physical_reduction", 0.0))
-	data.magic_reduction = float(dict.get("magic_reduction", 0.0))
 	data.hidden_from_roster = bool(dict.get("hidden_from_roster", false))
 	data.is_boss = bool(dict.get("is_boss", false))
 	# ★ v6.58：击杀提供经验（来自 unit_data.json 的 exp，按敌人强度配置）
@@ -135,12 +133,6 @@ static func create_unit_data(unit_name: String, _for_boss: bool = false) -> Unit
 	data.team_id = 0
 	data.experience = 0
 	data.level = 1
-
-	data.tags.clear()
-	var tags_raw: Variant = dict.get("tags", [])
-	if tags_raw is Array:
-		for t in tags_raw:
-			if t is String: data.tags.append(t)
 
 	data.core_trait = dict.get("core_trait", "")
 	data.avatar = dict.get("avatar", "")

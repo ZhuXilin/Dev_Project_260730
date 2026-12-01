@@ -175,18 +175,11 @@ func _apply_override_dict(stats: UnitData, ov: Dictionary) -> void:
 			"intelligence": stats.intelligence = int(v)
 			"faith": stats.faith = int(v)
 			"move_range": stats.move_range = int(v)
-			"physical_reduction": stats.physical_reduction = float(v)
-			"magic_reduction": stats.magic_reduction = float(v)
 			"sprite_frames_path": stats.override_sprite_path = str(v)
 			"weapon_id":
 				# ★ v5.1：武器概念已移除，武器数值内联单位，忽略旧档 weapon_id override
 				pass
-			"tags":
-				stats.tags.clear()
-				if v is Array:
-					for t in v:
-						if t is String:
-							stats.tags.append(t)
+			# ★ v6.75：physical_reduction/magic_reduction/tags 已不再是单位字段，忽略旧档 overrides
 			"core_trait": stats.core_trait = str(v)
 
 

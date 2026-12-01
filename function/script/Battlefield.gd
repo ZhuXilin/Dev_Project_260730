@@ -417,13 +417,8 @@ func _build_battle_start_context() -> Dictionary:
 	var is_elite: bool = (node_type == MapNode.NodeType.ELITE)
 	var is_start: bool = false  # ★ v6.47：START节点类型已废弃
 
-	var tags: Array = []
-	for ud in GameState.party:
-		if ud.is_dead:
-			continue
-		for t in ud.tags:
-			if not (t in tags):
-				tags.append(t)
+	# ★ v6.75：单位不再带流派标签，改从防具统计
+	var tags: Array = SetBonusManager.get_team_armor_tag_counts().keys()
 
 	return {
 		"node_type": node_type,
@@ -1280,8 +1275,9 @@ func _on_request_show_info(unit: Unit):
 			lines.append_array(armor_lines)
 
 	# 减伤
-	var phys_red : float = unit.unit_stats.physical_reduction
-	var mag_red : float = unit.unit_stats.magic_reduction
+	# ★ v6.75：单位固有减伤已移除，起始为 0，只累计防具 + buff
+	var phys_red : float = 0.0
+	var mag_red : float = 0.0
 	for slot in unit.armor_slots:
 		if slot:
 			var d : ItemData = ItemManager.get_item_data(slot.item_id)

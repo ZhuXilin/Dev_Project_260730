@@ -167,12 +167,8 @@ static func _ensure_question_spawn(day_layout: MapLayoutDay, resolved_types: Arr
 #  问号节点掷骰（战斗类型）
 # ============================================================
 static func _roll_question_node_type() -> int:
-	var tag_weights : Dictionary = {}
-	for ud in GameState.party:
-		if ud.is_dead:
-			continue
-		for tag in ud.tags:
-			tag_weights[tag] = tag_weights.get(tag, 0) + 1
+	# ★ v6.75：单位不再带流派标签，改从队伍防具统计
+	var tag_weights : Dictionary = SetBonusManager.get_team_armor_tag_counts()
 
 	var top_tags : Array = []
 	var sorted_tags = tag_weights.keys()
@@ -357,12 +353,8 @@ static func _apply_wave_from_layout(nodes: Array, day_layout: MapLayoutDay) -> v
 #  保底专用：非战斗 QUESTION 类型掷骰
 # ============================================================
 static func _roll_non_combat_question_type() -> int:
-	var tag_weights : Dictionary = {}
-	for ud in GameState.party:
-		if ud.is_dead:
-			continue
-		for tag in ud.tags:
-			tag_weights[tag] = tag_weights.get(tag, 0) + 1
+	# ★ v6.75：单位不再带流派标签，改从队伍防具统计
+	var tag_weights : Dictionary = SetBonusManager.get_team_armor_tag_counts()
 
 	var pool : Array = [
 		{"type": MapNode.NodeType.TREASURE, "weight": 70},

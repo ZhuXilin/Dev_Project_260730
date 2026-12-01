@@ -117,12 +117,8 @@ func _roll_dynamic_objective(pool : Array) -> int:
 			MapData.ObjectiveType.ASSAULT,
 		]
 
-	# 队伍主标签
-	var tag_counts : Dictionary = {}
-	for ud in GameState.party:
-		if ud.is_dead: continue
-		for tag in ud.tags:
-			tag_counts[tag] = tag_counts.get(tag, 0) + 1
+	# 队伍主标签 ★ v6.75：单位不再带标签，改从防具统计
+	var tag_counts : Dictionary = SetBonusManager.get_team_armor_tag_counts()
 
 	var main_tag : String = ""
 	var max_c : int = -1

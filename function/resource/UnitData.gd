@@ -16,8 +16,7 @@ class_name UnitData
 @export var move_range: int = 5
 @export var ignore_terrain_cost: bool = false
 
-@export var physical_reduction: float = 0.0
-@export var magic_reduction: float = 0.0
+# ★ v6.75：单位固有物减/魔减已移除，减伤完全由防具 + buff + 地形 + 词条提供。
 
 # ============================================================
 #  ★ v4.8 武器彻底内联为单位固有属性
@@ -44,7 +43,7 @@ class_name UnitData
 @export var boss_dialogue_hooks: Dictionary = {}
 @export var phases: Array = []
 
-@export var tags: Array[String] = []
+# ★ v6.75：单位流派标签已移除，build 方向由防具流派决定。
 @export var avatar: String = ""
 var avatar_override: String = ""
 
@@ -270,7 +269,6 @@ func to_dict() -> Dictionary:
 		"max_hp": max_hp, "hit_points": hit_points,
 		"strength": strength, "dexterity": dexterity, "intelligence": intelligence,
 		"faith": faith, "move_range": move_range,
-		"physical_reduction": physical_reduction, "magic_reduction": magic_reduction,
 		"ignore_terrain_cost": ignore_terrain_cost, "experience": experience, "level": level, "exp": kill_exp,
 		"attack_range_bonus": attack_range_bonus, "static_crit_damage_bonus": static_crit_damage_bonus,
 		"max_armor_slots": max_armor_slots, "max_talent_slots": max_talent_slots,
@@ -282,7 +280,7 @@ func to_dict() -> Dictionary:
 		"override_sprite_path": override_sprite_path, "avatar_override": avatar_override,
 		"is_dead": is_dead, "sacrifice_buff_sources": sacrifice_buff_sources.duplicate(),
 		"is_empowered": is_empowered, "empowerment_source": empowerment_source.duplicate(true),
-		"tags": tags.duplicate(), "core_trait": core_trait, "is_boss": is_boss,
+		"core_trait": core_trait, "is_boss": is_boss,
 		"hidden_from_roster": hidden_from_roster, "boss_mechanic_id": boss_mechanic_id,
 		"boss_mechanic_params": boss_mechanic_params.duplicate(true),
 		"boss_dialogue_hooks": boss_dialogue_hooks.duplicate(true), "phases": normalize_phases(phases),
@@ -310,8 +308,6 @@ static func from_dict(d: Dictionary) -> UnitData:
 	data.intelligence = d.get("intelligence", 3)
 	data.faith = d.get("faith", 3)
 	data.move_range = d.get("move_range", 5)
-	data.physical_reduction = float(d.get("physical_reduction", 0.0))
-	data.magic_reduction = float(d.get("magic_reduction", 0.0))
 	data.ignore_terrain_cost = d.get("ignore_terrain_cost", false)
 	data.experience = d.get("experience", 0)
 	data.level = int(d.get("level", 1))
@@ -349,11 +345,6 @@ static func from_dict(d: Dictionary) -> UnitData:
 	var buff_arr : Variant = d.get("sacrifice_buff_sources", [])
 	data.sacrifice_buff_sources = (buff_arr as Array).duplicate() if buff_arr is Array else []
 
-	data.tags.clear()
-	var tags_v : Variant = d.get("tags", [])
-	if tags_v is Array:
-		for t in tags_v:
-			if t is String: data.tags.append(t)
 	if data.advanced_class == "": data.advanced_talent_id = ""
 	if d.has("advancement") and d["advancement"] is Dictionary:
 		data.advancement = (d["advancement"] as Dictionary).duplicate()

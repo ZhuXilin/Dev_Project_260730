@@ -196,6 +196,12 @@ func _count_team_tag_items() -> Dictionary:
 	return counts
 
 
+## ★ v6.75：队伍流派标签统一来源——单位不再带 tags，流派改由防具决定。
+##   商店刷货 / 地图节点 / 任务目标 / 对话条件都走这里，保证 build 方向由装备驱动。
+func get_team_armor_tag_counts() -> Dictionary:
+	return _count_team_tag_items()
+
+
 func get_active_cross_bonuses() -> Array:
 	var result : Array = []
 	if _cross_bonuses.is_empty():

@@ -823,7 +823,8 @@ func _calc_damage(attacker: UnitData, defender: UnitData) -> int:
 		total_attack *= (1.0 + str_val * attacker.relic_strength_scale_damage)
 
 	# ---- 2. 减伤率 ----
-	var base_reduction : float = defender.magic_reduction if is_magic else defender.physical_reduction
+	# ★ v6.75：单位固有减伤已移除，base 恒为 0
+	var base_reduction : float = 0.0
 
 	var armor_reduction : float = 0.0
 	for slot in defender.armor_slots:

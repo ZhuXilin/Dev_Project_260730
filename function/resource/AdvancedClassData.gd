@@ -9,7 +9,7 @@ class_name AdvancedClassData
 @export var granted_talent: String = ""
 @export var flavor: String = ""
 @export var sprite_frames_path: String = ""
-@export var tags: Array[String] = []
+# ★ v6.75：单位/转职流派标签已移除，build 方向由防具决定。
 
 # ★ 隐藏分支
 @export var hidden: bool = false
@@ -31,9 +31,4 @@ static func from_dict(d: Dictionary, base_unit_key: String = "") -> AdvancedClas
 	r.sprite_frames_path = d.get("sprite_frames_path", "")
 	r.hidden = bool(d.get("hidden", false))
 	r.standalone_unit_id = d.get("standalone_unit_id", "")
-	var tags_raw : Variant = d.get("tags", [])
-	if tags_raw is Array:
-		for t in tags_raw:
-			if t is String:
-				r.tags.append(t)
 	return r

@@ -89,17 +89,13 @@ static func check(cond: Dictionary, context: Dictionary, npc_id: String = "") ->
 					return false
 
 	# ---- 队伍标签计数（用于 forge 低语 whisper_keeper_ember_fusion）----
+	# ★ v6.75：单位不再带流派标签，改从防具统计
 	if cond.has("min_tag_count"):
 		var tc: Variant = cond["min_tag_count"]
 		if tc is Dictionary:
 			var tag: String = str((tc as Dictionary).get("tag", ""))
 			var need: int = int((tc as Dictionary).get("count", 0))
-			var have: int = 0
-			for ud in GameState.party:
-				if ud.is_dead:
-					continue
-				if tag in ud.tags:
-					have += 1
+			var have: int = int(SetBonusManager.get_team_armor_tag_counts().get(tag, 0))
 			if have < need:
 				return false
 
@@ -147,14 +143,8 @@ static func _read_num(context: Dictionary, key: String, fallback: int) -> int:
 
 
 static func _collect_team_tags() -> Array:
-	var tags: Array = []
-	for ud in GameState.party:
-		if ud.is_dead:
-			continue
-		for t in ud.tags:
-			if not (t in tags):
-				tags.append(t)
-	return tags
+	# ★ v6.75：单位不再带流派标签，改从防具统计（键即去重标签）
+	return SetBonusManager.get_team_armor_tag_counts().keys()
 
 
 static func _get_seen_count(npc_id: String) -> int:

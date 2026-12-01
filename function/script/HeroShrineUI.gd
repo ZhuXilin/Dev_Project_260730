@@ -623,10 +623,6 @@ func _begin_convert(unit : UnitData, adv : AdvancedClassData):
 		unit.display_name = adv_name
 		SignalBus.request_hint_override.emit("转职完成 · %s" % adv_name, 1.0)
 
-	unit.tags.clear()
-	for t in adv.tags:
-		unit.tags.append(t)
-
 	for key in adv.stat_bonus:
 		var val : int = int(adv.stat_bonus[key])
 		match key:
@@ -753,8 +749,4 @@ func _sync_advanced_class_to_gamestate(src_unit: UnitData):
 			u.faith = src_unit.faith
 			# ★ 已移除：u.arcane = src_unit.arcane（UnitData无此字段）
 			u.move_range = src_unit.move_range
-
-			u.tags.clear()
-			for t in src_unit.tags:
-				u.tags.append(t)
 			return

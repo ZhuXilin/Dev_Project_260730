@@ -24,8 +24,7 @@ static func get_melt_item_id(unit_name: String) -> String:
 ## 可赋能的基础数值字段（含升级后数值，不含经验/等级——用户方案：经验等级保持不变）
 const EMPOWER_STAT_KEYS : Array = [
 	"max_hp", "strength", "dexterity", "intelligence", "faith", "move_range",
-	"attack", "physical_reduction", "magic_reduction",
-	"static_crit_damage_bonus",
+	"attack", "static_crit_damage_bonus",
 ]
 
 

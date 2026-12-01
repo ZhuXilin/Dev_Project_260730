@@ -60,7 +60,7 @@ const EDITABLE_ATTRS : Array = [
 	{"key": "move_range",   "label": "移动",   "min": 0, "max": 20},
 ]
 
-const UNIT_TAGS : Array = ["烈焰", "轮回", "灰烬", "守护", "献祭", "余烬"]
+# ★ v6.75：单位/转职流派标签已移除（build 方向由防具决定），UNIT_TAGS 常量废弃。
 const CORE_TRAITS : Array = ["", "charge", "dragon_might", "bulwark"]
 const CORE_TRAITS_MAP : Dictionary = {
 	"": "（无）",
@@ -140,7 +140,7 @@ var _edit_boss_mechanic_params_edit : LineEdit = null
 var _edit_attr_spins : Dictionary = {}
 var _edit_armor_opts : Array = []
 var _edit_talent_opts : Array = []
-var _edit_tags_cbs : Dictionary = {}
+# ★ v6.75：_edit_tags_cbs 已移除（单位不再带流派标签）
 var _edit_core_opt : OptionButton = null
 var _edit_sac_type_opt : OptionButton = null
 var _edit_sac_value_spin : SpinBox = null
@@ -155,8 +155,6 @@ var _edit_boss_phase_cards : Array = []
 # ---- 新增：头像 / SpriteFrames / 战斗属性 ----
 var _edit_sprite_frames_path : LineEdit = null
 var _edit_sprite_frames_preview : TextureRect = null
-var _edit_phys_reduction_spin : SpinBox = null
-var _edit_mag_reduction_spin : SpinBox = null
 var _edit_ignore_terrain_cb : CheckBox = null
 var _edit_max_armor_spin : SpinBox = null
 var _edit_max_talent_spin : SpinBox = null
@@ -708,24 +706,7 @@ func _build_edit_tab(parent : Control) -> Control:
 	combat_grid.add_theme_constant_override("v_separation", 1)
 	content.add_child(combat_grid)
 
-	combat_grid.add_child(_lbl("物理减伤", 50))
-	_edit_phys_reduction_spin = SpinBox.new()
-	_edit_phys_reduction_spin.min_value = 0.0
-	_edit_phys_reduction_spin.max_value = 0.75
-	_edit_phys_reduction_spin.step = 0.01
-	_edit_phys_reduction_spin.custom_minimum_size = Vector2(60, 16)
-	combat_grid.add_child(_edit_phys_reduction_spin)
-	_style_spin(_edit_phys_reduction_spin)
-
-	combat_grid.add_child(_lbl("魔法减伤", 50))
-	_edit_mag_reduction_spin = SpinBox.new()
-	_edit_mag_reduction_spin.min_value = 0.0
-	_edit_mag_reduction_spin.max_value = 0.75
-	_edit_mag_reduction_spin.step = 0.01
-	_edit_mag_reduction_spin.custom_minimum_size = Vector2(60, 16)
-	combat_grid.add_child(_edit_mag_reduction_spin)
-	_style_spin(_edit_mag_reduction_spin)
-
+	# ★ v6.75：单位固有物减/魔减已移除，减伤交给防具实现；编辑器不再提供该输入项。
 	combat_grid.add_child(_lbl("无视地形", 50))
 	_edit_ignore_terrain_cb = CheckBox.new()
 	_edit_ignore_terrain_cb.text = "ignore_terrain_cost"
@@ -768,18 +749,7 @@ func _build_edit_tab(parent : Control) -> Control:
 	combat_grid.add_child(_edit_exp_spin)
 	_style_spin(_edit_exp_spin)
 
-	content.add_child(_section("— 单位标签 —"))
-	var tag_flow := HFlowContainer.new()
-	tag_flow.add_theme_constant_override("h_separation", 8)
-	tag_flow.add_theme_constant_override("v_separation", 2)
-	content.add_child(tag_flow)
-	_edit_tags_cbs.clear()
-	for tag in UNIT_TAGS:
-		var cb := CheckBox.new()
-		cb.text = tag
-		tag_flow.add_child(cb)
-		_edit_tags_cbs[tag] = cb
-
+	# ★ v6.75：单位流派标签 UI 已移除，build 方向由防具决定。
 	content.add_child(_section("— 核心特性 —"))
 	var ct_row := HBoxContainer.new()
 	ct_row.add_theme_constant_override("separation", 3)
@@ -1243,22 +1213,7 @@ func _add_branch_card_with_data(d : Dictionary, is_new : bool = false):
 		stat_spins[key] = sp
 	card_refs["stat_spins"] = stat_spins
 
-	vbox.add_child(_section("标签 (tags)"))
-	var tag_flow := HFlowContainer.new()
-	tag_flow.add_theme_constant_override("h_separation", 8)
-	tag_flow.add_theme_constant_override("v_separation", 2)
-	vbox.add_child(tag_flow)
-
-	var branch_tags : Array = d.get("tags", [])
-	var tag_cbs : Dictionary = {}
-	for tag in UNIT_TAGS:
-		var cb := CheckBox.new()
-		cb.text = tag
-		cb.button_pressed = tag in branch_tags
-		tag_flow.add_child(cb)
-		tag_cbs[tag] = cb
-	card_refs["tag_cbs"] = tag_cbs
-
+	# ★ v6.75：转职分支流派标签 UI 已移除（单位不再带标签）
 	_edit_branch_cards.append(card_refs)
 
 
@@ -1280,12 +1235,6 @@ func _read_branches() -> Array:
 			if v != 0:
 				stat_bonus[key] = v
 		b["stat_bonus"] = stat_bonus
-
-		var tags : Array = []
-		for tag in card["tag_cbs"]:
-			if card["tag_cbs"][tag].button_pressed:
-				tags.append(tag)
-		b["tags"] = tags
 
 		if b["id"] != "":
 			result.append(b)
@@ -1669,10 +1618,6 @@ func _select_edit_unit(key : String):
 	for a in EDITABLE_ATTRS:
 		_edit_attr_spins[a["key"]].value = d.get(a["key"], 0)
 
-	if _edit_phys_reduction_spin:
-		_edit_phys_reduction_spin.value = float(d.get("physical_reduction", 0.0))
-	if _edit_mag_reduction_spin:
-		_edit_mag_reduction_spin.value = float(d.get("magic_reduction", 0.0))
 	if _edit_ignore_terrain_cb:
 		_edit_ignore_terrain_cb.button_pressed = bool(d.get("ignore_terrain_cost", false))
 	if _edit_max_armor_spin:
@@ -1683,10 +1628,6 @@ func _select_edit_unit(key : String):
 		_edit_arena_exp_spin.value = int(d.get("arena_exp", 30))
 	if _edit_exp_spin:
 		_edit_exp_spin.value = int(d.get("exp", 30))
-
-	var unit_tags : Array = d.get("tags", [])
-	for tag in UNIT_TAGS:
-		_edit_tags_cbs[tag].button_pressed = tag in unit_tags
 
 	var core : String = d.get("core_trait", "")
 	_select_option_by_meta(_edit_core_opt, core)
@@ -1780,10 +1721,6 @@ func _save_unit_db():
 	for a in EDITABLE_ATTRS:
 		d[a["key"]] = int(_edit_attr_spins[a["key"]].value)
 
-	if _edit_phys_reduction_spin:
-		d["physical_reduction"] = float(_edit_phys_reduction_spin.value)
-	if _edit_mag_reduction_spin:
-		d["magic_reduction"] = float(_edit_mag_reduction_spin.value)
 	if _edit_ignore_terrain_cb:
 		d["ignore_terrain_cost"] = _edit_ignore_terrain_cb.button_pressed
 	if _edit_max_armor_spin:
@@ -1794,12 +1731,6 @@ func _save_unit_db():
 		d["arena_exp"] = int(_edit_arena_exp_spin.value)
 	if _edit_exp_spin:
 		d["exp"] = int(_edit_exp_spin.value)   # ★ v6.58：击杀经验随编辑器保存
-
-	var tags : Array = []
-	for tag in UNIT_TAGS:
-		if _edit_tags_cbs[tag].button_pressed:
-			tags.append(tag)
-	d["tags"] = tags
 
 	var core : String = _get_meta(_edit_core_opt)
 	if core != "":
@@ -3280,8 +3211,7 @@ func _on_add_unit_pressed():
 			if sp != "": new_data["sprite_frames_path"] = sp
 			var gt: String = br.get("granted_talent", "")
 			if gt != "": new_data["default_talents"] = [gt]
-			var b_tags: Array = br.get("tags", [])
-			if not b_tags.is_empty(): new_data["tags"] = b_tags.duplicate()
+			# ★ v6.75：转职分支 tags 已移除，不再复制到新单位
 			new_data.erase("advanced_branches")
 			new_data["advanced_class"] = br.get("id", "")
 
@@ -3329,8 +3259,6 @@ func _make_blank_unit_data(unit_key : String) -> Dictionary:
 		"faith": 3,
 		"move_range": 5,
 		"ignore_terrain_cost": false,
-		"physical_reduction": 0.0,
-		"magic_reduction": 0.0,
 		"max_armor_slots": 2,
 		"max_talent_slots": 1,
 		"arena_exp": 30,

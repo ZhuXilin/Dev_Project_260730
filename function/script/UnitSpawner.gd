@@ -124,11 +124,6 @@ static func _apply_advanced_class(stats: UnitData, adv_id: String) -> void:
 			stats.faith = int(standalone.get("faith", stats.faith))
 			stats.move_range = int(standalone.get("move_range", stats.move_range))
 			stats.core_trait = str(standalone.get("core_trait", stats.core_trait))
-			var s_tags : Variant = standalone.get("tags", [])
-			if s_tags is Array:
-				stats.tags.clear()
-				for t in s_tags:
-					if t is String: stats.tags.append(t)
 		else:
 			push_warning("[UnitSpawner] standalone_unit_id 指向的条目不存在: " + adv.standalone_unit_id)
 	else:
@@ -143,10 +138,6 @@ static func _apply_advanced_class(stats: UnitData, adv_id: String) -> void:
 				"intelligence": stats.intelligence += val
 				"faith":        stats.faith += val
 				"move_range":   stats.move_range += val
-		if not adv.tags.is_empty():
-			stats.tags.clear()
-			for t in adv.tags:
-				stats.tags.append(t)
 
 	if adv.granted_talent != "":
 		# ★ v6.71：与 HeroShrineUI / 存档恢复口径统一，转职授予的主动技能降为残响被动

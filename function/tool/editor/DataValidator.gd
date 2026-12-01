@@ -161,12 +161,7 @@ func _validate_units():
 			if not _talent_db.has(tid):
 				_error(fname, "%s.default_talents[%d]" % [unit_key, i], "词条不存在: %s" % tid)
 
-		var tags : Array = u.get("tags", [])
-		for i in range(tags.size()):
-			var tag : String = str(tags[i])
-			if tag not in VALID_UNIT_TAGS:
-				_warn(fname, "%s.tags[%d]" % [unit_key, i], "未知标签: %s" % tag)
-
+		# ★ v6.75：单位 tags 已移除，不再校验
 		var ct : String = str(u.get("core_trait", ""))
 		if ct != "" and ct not in VALID_CORE_TRAITS:
 			_warn(fname, "%s.core_trait" % unit_key, "未知核心特性: %s" % ct)
@@ -259,12 +254,7 @@ func _validate_units():
 				_warn(fname, "%s.advanced_branches[%d].sprite_frames_path" % [unit_key, i],
 					"资源文件不存在: %s" % sp)
 
-			var btags : Array = (b as Dictionary).get("tags", [])
-			for j in range(btags.size()):
-				var tag2 : String = str(btags[j])
-				if tag2 not in VALID_UNIT_TAGS:
-					_warn(fname, "%s.advanced_branches[%d].tags[%d]" % [unit_key, i, j],
-						"未知标签: %s" % tag2)
+			# ★ v6.75：转职分支 tags 已移除，不再校验
 
 		_validate_boss_phases(fname, unit_key, u)
 
