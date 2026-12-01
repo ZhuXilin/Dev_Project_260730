@@ -2749,8 +2749,6 @@ func _sync_all():
 		tu.advanced_talent_id = u.advanced_talent_id
 		tu.level = u.level
 		tu.attack_range_bonus = u.attack_range_bonus
-		tu.static_physical_penetration = u.static_physical_penetration
-		tu.static_magic_penetration = u.static_magic_penetration
 		tu.static_crit_damage_bonus = u.static_crit_damage_bonus
 		tu.max_hp = u.max_hp
 		tu.hit_points = u.hit_points

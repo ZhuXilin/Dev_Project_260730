@@ -849,14 +849,12 @@ func _calc_damage(attacker: UnitData, defender: UnitData) -> int:
 		0.0, REDUCTION_CAP)
 
 	# ---- 3. 穿透 ----
-	var weapon_pen : float = attacker.magic_penetration if is_magic else attacker.physical_penetration
+	# 穿透只来自装备词条；单位固有/升级静态穿透已移除。
 	var affix_pen : float = 0.0
 	for slot in attacker.armor_slots:
 		if slot:
 			affix_pen += slot.get_affix_value_float("magic_penetration" if is_magic else "physical_penetration")
-	# ★ v5.10 对齐正式战场：静态穿透（竞技场入场已清零，商店/成长可写入）
-	var static_pen : float = attacker.static_magic_penetration if is_magic else attacker.static_physical_penetration
-	var total_pen : float = weapon_pen + affix_pen + static_pen
+	var total_pen : float = affix_pen
 
 	# ---- 4. 伤害结算 ----
 	# ★ v5.11 对齐正式战场：无视防御的攻击（magic_attack.ignore_defense）跳过减伤与穿透，

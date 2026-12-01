@@ -451,7 +451,7 @@ func _exec_attack(unit: Unit, target, serial: int) -> void:
 			skill_id = sid
 			break
 
-	# v6.63：爆发只走技能按钮出口，托管下有技能即可能自动爆发，不另起指令。
+	# v6.73：爆发是普攻状态增益，托管下技能照常释放；普攻自动享受爆发增益，无需额外指令。
 	await CombatManager.execute_attack(unit, target, skill_id)
 	if serial != _run_serial or not _desired:
 		return

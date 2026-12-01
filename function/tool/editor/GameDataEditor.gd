@@ -104,8 +104,6 @@ const LEVEL_MECHANICS_LIST : Array = [
 	{"id": "range_plus_1",                 "label": "射程 +1"},
 	{"id": "move_plus_1",                  "label": "移动 +1"},
 	{"id": "crit_damage_plus_20",          "label": "暴伤 +20%"},
-	{"id": "physical_penetration_plus_10", "label": "物穿 +10%"},
-	{"id": "magic_penetration_plus_10",    "label": "法穿 +10%"},
 ]
 
 const BOSS_TRIGGERS : Array = ["initial", "hp_below", "on_death"]

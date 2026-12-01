@@ -764,11 +764,11 @@ func _show_attack_menu(attacker: Unit, target: Unit, _is_after_move: bool) -> vo
 		and not normal_heal_available and available_skills.is_empty() \
 		and SoulFireManager.can_spend(emergency_cost)
 
-	# ★ v6.63：魂火爆发并入技能按钮，不再有独立爆发按钮。
-	#   魂火 ≥ 单位阈值时技能自动爆发（见下方技能项文案与 skill_id 替换）。
-	var sf_cost : int = SoulFireManager.current
+	# ★ v6.73：魂火爆发改为持续状态——魂火≥单位阈值即爆发态，普攻获增益。
+	#   主动技能照常释放、不触发爆发；爆发态只加成普攻。
 	var burst_threshold : int = SoulFireIdentity.get_burst_threshold(attacker.unit_stats.unit_name, attacker.unit_stats.advanced_class)
-	var will_burst : bool = sf_cost >= burst_threshold
+	var will_burst : bool = SoulFireManager.is_bursting(
+		attacker.unit_stats.unit_name, attacker.unit_stats.advanced_class)
 
 	# ★ v6.71：Build 觉醒技已删除，技能位不再被觉醒顶替。
 
@@ -853,8 +853,6 @@ func _show_attack_menu(attacker: Unit, target: Unit, _is_after_move: bool) -> vo
 		if available_skills.size() == 1 and not emergency_available \
 				and not normal_attack_available and not normal_heal_available:
 			var only_skill = available_skills[0]
-			# ★ v6.72：爆发时仍传真实技能 id——CombatManager 会按魂火阈值自动进入爆发，
-			#   同时保留 active_skill_data，身份爆发（击退/横扫/眩晕等）才能生效。
 			var final_id : String = str(only_skill.id)
 			call_deferred("_do_combat_async", attacker, target, final_id)
 			return
@@ -883,7 +881,12 @@ func _show_attack_menu(attacker: Unit, target: Unit, _is_after_move: bool) -> vo
 	var meta_by_id : Dictionary = {}
 
 	if normal_attack_available:
-		popup.add_item("普攻", next_id)
+		# ★ v6.73：爆发态在普攻项上标注身份短词（爆发加成作用于普攻）。
+		var atk_text : String = "普攻"
+		if will_burst and attacker.unit_stats.team_id == 0:
+			atk_text = "普攻·" + SoulFireIdentity.get_burst_label(
+				attacker.unit_stats.unit_name, attacker.unit_stats.advanced_class)
+		popup.add_item(atk_text, next_id)
 		meta_by_id[next_id] = {"kind": "attack", "skill_id": ""}
 		next_id += 1
 
@@ -893,17 +896,9 @@ func _show_attack_menu(attacker: Unit, target: Unit, _is_after_move: bool) -> vo
 		next_id += 1
 
 	for sdata in available_skills:
-		# ★ v6.63c：极简文案——「名称·状态」一个短词，不写满一行。
-		#   爆发态只标身份短词；普通态标"N魂▶M"。伤害/回复数字省略。
+		# ★ v6.73：技能文案只显示魂火消耗；爆发是普攻状态，与技能无关。
 		var skill_cost : int = CombatManager._get_active_skill_cost(sdata)
-		var bursting : bool = will_burst and attacker.unit_stats.team_id == 0
-		var skill_text : String = sdata.display_name
-		if bursting:
-			var label : String = SoulFireIdentity.get_burst_label(
-				attacker.unit_stats.unit_name, attacker.unit_stats.advanced_class)
-			skill_text += "·" + label
-		else:
-			skill_text += "·%d魂▶%d" % [skill_cost, burst_threshold]
+		var skill_text : String = "%s·%d魂" % [sdata.display_name, skill_cost]
 		popup.add_item(skill_text, next_id)
 		meta_by_id[next_id] = {"kind": "attack", "skill_id": sdata.id, "is_skill": true}
 		next_id += 1
@@ -936,8 +931,6 @@ func _show_attack_menu(attacker: Unit, target: Unit, _is_after_move: bool) -> vo
 		state["confirmed"] = true
 		Globals.is_attack_menu_active = false
 		var skill_id : String = str(meta.get("skill_id", ""))
-		# ★ v6.72：爆发仍传真实技能 id。CombatManager 依据魂火阈值自动判定爆发，
-		#   保留 active_skill_data 后身份爆发（击退/横扫/眩晕等）才会执行。
 		popup.queue_free()
 		blocker.queue_free()
 		_active_attack_popup = null

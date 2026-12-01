@@ -237,10 +237,9 @@
     "splash_percent": 0.5
   },
   "burst_multiplier": {
-    "_doc": "爆发倍率与触发：threshold=技能自动爆发的魂火阈值；额外伤害按消耗魂火数缩放（extra_damage_per_soulfire 为攻击力系数，魂火上限天然封顶）；force_crit=爆发强制暴击；shield_reduction_cap=护盾近似减伤的上限。",
+    "_doc": "v6.73 爆发态：threshold=全局兜底阈值（单位身份可覆盖）；魂火≥阈值即进入持续爆发态，不清空魂火、不结束行动，普攻获得 burst_damage_mult 固定倍率 + 单位 burst_trait 特效；主动技能照常释放、不触发爆发。force_crit=爆发普攻强制暴击；shield_reduction_cap=护盾近似减伤的上限。旧字段 extra_damage_per_soulfire/flat_damage_per_soulfire 已废弃不再读取。",
     "threshold": 3,
-    "extra_damage_per_soulfire": 0.04,
-    "flat_damage_per_soulfire": 0,
+    "burst_damage_mult": 1.3,
     "force_crit": true,
     "shield_reduction_cap": 0.75
   },
@@ -282,7 +281,7 @@
         "armored"
       ],
       "provider_advanced": [
-        "swordsman_guard"
+        "swordsman_guardian"
       ],
       "stop_on_enter": true,
       "block_leave": true,

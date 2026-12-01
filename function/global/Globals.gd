@@ -170,7 +170,7 @@ func get_team_color(team_id: int, primary: bool = true) -> Color:
 
 
 func get_gray_color(primary: bool = true) -> Color:
-	return GRAY_COLORS["primary"] if primary else GRAY_COLORS["secondary"]
+	return Config.get_idle_color(0, primary)
 
 
 func reset_battle_turn():

@@ -836,6 +836,7 @@ func _input(event: InputEvent):
 			for u in UnitManager.unit_list:
 				if is_instance_valid(u):
 					u.set_hp_bar_visible(_show_all_hp_bars)
+					u.set_burst_icon_visible(_show_all_hp_bars)  # 闪电+倒数与血条同开关
 			get_viewport().set_input_as_handled()
 		return
 

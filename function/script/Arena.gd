@@ -164,8 +164,6 @@ func _init_arena_state():
 	_current_player_data.hit_points = _current_player_data.max_hp
 	_current_player_data.level = 1
 	_current_player_data.attack_range_bonus = 0
-	_current_player_data.static_physical_penetration = 0.0
-	_current_player_data.static_magic_penetration = 0.0
 	_current_player_data.static_crit_damage_bonus = 0.0
 
 	_current_player_data.max_armor_slots = 2

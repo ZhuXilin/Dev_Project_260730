@@ -5,7 +5,7 @@ shader_type canvas_item;
 // 全部运行时调用点都会显式 set_shader_parameter 覆盖，此处仅作编辑器预览兜底
 uniform vec3 target_color_1 : source_color = vec3(0.1216, 0.2196, 0.9373);
 uniform vec3 target_color_2 : source_color = vec3(1.0, 0.7490, 0.6863);
-uniform vec3 assign_color_1 : source_color = vec3(0.0706, 0.2039, 0.5294); // 我方主色 #123487
+uniform vec3 assign_color_1 : source_color = vec3(0.0549, 0.2235, 0.6549); // 我方主色 #0e39a7
 uniform vec3 assign_color_2 : source_color = vec3(0.9137, 0.8118, 0.8196); // 我方副色 #e9cfd1（高亮偏白）
 uniform float tolerance : hint_range(0.0, 0.5) = 0.05;
 

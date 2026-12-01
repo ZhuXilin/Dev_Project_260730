@@ -42,7 +42,9 @@ var facing_dir : Vector2i = Vector2i(1, 0)
 @onready var abnormal_icons_root : Node2D = $AbnormalIcons
 var _hp_bar_visible : bool = true
 var _abnormal_icon_nodes : Dictionary = {}   # type -> Label
-var _burst_ready_icon_node : Label = null      # ★ v6.72k：我方魂火爆发就绪头顶标记
+var _burst_ready_icon_node : Label = null      # ★ v6.73：我方爆发态头顶标记（↯/↯N）
+var _burst_icon_visible : bool = true           # ★ Tab 开关：闪电+差额数字是否显示（与血条同开关）
+var _burst_icon_should_show : bool = false      # 逻辑上是否该显示（存活且我方）
 
 # ---- Buff（v4.6：减伤率） ----
 var buff_attack_percent : float = 0.0
@@ -136,11 +138,9 @@ var current_anim : String = "idle"
 var facing_flip_h : bool = false
 var _color_material : ShaderMaterial = null
 
-# ---- 等级 / 射程 / 穿透 / 暴伤 ----
+# ---- 等级 / 射程 / 暴伤 ----
 var current_level: int = 1
 var bonus_attack_range: int = 0
-var bonus_static_physical_penetration: float = 0.0
-var bonus_static_magic_penetration: float = 0.0
 var static_crit_damage_bonus: float = 0.0
 
 var _initialized: bool = false
@@ -167,10 +167,12 @@ func _ready():
 	update_hp_label()
 	if hp_bar_container:
 		hp_bar_container.visible = _hp_bar_visible
-	# ★ v6.72k：魂火变化时刷新我方爆发就绪标记（⚡N/⚡!）。
+	# ★ v6.73：魂火变化时刷新我方爆发态标记（↯N/↯）。
 	#   用 CONNECT_DEFERRED 避免在 SoulFireManager 信号发射链中重入。
 	if not SoulFireManager.soul_fire_changed.is_connected(_on_soul_fire_changed):
 		SoulFireManager.soul_fire_changed.connect(_on_soul_fire_changed, CONNECT_DEFERRED)
+	# ★ 开局即显示爆发态标记（魂火未达阈值为白色 ↯N）
+	refresh_burst_ready_icon()
 
 
 func _on_soul_fire_changed(_current: int, _max_carried: int) -> void:
@@ -229,21 +231,28 @@ func refresh_abnormal_icons() -> void:
 	refresh_burst_ready_icon()
 
 
-## ★ v6.72k：我方魂火爆发就绪头顶标记。
-##   v6.72p：可用态=橙色⚡（无!号，居中）；不可用态=⚡︎+数字（全白）。整体上移 4px。
-##   取代旧「敌人蓄力意图」标记：只在我方单位、且有魂火积累时显示。
+## ★ 我方单位头顶爆发态标记（↯ / ↯N）：开局常显。
+##   v6.73：爆发是与技能无关的持续状态——魂火≥单位阈值即爆发态。
+##   爆发态 → 橙色 ↯（无数字）；未达阈值 → 白色 ↯N（N=还差多少魂火）。
+##   项目字体没有 ⚡(U+26A1) 字形、会回退成系统彩色 emoji（font_color 染不白），
+##   故统一用字体自带的单色 ↯(U+21AF)，靠 font_color 控制白/橙。
 func refresh_burst_ready_icon() -> void:
 	if not is_instance_valid(abnormal_icons_root):
 		return
-	var show_icon : bool = unit_stats != null and unit_stats.team_id == 0 \
-			and SoulFireManager.current > 0 and hit_points > 0
+	var show_icon : bool = unit_stats != null and unit_stats.team_id == 0 and hit_points > 0
 	if not show_icon:
+		_burst_icon_should_show = false
 		if _burst_ready_icon_node != null and is_instance_valid(_burst_ready_icon_node):
 			_burst_ready_icon_node.visible = false
 		return
+
+	# ★ v6.73：爆发态只由魂火阈值决定，与技能冷却/就绪无关。
+	var bursting : bool = SoulFireManager.is_bursting(
+		unit_stats.unit_name, unit_stats.advanced_class)
 	var threshold : int = SoulFireIdentity.get_burst_threshold(
 		unit_stats.unit_name, unit_stats.advanced_class)
-	var remain : int = maxi(0, threshold - SoulFireManager.current)
+	var fire_lack : int = maxi(0, threshold - SoulFireManager.current)
+
 	if _burst_ready_icon_node == null or not is_instance_valid(_burst_ready_icon_node):
 		_burst_ready_icon_node = Label.new()
 		_burst_ready_icon_node.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -255,18 +264,23 @@ func refresh_burst_ready_icon() -> void:
 		_burst_ready_icon_node.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_burst_ready_icon_node.custom_minimum_size.x = 16.0
 		abnormal_icons_root.add_child(_burst_ready_icon_node)
-	# ★ v6.72p：可用态只显示橙色闪电（emoji 自带色）并居中；不可用态闪电+数字全白。
-	#   ⚡ 是 emoji 自带橙色、font_color 染不白，故不可用态用文本呈现变体 ⚡︎(U+FE0E)。
-	if remain <= 0:
-		_burst_ready_icon_node.text = "⚡"
-		_burst_ready_icon_node.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
-	else:
-		_burst_ready_icon_node.text = "⚡\uFE0E%d" % remain
-		_burst_ready_icon_node.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0))
+
+	var suffix : String = "" if bursting else str(fire_lack)
+	_burst_ready_icon_node.text = "↯" + suffix
+	_burst_ready_icon_node.add_theme_color_override("font_color", \
+		Color(1.0, 0.85, 0.3) if bursting else Color(1.0, 1.0, 1.0))
 	# 父节点 AbnormalIcons 位于 (-9,-21)，局部 (1,5) → 全局 (-8,-16)，
 	# 宽 16 居中对齐单位 sprite 中心 x=0；较 v6.72j 整体上移 4px。
 	_burst_ready_icon_node.position = Vector2(1.0, 5.0)
-	_burst_ready_icon_node.visible = true
+	_burst_icon_should_show = true
+	_burst_ready_icon_node.visible = _burst_icon_visible
+
+
+## Tab 开关：与血条同步显示/隐藏头顶闪电标记
+func set_burst_icon_visible(v : bool) -> void:
+	_burst_icon_visible = v
+	if is_instance_valid(_burst_ready_icon_node):
+		_burst_ready_icon_node.visible = v and _burst_icon_should_show
 
 
 func _resolve_sprite_path() -> String:
@@ -379,14 +393,13 @@ func setup_unit(stats_data: UnitData, start_cell: Vector2i, initial_items: Array
 
 	current_level = stats_data.level
 	bonus_attack_range = stats_data.attack_range_bonus
-	bonus_static_physical_penetration = stats_data.static_physical_penetration
-	bonus_static_magic_penetration = stats_data.static_magic_penetration
 	static_crit_damage_bonus = stats_data.static_crit_damage_bonus
 
 	_initialized = true
 
 	update_hp_bar()
 	if hp_bar_container: hp_bar_container.visible = _hp_bar_visible
+	refresh_burst_ready_icon()
 
 
 func reset_relic_effects():
@@ -666,6 +679,7 @@ func restore_from_unit_data(data: UnitData, cell: Vector2i):
 
 	update_hp_bar()
 	if hp_bar_container: hp_bar_container.visible = _hp_bar_visible
+	refresh_burst_ready_icon()
 
 
 func mark_attacked():
@@ -718,10 +732,6 @@ func apply_level_up() -> bool:
 				unit_stats.move_range += 1
 			"crit_damage_plus_20":
 				static_crit_damage_bonus += 0.20
-			"physical_penetration_plus_10":
-				bonus_static_physical_penetration += 0.10
-			"magic_penetration_plus_10":
-				bonus_static_magic_penetration += 0.10
 
 	current_level += 1
 	unit_stats.level = current_level
@@ -872,8 +882,10 @@ func update_color():
 	var color1 : Color
 	var color2 : Color
 	if is_gray:
-		color1 = Config.SPRITESHEET_GRAY["primary"]
-		color2 = Config.SPRITESHEET_GRAY["secondary"]
+		# ★ 待机/阵亡：沿用本队伍色相，饱和度降到 20%，与正常态明确区分
+		var idle_colors : Dictionary = Config.get_idle_colors(unit_stats.team_id)
+		color1 = idle_colors["primary"]
+		color2 = idle_colors["secondary"]
 	else:
 		var colors : Dictionary = Config.get_team_colors(unit_stats.team_id)
 		color1 = colors["primary"]
@@ -1050,6 +1062,7 @@ func reset_all_talents():
 		if inst: inst.reset()
 	if advanced_talent_inst:
 		advanced_talent_inst.reset()
+	refresh_burst_ready_icon()
 
 
 func get_talent_school_count(school: String) -> int:
@@ -1066,6 +1079,8 @@ func accumulate_all_talents():
 	TalentManager.accumulate_talents(talent_slots)
 	if advanced_talent_inst:
 		TalentManager.accumulate_talents([advanced_talent_inst])
+	# 回合开始冷却 -1，同步刷新头顶闪电/倒数
+	refresh_burst_ready_icon()
 
 
 func equip_talent_to_slot(slot_index: int, talent_id: String) -> bool:
@@ -1218,3 +1233,4 @@ func apply_boss_form(new_stats: UnitData, hp_mode: String, min_hp: int,
 	update_hp_label()
 	update_color()
 	set_gray(has_acted)
+	refresh_burst_ready_icon()

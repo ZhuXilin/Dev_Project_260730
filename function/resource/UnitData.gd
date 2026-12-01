@@ -30,8 +30,6 @@ class_name UnitData
 @export var min_attack_range: int = 1
 @export var weapon_category: String = ""
 @export var modifier: Dictionary = {}
-@export var physical_penetration: float = 0.0
-@export var magic_penetration: float = 0.0
 @export var heavy_attack: Dictionary = {}
 @export var magic_attack: Dictionary = {}
 @export var heal_effect: Dictionary = {}
@@ -95,8 +93,6 @@ var zeal_stacks : int = 0
 ## 注意：变量名不能叫 exp（GDScript 内置 exp() 函数会 SHADOWED_GLOBAL_IDENTIFIER）
 @export var kill_exp: int = 0
 @export var attack_range_bonus: int = 0
-@export var static_physical_penetration: float = 0.0
-@export var static_magic_penetration: float = 0.0
 @export var static_crit_damage_bonus: float = 0.0
 
 @export var is_dead: bool = false
@@ -264,8 +260,6 @@ func apply_level_up() -> bool:
 			"range_plus_1":                 attack_range_bonus += 1
 			"move_plus_1":                  move_range += 1
 			"crit_damage_plus_20":          static_crit_damage_bonus += 0.20
-			"physical_penetration_plus_10": static_physical_penetration += 0.10
-			"magic_penetration_plus_10":    static_magic_penetration += 0.10
 	level += 1
 	return true
 
@@ -278,8 +272,7 @@ func to_dict() -> Dictionary:
 		"faith": faith, "move_range": move_range,
 		"physical_reduction": physical_reduction, "magic_reduction": magic_reduction,
 		"ignore_terrain_cost": ignore_terrain_cost, "experience": experience, "level": level, "exp": kill_exp,
-		"attack_range_bonus": attack_range_bonus, "static_physical_penetration": static_physical_penetration,
-		"static_magic_penetration": static_magic_penetration, "static_crit_damage_bonus": static_crit_damage_bonus,
+		"attack_range_bonus": attack_range_bonus, "static_crit_damage_bonus": static_crit_damage_bonus,
 		"max_armor_slots": max_armor_slots, "max_talent_slots": max_talent_slots,
 		"base_soul_skill": base_soul_skill, "basic_enhancements": basic_enhancements.duplicate(),
 		"advancement": advancement.duplicate(), "armor_slots": _item_instance_array_to_array(armor_slots),
@@ -297,7 +290,6 @@ func to_dict() -> Dictionary:
 		"weapon_name": weapon_name, "attack": attack, "weapon_quality": weapon_quality,
 		"attack_style": attack_style, "attack_range": attack_range, "min_attack_range": min_attack_range,
 		"weapon_category": weapon_category, "modifier": modifier.duplicate(true),
-		"physical_penetration": physical_penetration, "magic_penetration": magic_penetration,
 		"heavy_attack": heavy_attack.duplicate(true), "magic_attack": magic_attack.duplicate(true),
 		"heal_effect": heal_effect.duplicate(true),
 	}
@@ -325,8 +317,6 @@ static func from_dict(d: Dictionary) -> UnitData:
 	data.level = int(d.get("level", 1))
 	data.kill_exp = int(d.get("exp", 0))
 	data.attack_range_bonus = int(d.get("attack_range_bonus", 0))
-	data.static_physical_penetration = float(d.get("static_physical_penetration", 0.0))
-	data.static_magic_penetration = float(d.get("static_magic_penetration", 0.0))
 	data.static_crit_damage_bonus = float(d.get("static_crit_damage_bonus", 0.0))
 	data.max_armor_slots = d.get("max_armor_slots", 2)
 	data.max_talent_slots = d.get("max_talent_slots", 1)
@@ -400,8 +390,6 @@ static func from_dict(d: Dictionary) -> UnitData:
 	data.weapon_category = str(d.get("weapon_category", ""))
 	var wm_raw : Variant = d.get("modifier", {})
 	data.modifier = (wm_raw as Dictionary).duplicate(true) if wm_raw is Dictionary else {}
-	data.physical_penetration = float(d.get("physical_penetration", 0.0))
-	data.magic_penetration = float(d.get("magic_penetration", 0.0))
 	var wh_raw : Variant = d.get("heavy_attack", {})
 	data.heavy_attack = (wh_raw as Dictionary).duplicate(true) if wh_raw is Dictionary else {}
 	var wma_raw : Variant = d.get("magic_attack", {})

@@ -114,8 +114,6 @@ static func get_default_stats(unit_name: String) -> UnitData:
 	data.weapon_category = str(dict.get("weapon_category", ""))
 	var wm_raw = dict.get("modifier", {})
 	data.modifier = (wm_raw as Dictionary).duplicate(true) if wm_raw is Dictionary else {}
-	data.physical_penetration = float(dict.get("physical_penetration", 0.0))
-	data.magic_penetration = float(dict.get("magic_penetration", 0.0))
 	var wh_raw = dict.get("heavy_attack", {})
 	data.heavy_attack = (wh_raw as Dictionary).duplicate(true) if wh_raw is Dictionary else {}
 	var wma_raw = dict.get("magic_attack", {})

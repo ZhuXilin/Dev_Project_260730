@@ -6,8 +6,8 @@ extends RefCounted
 ## ============================================================
 ##  转职 = 魂火身份升级：每个单位有独特的燃烧态特有效果与爆发附加。
 ##  数据来自 content/data/config/soulfire_identity.json。
-##  与 v6.63 体系兼容：爆发仍在技能按钮内、仍清空魂火、仍结束行动；
-##  转职仍只给被动——变的是"效果"，不是"入口"。
+##  v6.73 起：爆发改为持续状态——魂火≥单位阈值即进入爆发态，不清空魂火、不结束行动；
+##  爆发态只加成普攻（固定倍率 + burst_trait 特效），主动技能照常释放、不触发爆发。
 ## ============================================================
 
 const CFG_FILE: String = "soulfire_identity.json"
@@ -114,7 +114,7 @@ static func get_common_base() -> Dictionary:
 	return raw as Dictionary if raw is Dictionary else {}
 
 
-## 技能自动爆发的魂火阈值（v6.66 身份化）。
+## 进入爆发态的魂火阈值（v6.73 起作用于普攻增益，不再绑定技能）。
 ##   优先：单位身份 burst_threshold → 转职覆盖 → 全局 burst_multiplier.threshold（默认 3）。
 ##   无参调用保留兼容（返回全局阈值）。
 static func get_burst_threshold(unit_name: String = "", advanced_class: String = "") -> int:

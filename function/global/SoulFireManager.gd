@@ -107,6 +107,12 @@ func get_state() -> State:
 func is_exhausted() -> bool:
 	return current <= 0
 
+## ★ v6.73：爆发态判定——魂火≥单位（含转职覆盖）阈值即进入，持续保持、不清空魂火。
+##   爆发态是普攻增益状态；主动技能照常释放，不触发爆发。
+func is_bursting(unit_name: String = "", advanced_class: String = "") -> bool:
+	var threshold : int = SoulFireIdentity.get_burst_threshold(unit_name, advanced_class)
+	return current >= threshold
+
 
 func get_move_bonus() -> int:
 	if get_state() != State.BURNING:

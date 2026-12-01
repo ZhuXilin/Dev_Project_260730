@@ -527,8 +527,6 @@ func start_new_cycle():
 		unit_data.level = 1              # ★ 步 4-A
 		unit_data.experience = 0         # ★ v6.58：经验与等级同步重置，避免残留经验带入新局
 		unit_data.attack_range_bonus = 0 # ★ 步 4-A
-		unit_data.static_physical_penetration = 0.0
-		unit_data.static_magic_penetration = 0.0
 		unit_data.static_crit_damage_bonus = 0.0
 		
 		# ★ v4.8 清理：武器数值已内联，彻底移除 weapon_slot 的创建与重置

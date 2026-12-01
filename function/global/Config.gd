@@ -97,14 +97,17 @@ const SPRITESHEET_TARGET := {
 ## 敌我各一组 spritesheet 显示色
 ## secondary = 高亮偏白部分；黑色（描边/轮廓）不命中源色匹配，天然保持原样
 const SPRITESHEET_TEAM_COLORS := {
-	0: { "primary": Color(0.0706, 0.2039, 0.5294), "secondary": Color(0.9137, 0.8118, 0.8196) }, # 我方 主#123487 副#e9cfd1
+	0: { "primary": Color(0.0549, 0.2235, 0.6549), "secondary": Color(0.9137, 0.8118, 0.8196) }, # 我方 主#0e39a7 副#e9cfd1
 	1: { "primary": Color(0.3725, 0.0980, 0.2431), "secondary": Color(0.9137, 0.6314, 0.6588) }, # 敌方 主#5f193e 副#e9a1a8
 }
 
-## 阵亡 / 灰显色
+## 待机（行动完毕 / 阵亡灰显）饱和度比例：保留队伍色相，饱和度降到原色的 20%
+const IDLE_SATURATION_SCALE : float = 0.2
+
+## 兼容旧调用的待机色（我方队伍色的 20% 饱和度版本）；实际按队伍取色请用 get_idle_colors()
 const SPRITESHEET_GRAY := {
-	"primary":   Color(0.4980, 0.0431, 0.0),
-	"secondary": Color(1.0,    0.6078, 0.2314),
+	"primary":   Color(0.5333, 0.5686, 0.6549), # #8891a7
+	"secondary": Color(0.9137, 0.8941, 0.8941), # #e9e4e4
 }
 
 
@@ -118,6 +121,25 @@ func get_team_colors(team_id: int) -> Dictionary:
 func get_team_color(team_id: int, primary: bool = true) -> Color:
 	var colors = get_team_colors(team_id)
 	return colors["primary"] if primary else colors["secondary"]
+
+
+## 待机色：沿用队伍色相与明度，只把饱和度压到 IDLE_SATURATION_SCALE（20%）。
+## 这样待机单位仍看得出敌我 hue，但和“固有颜色”明显区分。
+func get_idle_colors(team_id: int) -> Dictionary:
+	var colors : Dictionary = get_team_colors(team_id)
+	return {
+		"primary": _scale_saturation(colors["primary"], IDLE_SATURATION_SCALE),
+		"secondary": _scale_saturation(colors["secondary"], IDLE_SATURATION_SCALE),
+	}
+
+
+func get_idle_color(team_id: int, primary: bool = true) -> Color:
+	var colors : Dictionary = get_idle_colors(team_id)
+	return colors["primary"] if primary else colors["secondary"]
+
+
+static func _scale_saturation(color: Color, scale: float) -> Color:
+	return Color.from_hsv(color.h, color.s * scale, color.v, color.a)
 
 
 # ------------------------------------------------------------

@@ -25,7 +25,7 @@ static func get_melt_item_id(unit_name: String) -> String:
 const EMPOWER_STAT_KEYS : Array = [
 	"max_hp", "strength", "dexterity", "intelligence", "faith", "move_range",
 	"attack", "physical_reduction", "magic_reduction",
-	"physical_penetration", "magic_penetration", "static_crit_damage_bonus",
+	"static_crit_damage_bonus",
 ]
 
 

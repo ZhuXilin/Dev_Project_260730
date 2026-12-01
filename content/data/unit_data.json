@@ -86,7 +86,6 @@
 	  {}
 	],
 	"magic_attack": {},
-	"magic_penetration": 0.0,
 	"magic_reduction": 0.05,
 	"max_armor_slots": 2.0,
 	"max_hp": 28.0,
@@ -96,7 +95,6 @@
 	  "dexterity": 0.7
 	},
 	"move_range": 5.0,
-	"physical_penetration": 0.0,
 	"physical_reduction": 0.12,
 	"sacrifice_buff": {
 	  "display": "全队暴击伤害 +20%",
@@ -203,7 +201,6 @@
 	  }
 	],
 	"magic_attack": {},
-	"magic_penetration": 0.0,
 	"magic_reduction": 0.05,
 	"max_hp": 45.0,
 	"max_talent_slots": 1.0,
@@ -213,7 +210,6 @@
 	  "strength": 0.4
 	},
 	"move_range": 3.0,
-	"physical_penetration": 0.0,
 	"physical_reduction": 0.2,
 	"sacrifice_buff": {
 	  "display": "全队防御 +3",
@@ -322,7 +318,6 @@
 	  }
 	],
 	"magic_attack": {},
-	"magic_penetration": 0.0,
 	"magic_reduction": 0.03,
 	"max_hp": 32.0,
 	"max_talent_slots": 1.0,
@@ -331,7 +326,6 @@
 	  "strength": 0.5
 	},
 	"move_range": 4.0,
-	"physical_penetration": 0.1,
 	"physical_reduction": 0.1,
 	"sacrifice_buff": {
 	  "display": "全队暴击伤害 +40%",
@@ -391,7 +385,6 @@
 	"magic_attack": {
 	  "ignore_defense": false
 	},
-	"magic_penetration": 0.35,
 	"magic_reduction": 0.15,
 	"max_armor_slots": 2.0,
 	"max_hp": 120.0,
@@ -430,7 +423,6 @@
 		"trigger": "hp_below"
 	  }
 	],
-	"physical_penetration": 0.0,
 	"physical_reduction": 0.15,
 	"sprite_frames_path": "res://content/images/characters/unit_dragonborn_frames.tres",
 	"strength": 12.0,
@@ -479,7 +471,6 @@
 	"magic_attack": {
 	  "ignore_defense": false
 	},
-	"magic_penetration": 0.35,
 	"magic_reduction": 0.2,
 	"max_hp": 220.0,
 	"min_attack_range": 1.0,
@@ -487,7 +478,6 @@
 	  "intelligence": 0.23
 	},
 	"move_range": 3.0,
-	"physical_penetration": 0.0,
 	"physical_reduction": 0.2,
 	"sprite_frames_path": "res://content/images/characters/unit_dragonlord_frames.tres",
 	"strength": 20.0,
@@ -551,7 +541,6 @@
 	  {}
 	],
 	"magic_attack": {},
-	"magic_penetration": 0.0,
 	"magic_reduction": 0.05,
 	"max_armor_slots": 2,
 	"max_hp": 44,
@@ -562,7 +551,6 @@
 	  "strength": 0.5
 	},
 	"move_range": 7,
-	"physical_penetration": 0.0,
 	"physical_reduction": 0.12,
 	"sacrifice_buff": {
 	  "display": "全队反击伤害 +40%",
@@ -631,7 +619,6 @@
 	"magic_attack": {
 	  "ignore_defense": false
 	},
-	"magic_penetration": 0.3,
 	"magic_reduction": 0.15,
 	"max_hp": 30.0,
 	"max_talent_slots": 1.0,
@@ -640,7 +627,6 @@
 	  "intelligence": 0.32
 	},
 	"move_range": 5.0,
-	"physical_penetration": 0.0,
 	"physical_reduction": 0.1,
 	"sacrifice_buff": {
 	  "display": "全队攻击 +25%",
@@ -749,7 +735,6 @@
 	  }
 	],
 	"magic_attack": {},
-	"magic_penetration": 0.1,
 	"magic_reduction": 0.15,
 	"max_hp": 30.0,
 	"max_talent_slots": 1.0,
@@ -759,7 +744,6 @@
 	  "intelligence": 0.2
 	},
 	"move_range": 4.0,
-	"physical_penetration": 0.0,
 	"physical_reduction": 0.12,
 	"sacrifice_buff": {
 	  "display": "全队治疗量 +40%",
@@ -863,14 +847,12 @@
 	  {},
 	  {},
 	  {
-		"physical_penetration_plus_10": true
 	  },
 	  {}
 	],
 	"magic_attack": {
 	  "ignore_defense": false
 	},
-	"magic_penetration": 0.35,
 	"magic_reduction": 0.15,
 	"max_armor_slots": 2.0,
 	"max_hp": 45.0,
@@ -880,7 +862,6 @@
 	  "intelligence": 0.23
 	},
 	"move_range": 3.0,
-	"physical_penetration": 0.0,
 	"physical_reduction": 0.15,
 	"sacrifice_buff": {
 	  "display": "全队减伤 +15%",
@@ -982,13 +963,11 @@
 	  {},
 	  {},
 	  {
-		"magic_penetration_plus_10": true
 	  }
 	],
 	"magic_attack": {
 	  "ignore_defense": false
 	},
-	"magic_penetration": 0.3,
 	"magic_reduction": 0.15,
 	"max_hp": 30.0,
 	"max_talent_slots": 1.0,
@@ -997,7 +976,6 @@
 	  "intelligence": 0.32
 	},
 	"move_range": 5.0,
-	"physical_penetration": 0.0,
 	"physical_reduction": 0.1,
 	"sacrifice_buff": {
 	  "display": "全队攻击 +25%",
@@ -1105,7 +1083,6 @@
 	  {}
 	],
 	"magic_attack": {},
-	"magic_penetration": 0.0,
 	"magic_reduction": 0.08,
 	"max_hp": 34.0,
 	"max_talent_slots": 1.0,
@@ -1115,7 +1092,6 @@
 	  "strength": 0.5
 	},
 	"move_range": 7.0,
-	"physical_penetration": 0.0,
 	"physical_reduction": 0.1,
 	"sacrifice_buff": {
 	  "display": "全队反击伤害 +25%",
@@ -1218,12 +1194,10 @@
 	  {},
 	  {},
 	  {
-		"physical_penetration_plus_10": true
 	  },
 	  {}
 	],
 	"magic_attack": {},
-	"magic_penetration": 0.0,
 	"magic_reduction": 0.05,
 	"max_hp": 38.0,
 	"max_talent_slots": 1.0,
@@ -1233,7 +1207,6 @@
 	  "strength": 0.5
 	},
 	"move_range": 7.0,
-	"physical_penetration": 0.0,
 	"physical_reduction": 0.12,
 	"sacrifice_buff": {
 	  "display": "全队反击伤害 +40%",
@@ -1361,7 +1334,6 @@
 	  }
 	],
 	"magic_attack": {},
-	"magic_penetration": 0.0,
 	"magic_reduction": 0.05,
 	"max_hp": 35.0,
 	"max_talent_slots": 1.0,
@@ -1371,7 +1343,6 @@
 	  "strength": 0.4
 	},
 	"move_range": 5.0,
-	"physical_penetration": 0.0,
 	"physical_reduction": 0.1,
 	"sacrifice_buff": {
 	  "display": "全队攻击 +20%",

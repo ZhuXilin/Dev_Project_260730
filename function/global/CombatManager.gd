@@ -200,9 +200,7 @@ func _calc_reduction(defender: Unit, is_magic: bool) -> float:
 func _calc_penetration(attacker: Unit, is_magic: bool) -> float:
 	if attacker == null:
 		return 0.0
-	var s = attacker.unit_stats
-	var weapon_pen : float = s.magic_penetration if is_magic else s.physical_penetration
-
+	# 穿透只来自装备词条与技能临时效果；单位固有/升级静态穿透已移除。
 	var affix_pen : float = 0.0
 	if is_magic:
 		affix_pen = attacker.get_total_affix_value_float("magic_penetration")
@@ -210,9 +208,8 @@ func _calc_penetration(attacker: Unit, is_magic: bool) -> float:
 		affix_pen = attacker.get_total_affix_value_float("physical_penetration")
 
 	var temp_pen : float = attacker.temp_magic_penetration if is_magic else attacker.temp_physical_penetration
-	var static_pen : float = attacker.bonus_static_magic_penetration if is_magic else attacker.bonus_static_physical_penetration
 
-	return weapon_pen + affix_pen + temp_pen + static_pen
+	return affix_pen + temp_pen
 
 
 func calculate_damage(attacker: Unit, defender: Unit, apply_heavy: bool = true) -> int:
@@ -405,27 +402,26 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 	# if attacker.unit_stats.team_id == 0:
 	#     SoulFireManager.add(1)
 
-	# ★ v5.9：主动技能先确认并预扣魂火，再播放攻击动画。
-	#   旧实现在攻击结算末尾才扣，而命中(+1)/击杀(+3)收益在它之前结算：
-	#   狙击这类高伤技能经常直接击杀，+3 正好抵消 -3，魂火条看起来完全没变。
-	#   前移后 HUD 会先减少，之后命中/击杀再补回，玩家能明确看到消耗。
-	# ★ v6.64：魂火 ≥3 时技能自动爆发——但不再替换 skill_id，而是保留原技能 + burst_requested 标志。
-	#   爆发 = 原技能效果（保留功能）× 爆发倍率 + 单位/转职特有附加 + 清空魂火 + 结束行动。
-	#   治疗技能同样有爆发形态（群体治疗/净化/回魂火），不再被排除。
+	# ★ v6.73：魂火爆发改为「状态增益」——魂火≥单位阈值即进入持续爆发态，不清空魂火。
+	#   爆发态只作用于【普攻】：普攻获得固定倍率 + 单位/转职 burst_trait 特效。
+	#   主动技能照常释放（照常扣 cost），不再触发爆发、不叠加 burst_trait。
+	#   旧入口 soul_fire_burst 视为普攻爆发，兼容保留。
 	var burst_threshold : int = SoulFireIdentity.get_burst_threshold(attacker.unit_stats.unit_name, attacker.unit_stats.advanced_class)
-	var burst_requested : bool = forced_skill_id != "" \
-		and attacker.unit_stats.team_id == 0 \
-		and SoulFireManager.current >= burst_threshold
-	# 兼容旧入口：显式 soul_fire_burst 视作请求爆发，但没有原技能可保留 → 退化为普攻形态的爆发
+	var is_soul_fire_burst : bool = SoulFireManager.is_bursting(
+		attacker.unit_stats.unit_name, attacker.unit_stats.advanced_class)
 	if forced_skill_id == "soul_fire_burst":
-		burst_requested = true
 		forced_skill_id = ""
 
 	var has_skill : bool = false
 	var active_skill_id : String = ""
 	var active_skill_data = null
-	var is_soul_fire_burst : bool = false
-	var burst_cost : int = 0
+	# 技能释放时不进入爆发（爆发态只给普攻）
+	if forced_skill_id != "":
+		is_soul_fire_burst = false
+
+	# ★ 攻击上下文：标记本次是否为主动技能攻击，供 _on_kill 等子流程判定
+	#   蓄力型攻击词条（血怒/连斩等）是否生效——它们只在技能攻击时触发，普攻不消耗。
+	attacker.set_meta("skill_attack_active", has_skill)
 
 	if forced_skill_id != "":
 		var sdata = TalentManager.get_talent_data(forced_skill_id)
@@ -434,28 +430,23 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 				print("[主动技能] %s 是治疗技能，不能对敌人释放，已回退为普攻" % sdata.display_name)
 			else:
 				active_skill_id = forced_skill_id
-				active_skill_data = sdata   # ★ v6.64：爆发也保留原技能，溅射/AOE/嘲讽/治疗照常生效
+				active_skill_data = sdata
 				has_skill = true
-				if burst_requested:
-					burst_cost = SoulFireManager.current
-					is_soul_fire_burst = true
-					# 爆发消耗全部魂火（不在此 spend，稍后与倍率一起结算）
+				var cost : int = _get_active_skill_cost(sdata)
+				if SoulFireManager.can_spend(cost):
+					SoulFireManager.spend(cost)
 					SignalBus.request_hint_override.emit(
-						"%s · 爆发（消耗 %d 魂火）" % [sdata.display_name, burst_cost], 1.2)
+						"%s 消耗 %d 魂火" % [sdata.display_name, cost], 1.2)
 				else:
-					var cost : int = _get_active_skill_cost(sdata)
-					if SoulFireManager.can_spend(cost):
-						SoulFireManager.spend(cost)
-						SignalBus.request_hint_override.emit(
-							"%s 消耗 %d 魂火" % [sdata.display_name, cost], 1.2)
-					else:
-						print("[主动技能] %s 魂火不足" % attacker.unit_stats.unit_name)
-						SignalBus.request_hint_override.emit(
-							"魂火不足（需 %d），本次改为普通攻击" % cost, 1.2)
-	elif burst_requested:
-		# 无原技能的旧入口：退化为普攻形态爆发
-		burst_cost = SoulFireManager.current
-		is_soul_fire_burst = true
+					print("[主动技能] %s 魂火不足" % attacker.unit_stats.unit_name)
+					SignalBus.request_hint_override.emit(
+						"魂火不足（需 %d），本次改为普通攻击" % cost, 1.2)
+					# 魂火不足回退普攻：恢复爆发态判定（此时没有真实技能生效）
+					active_skill_id = ""
+					active_skill_data = null
+					has_skill = false
+					is_soul_fire_burst = SoulFireManager.is_bursting(
+						attacker.unit_stats.unit_name, attacker.unit_stats.advanced_class)
 
 	# ★ 击退只在「主动技能攻击」时触发（技能自带击退），普攻不推人。
 	#   has_skill 在 skill 分支里才置 true；治疗技能被回退为普攻时不会置位。
@@ -557,7 +548,7 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 	else:
 		attacker.zeal_target = target_key
 		attacker.zeal_stacks = 1
-	if attacker.zeal_stacks > 1 and TalentManager.is_talent_ready(attacker, "zeal"):
+	if has_skill and attacker.zeal_stacks > 1 and TalentManager.is_talent_ready(attacker, "zeal"):
 		var lv_zeal = _get_effective_talent_level(attacker, "zeal")
 		var per = ZEAL_PER_STACK[clampi(lv_zeal - 1, 0, ZEAL_PER_STACK.size() - 1)]
 		damage = int(damage * (1.0 + (attacker.zeal_stacks - 1) * per))
@@ -568,7 +559,7 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 	else:
 		attacker.combo_last_target = target_key
 		attacker.combo_count = 1
-	if attacker.combo_count > 1 and TalentManager.is_talent_ready(attacker, "combo"):
+	if has_skill and attacker.combo_count > 1 and TalentManager.is_talent_ready(attacker, "combo"):
 		var lv_combo = _get_effective_talent_level(attacker, "combo")
 		var per_hit = COMBO_MULT_PER_HIT[clampi(lv_combo - 1, 0, COMBO_MULT_PER_HIT.size() - 1)]
 		damage = int(damage * (1.0 + (attacker.combo_count - 1) * per_hit))
@@ -576,20 +567,15 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 
 	if is_soul_fire_burst:
 		var bc : Dictionary = SoulFireIdentity.get_burst_config()
-		var per_soul : float = float(bc.get("extra_damage_per_soulfire", 0.15))
-		var flat_soul : int = int(bc.get("flat_damage_per_soulfire", 3))
-		# 爆发倍率：额外伤害按消耗魂火数缩放
-		var extra_dmg = int(attacker.unit_stats.attack * per_soul * burst_cost) + flat_soul * burst_cost
-		# 单位特有爆发附加：damage_multiplier（如斧手 200% 斩击）；词条已在上方提前取好
+		# ★ v6.73：爆发态固定倍率增益（与魂火数量无关，不清空魂火）。
+		var burst_mult : float = float(bc.get("burst_damage_mult", 1.3))
+		# 单位特有爆发附加：damage_multiplier（如斧手斩击）；词条已在上方提前取好
 		var trait_mult : float = float(burst_trait.get("damage_multiplier", 1.0))
-		damage = int((damage + extra_dmg) * maxf(trait_mult, 1.0))
+		damage = int(damage * maxf(burst_mult, 1.0) * maxf(trait_mult, 1.0))
 
 		# 强制暴击（爆发倍率的一部分）
 		if bool(bc.get("force_crit", true)):
 			force_crit = true
-
-		# 清空魂火
-		SoulFireManager.spend(burst_cost)
 
 	# ★ v6.68：夹击——目标四周≥2 名攻击方阵营单位时主伤害加成；
 	#   仅修正本次主伤害，不施加异常，也不影响溅射/AOE（位置后果口径）。
@@ -684,18 +670,6 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 	await get_tree().create_timer(PRE_DAMAGE_DELAY, true, false, true).timeout
 	var defeated = _apply_damage_with_effects(defender, damage, attacker, is_crit)
 
-	# ★ 击退表现提前：主伤害命中后立刻启动位移动画（与受击/震屏同一时刻），
-	#   只改视觉 position；逻辑落点在所有攻击段打完后由 push 统一提交（见收尾）。
-	#   这样后续段（贯穿/横扫/追击/反击）仍基于 defender 原格结算，不会打空。
-	var kb_dir: Vector2i = Vector2i.ZERO
-	var kb_resolved: Dictionary = {}
-	if pending_kb > 0 and is_instance_valid(defender) and defender.hit_points > 0:
-		var kb_diff: Vector2i = defender.grid_cell - attacker.grid_cell
-		kb_dir = Vector2i(signi(kb_diff.x), signi(kb_diff.y))
-		if kb_dir != Vector2i.ZERO:
-			kb_resolved = GridPushManager.resolve(attacker, defender, pending_kb, kb_dir)
-			GridPushManager.play_travel(defender, kb_dir, kb_resolved)
-
 	await _wait_dialogue()
 
 	# ★ v5.0：主伤害命中但未击杀 → on_hit(1)
@@ -768,10 +742,6 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 	if active_skill_data:
 		if splash_percent > 0.0: await _apply_splash(attacker, defender, damage, splash_percent, is_crit)
 		if aoe_percent > 0.0: await _apply_aoe(attacker, defender, damage, aoe_percent, is_crit)
-		# ★ 击退已在攻击开头记入 pending_kb，统一延后到所有攻击段打完后执行。
-		# ★ v6.64：爆发=true 时叠加单位/转职特有的爆发附加（横扫 / AOE灼烧 / 团队治疗 / 嘲讽）
-		if is_soul_fire_burst and not burst_trait.is_empty():
-			await _apply_burst_trait_effects(attacker, defender, damage, is_crit, burst_trait)
 		if taunt_rounds > 0:
 			attacker.taunt_rounds = taunt_rounds
 			for d in [Vector2i(1,0), Vector2i(-1,0), Vector2i(0,1), Vector2i(0,-1)]:
@@ -782,7 +752,12 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 					e.taunt_rounds_left = taunt_rounds
 		_settle_active_skill(attacker, active_skill_id, active_skill_data)
 
-	if TalentManager.is_talent_ready(attacker, "lifesteal"):
+	# ★ v6.73：爆发态特效（横扫/AOE灼烧/团队治疗/嘲讽/眩晕/破甲/引爆/多段等）
+	#   独立于技能块——普攻爆发同样触发。击退已在攻击开头记入 pending_kb，统一延后结算。
+	if is_soul_fire_burst and not burst_trait.is_empty():
+		await _apply_burst_trait_effects(attacker, defender, damage, is_crit, burst_trait)
+
+	if has_skill and TalentManager.is_talent_ready(attacker, "lifesteal"):
 		var lv_ls = _get_effective_talent_level(attacker, "lifesteal")
 		var pct = LIFESTEAL_PERCENT[clampi(lv_ls - 1, 0, LIFESTEAL_PERCENT.size() - 1)]
 		pct += attacker.buff_lifesteal_percent
@@ -795,7 +770,7 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 			SignalBus.request_damage_popup.emit(attacker.global_position, actual, false, false, true)
 		TalentManager.reset_talent(attacker, "lifesteal")
 
-	if TalentManager.is_talent_ready(attacker, "double_attack"):
+	if has_skill and TalentManager.is_talent_ready(attacker, "double_attack"):
 		var level = _get_effective_talent_level(attacker, "double_attack")
 		var mult = DOUBLE_ATTACK_MULT[level - 1]
 		var extra_damage = int(damage * mult)
@@ -839,7 +814,7 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 		Globals.is_performing_action = false
 		return true
 
-	if TalentManager.is_talent_ready(attacker, "spell_chain"):
+	if has_skill and TalentManager.is_talent_ready(attacker, "spell_chain"):
 		if attacker.get_weapon_type() == "spellbook":
 			var level = _get_effective_talent_level(attacker, "spell_chain")
 			var mult = SPELL_CHAIN_MULT[level - 1]
@@ -925,17 +900,13 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 		return true
 
 	# ★ 所有攻击段（主伤害/贯穿/横扫/多段/二次/连击/追击/反击）打完后，统一结算一次击退。
-	#   位移动画已在主伤害命中后提前播（见上），这里只提交逻辑落点与位置后果伤害。
+	#   表现（位移动画）与结算（逻辑落点+撞击伤害）都在这里触发，保证「最后一次伤害后才后退」。
 	#   defender 若被任一段击杀则 apply_knockback 内部会安全跳过。
 	if pending_kb > 0:
-		await apply_knockback(attacker, defender, pending_kb, damage, kb_dir, kb_resolved)
+		await apply_knockback(attacker, defender, pending_kb, damage)
 
 	var free_action : bool = _consume_first_spell_free(attacker)
-	# 如果是魂火爆发，绝对不允许“免费行动”（比如某些法术的被动），强制结束该单位回合
-	if is_soul_fire_burst:
-		attacker.has_acted = true
-		attacker.has_moved = true
-		attacker.can_act_this_turn = false
+	# ★ v6.73：爆发态是持续状态，不再强制结束行动（普攻正常走行动结算）。
 
 	_finish_attack(attacker, defender, free_action)
 	Globals.is_performing_action = false
@@ -973,12 +944,29 @@ func _execute_heal(attacker: Unit, defender: Unit, forced_skill_id: String = "")
 	if TalentManager.is_talent_ready(attacker, "heal_boost"):
 		TalentManager.reset_talent(attacker, "heal_boost")
 
-	var old_hp = defender.hit_points
+	var 	old_hp = defender.hit_points
 	defender.hit_points = mini(defender.hit_points + total_heal, defender.unit_stats.max_hp)
 	var actual_heal = defender.hit_points - old_hp
 	defender.update_hp_label()
 	SignalBus.request_damage_popup.emit(defender.global_position, actual_heal, false, false, true)
 	SoundManager.play_heal_sound()
+
+	# ★ v6.73：爆发态普攻治疗（无主动技能）叠加治疗倍率 + 牧师 burst_trait（团队治疗/净化/回魂火）。
+	#   主动技能治疗照常释放，不触发爆发。
+	if forced_skill_id == "" and SoulFireManager.is_bursting(
+			attacker.unit_stats.unit_name, attacker.unit_stats.advanced_class):
+		var bc : Dictionary = SoulFireIdentity.get_burst_config()
+		var burst_mult : float = float(bc.get("burst_damage_mult", 1.3))
+		var boosted : int = int(float(actual_heal) * maxf(burst_mult, 1.0))
+		var diff : int = mini(boosted, defender.unit_stats.max_hp - defender.hit_points)
+		if diff > 0:
+			defender.hit_points += diff
+			defender.update_hp_label()
+			SignalBus.request_damage_popup.emit(defender.global_position, diff, false, false, true)
+		var heal_bt : Dictionary = SoulFireIdentity.get_burst_trait(
+			attacker.unit_stats.unit_name, attacker.unit_stats.advanced_class)
+		if not heal_bt.is_empty():
+			await _apply_burst_trait_effects(attacker, defender, actual_heal, false, heal_bt)
 
 	if forced_skill_id != "":
 		var skill_data = TalentManager.get_talent_data(forced_skill_id)
@@ -1128,7 +1116,11 @@ func _on_kill(attacker: Unit, _defender: Unit) -> bool:
 		if hook_id != "" and StoryManager.play_dialogue_by_id(hook_id):
 			await _await_dialogue_with_timeout()
 
-	if TalentManager.is_talent_ready(attacker, "blood_rage"):
+	# ★ 蓄力型攻击词条只在主动技能攻击时触发；普攻击杀不消耗其蓄力。
+	#   读取后立即清除令牌，避免跨攻击/间接击杀（DOT、地形）误用上一次的攻击类型。
+	var skill_atk: bool = bool(attacker.get_meta("skill_attack_active", false))
+	if attacker.has_meta("skill_attack_active"): attacker.remove_meta("skill_attack_active")
+	if skill_atk and TalentManager.is_talent_ready(attacker, "blood_rage"):
 		var lv = _get_effective_talent_level(attacker, "blood_rage")
 		var pct = BLOOD_RAGE_HEAL_PERCENT[clampi(lv - 1, 0, BLOOD_RAGE_HEAL_PERCENT.size() - 1)]
 		var heal = int(attacker.unit_stats.max_hp * pct)
@@ -1141,7 +1133,7 @@ func _on_kill(attacker: Unit, _defender: Unit) -> bool:
 		TalentManager.reset_talent(attacker, "blood_rage")
 
 	var cleave_triggered := false
-	if TalentManager.is_talent_ready(attacker, "cleave"):
+	if skill_atk and TalentManager.is_talent_ready(attacker, "cleave"):
 		attacker.has_attacked = false
 		attacker.has_acted = false
 		attacker.movement_after_attack = false
@@ -1211,7 +1203,7 @@ func _on_kill(attacker: Unit, _defender: Unit) -> bool:
 	return cleave_triggered
 
 
-# ★ v6.71：Build 觉醒技已删除。流派全场质变由魂火爆发（burst_requested）
+# ★ v6.71：Build 觉醒技已删除。流派全场质变由魂火爆发态（burst_trait）
 #   + 单位身份 burst_trait（SoulFireIdentity）接管；防具 build 回归被动机制层。
 
 
@@ -1699,11 +1691,11 @@ func _apply_damage_with_effects(defender: Unit, damage: int, attacker: Unit, is_
 	return defeated
 
 
-## 击退结算（技能 knockback 与身份爆发 knockback 共用）。
+## 击退表现+结算（技能 knockback 与身份爆发 knockback 共用）。
 ##   kb: 格数；main_damage: 本次主伤害，位置后果按其 50% 结算。
-##   dir / resolved: 主伤害命中后提前算好的方向与落点（表现层已据此播位移动画）；
-##                   缺省时这里现算，供测试台等直接调用。
-##   位移动画已提前，这里只提交逻辑落点与撞击伤害，避免二次播放。
+##   dir / resolved: 可选的预计算方向与落点；缺省时这里现算。
+##   在本次攻击所有伤害段打完后调用——先播位移动画（表现），再用同一落点提交
+##   逻辑位置与撞击伤害（结算），保证击退发生在最后一次伤害之后。
 func apply_knockback(attacker: Unit, defender: Unit, kb: int, main_damage: int, \
 		dir: Vector2i = Vector2i.ZERO, resolved: Dictionary = {}) -> void:
 	if kb <= 0 or not is_instance_valid(attacker) or not is_instance_valid(defender):
@@ -1717,7 +1709,11 @@ func apply_knockback(attacker: Unit, defender: Unit, kb: int, main_damage: int, 
 	if dir == Vector2i.ZERO:
 		return
 	attacker.set_meta("kb_applied_this_attack", true)
-	var kb_res: Dictionary = GridPushManager.push(attacker, defender, kb, dir, main_damage, resolved)
+	# 所有攻击段打完后的此刻才启动位移动画（保证击退发生在最后一次伤害之后）；
+	# resolve 与 push 共用同一落点，避免表现与结算不一致。
+	var info: Dictionary = resolved if not resolved.is_empty() else GridPushManager.resolve(attacker, defender, kb, dir)
+	GridPushManager.play_travel(defender, dir, info)
+	var kb_res: Dictionary = GridPushManager.push(attacker, defender, kb, dir, main_damage, info)
 	var events: Array = kb_res.get("events", [])
 	var hints: Array[String] = []
 	for ev_v in events:

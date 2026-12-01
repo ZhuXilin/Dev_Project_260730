@@ -242,6 +242,8 @@ static func is_active_skill_ready(unit, talent_id: String) -> bool:
 
 static func consume_active_skill(unit, talent_id: String) -> void:
 	reset_talent(unit, talent_id)
+	# v6.73：爆发态标记只看魂火阈值、与技能冷却无关，无需在此刷新
+	# （魂火变化由 SoulFireManager.soul_fire_changed 信号驱动 Unit._on_soul_fire_changed）。
 
 
 static func get_ready_active_skills(unit) -> Array:

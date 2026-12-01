@@ -584,7 +584,7 @@
 	},
 	"compatible_units": [],
 	"unlock_type": "default",
-	"tutorial_stage": 3,
+	"tutorial_stage": 0,
 	"anchor": "both",
 	"tags": [
 	  "近战",
@@ -615,7 +615,7 @@
 	},
 	"compatible_units": [],
 	"unlock_type": "default",
-	"tutorial_stage": 3,
+	"tutorial_stage": 0,
 	"anchor": "basic_attack",
 	"tags": [
 	  "近战",
@@ -645,7 +645,7 @@
 	},
 	"compatible_units": [],
 	"unlock_type": "default",
-	"tutorial_stage": 3,
+	"tutorial_stage": 0,
 	"anchor": "basic_attack",
 	"tags": [
 	  "远程",
@@ -675,7 +675,7 @@
 	},
 	"compatible_units": [],
 	"unlock_type": "default",
-	"tutorial_stage": 3,
+	"tutorial_stage": 0,
 	"anchor": "both",
 	"tags": [
 	  "近战",
@@ -706,7 +706,7 @@
 	},
 	"compatible_units": [],
 	"unlock_type": "default",
-	"tutorial_stage": 3,
+	"tutorial_stage": 0,
 	"anchor": "soul_skill",
 	"tags": [
 	  "控制",
@@ -736,7 +736,7 @@
 	},
 	"compatible_units": [],
 	"unlock_type": "default",
-	"tutorial_stage": 3,
+	"tutorial_stage": 0,
 	"anchor": "basic_attack",
 	"tags": [
 	  "近战",
@@ -767,7 +767,7 @@
 	},
 	"compatible_units": [],
 	"unlock_type": "default",
-	"tutorial_stage": 3,
+	"tutorial_stage": 0,
 	"anchor": "soul_skill",
 	"tags": [
 	  "法术",
@@ -798,7 +798,7 @@
 	},
 	"compatible_units": [],
 	"unlock_type": "default",
-	"tutorial_stage": 3,
+	"tutorial_stage": 0,
 	"anchor": "soul_skill",
 	"tags": [
 	  "近战",
