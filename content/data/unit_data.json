@@ -281,7 +281,7 @@
 	"flavor": "格伦的斧头没有名字。他说，给杀人的东西起名字是活人才干的蠢事。\n\n但他每天晚上都用那块旧布擦它，擦得很仔细。",
 	"heal_effect": {},
 	"heavy_attack": {
-	  "charge_multiplier": 1.6,
+	  "charge_multiplier": 1.3,
 	  "damage_multiplier": 1.2
 	},
 	"hidden_from_roster": false,

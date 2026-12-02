@@ -1148,6 +1148,14 @@ func _on_kill(attacker: Unit, _defender: Unit) -> bool:
 		attacker.movement_after_attack = false
 		TalentManager.reset_talent(attacker, "cleave")
 		cleave_triggered = true
+	# ★ v6.79：爆发身份「斩杀回魂火」（soulfire_gain_on_kill）——爆发态击杀时回魂火，非伤害型身份特效。
+	#   只在击杀时触发、不随每次普攻回，避免魂火无限膨胀。
+	if SoulFireManager.is_bursting(attacker.unit_stats.unit_name, attacker.unit_stats.advanced_class):
+		var sf_kill_gain : int = int(SoulFireIdentity.get_burst_trait(
+			attacker.unit_stats.unit_name, attacker.unit_stats.advanced_class).get("soulfire_gain_on_kill", 0))
+		if sf_kill_gain > 0:
+			SoulFireManager.add(sf_kill_gain)
+			SignalBus.request_hint_override.emit("斩杀回魂 · +%d 魂火" % sf_kill_gain, 1.0)
 	# ★ v6.72h-P0：斧手爆发击杀再动（reset_action_on_kill/per_battle_once）
 	if attacker.get_meta("burst_reset_pending", false):
 		attacker.set_meta("burst_reset_pending", false)

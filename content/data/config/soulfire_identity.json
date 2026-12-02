@@ -132,8 +132,8 @@
       },
       "burst_trait": {
         "id": "execute_again",
-        "desc": "200%攻击斩击，击杀则再行动一次（每场1次）",
-        "damage_multiplier": 1.2,
+        "desc": "斩杀再动：击杀回2魂火，并可再行动一次（每场1次）",
+        "soulfire_gain_on_kill": 2,
         "reset_action_on_kill": true,
         "per_battle_once": true
       },
