@@ -32,3 +32,9 @@
 - 动态创建的按钮统一用上面两个 UIConst 常量；`EquipmentConfigStyle.create_styled_button` 已忽略调用方字号参数，保持该签名不要回退。
 - 例外：**纯图标按钮**（头像、`UnitDataManager.create_unit_avatar_button`、图标格）和 Camp 的场景切换箭头（字号 20 是符号本身）不套 8 号规则。
 - 改按钮尺寸时**必须同步检查父容器宽度**：MapScene BottomBar 已从 112px 加宽到 224px；SettingBar SettingPanel 已从 48px 加宽到 88px，否则 64px 按钮会溢出。
+
+## 防具防御数值口径（2026-12-02 起）
+- 防具基础防御用**整数点**：`physical_defense`/`magic_defense`，**1 点 = 1% 减伤**，乘品质倍率。展示/存储是整数，伤害公式仍是百分比减伤池，不可改成"伤害减 N 点"（单位攻击只有 3~6，会全打保底）。
+- 统一从 `ItemData.get_defense_points(is_magic)` 读取；旧 `physical_reduction`/`magic_reduction` 仅兼容，点数为 0 时回退 `旧值 × 100`。
+- **只有防具基础**用整数；流派词条、buff、地形、遗物、敌方固有减伤、破甲/穿透**全部保持百分比**。
+- 模拟器 `BattleSimEngine.gd:490` 用独立"减法防御"模型且读闲置 `d.defense`，尚未统一，改它需单独处理，不要顺手接防御点。

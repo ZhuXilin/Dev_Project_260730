@@ -26,7 +26,7 @@ static func player_party_power() -> int:
 			if slot:
 				var ad = ItemManager.get_item_data(slot.item_id)
 				if ad:
-					power += int((ad.physical_reduction + ad.magic_reduction) * 100) * 3
+					power += int(ad.get_defense_points(false) + ad.get_defense_points(true)) * 3
 
 		power = int(power * (1.0 + (ud.level - 1) * 0.1))
 		total += power

@@ -69,7 +69,9 @@ const FIELD_TRANSLATIONS : Dictionary = {
 	"cross_bonuses": "交叉套装（全队辅助层）",
 	# v5.1 防具系统：词条 / 套装效果枚举值
 	"crit_damage": "暴击伤害加成",
-	"defense_flat": "防御（物减/魔减点）",
+	"defense_flat": "防御词条（1 点 = 1% 减伤）",
+	"physical_defense": "物理防御",
+	"magic_defense": "魔法防御",
 	"move_flat": "移动力",
 	"hp_flat": "HP 上限",
 	"turn_regen": "每回合回血比例",

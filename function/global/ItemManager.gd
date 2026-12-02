@@ -47,9 +47,8 @@ func load_items():
 		item.magic_penetration = float(dict.get("magic_penetration", 0.0))
 
 		item.armor_type = dict.get("armor_type", "medium")
-		item.defense = dict.get("defense", 0)
-		item.physical_reduction = float(dict.get("physical_reduction", 0.0))
-		item.magic_reduction = float(dict.get("magic_reduction", 0.0))
+		item.physical_defense = int(dict.get("physical_defense", 0))
+		item.magic_defense = int(dict.get("magic_defense", 0))
 		item.slot_count = dict.get("slot_count", 1)
 		item.craft_cost = dict.get("craft_cost", 0)
 

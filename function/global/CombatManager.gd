@@ -164,7 +164,7 @@ func _calc_reduction(defender: Unit, is_magic: bool) -> float:
 			var d : ItemData = ItemManager.get_item_data(slot.item_id)
 			if d:
 				var qm : float = QUALITY_MULT.get(d.quality, 1.0)
-				armor_bonus += (d.magic_reduction if is_magic else d.physical_reduction) * qm
+				armor_bonus += d.get_defense_points(is_magic) * 0.01 * qm
 
 	var affix_bonus : float = 0.0
 	for slot in defender.armor_slots:

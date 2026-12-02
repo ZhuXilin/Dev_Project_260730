@@ -340,6 +340,14 @@ func _validate_items():
 		if t != "" and t not in ["armor", "relic"]:
 			_warn(fname, "%s.type" % item_id, "未知类型: %s" % t)
 
+		# ★ v6.76：防具基础防御统一整数点；旧百分比字段已删除，写回视为错误
+		if t == "armor":
+			if not dd.has("physical_defense") or not dd.has("magic_defense"):
+				_warn(fname, "%s.defense" % item_id, "防具缺少 physical_defense/magic_defense 整数字段")
+			for legacy in ["defense", "physical_reduction", "magic_reduction"]:
+				if dd.has(legacy):
+					_error(fname, "%s.%s" % [item_id, legacy], "旧防御字段已废弃，请改用 physical_defense/magic_defense（整数点）")
+
 		var fid : String = str(dd.get("fusion_id", ""))
 		if fid != "":
 			if not _item_db.has(fid):

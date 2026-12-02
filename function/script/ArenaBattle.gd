@@ -834,7 +834,7 @@ func _calc_damage(attacker: UnitData, defender: UnitData) -> int:
 		if idata == null:
 			continue
 		var aq : float = QUALITY_MULT.get(idata.quality, 1.0)
-		armor_reduction += (idata.magic_reduction if is_magic else idata.physical_reduction) * aq
+		armor_reduction += idata.get_defense_points(is_magic) * 0.01 * aq
 
 	var affix_reduction : float = 0.0
 	for slot in defender.armor_slots:

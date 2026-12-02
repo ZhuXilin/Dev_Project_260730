@@ -3,10 +3,12 @@ extends RefCounted
 
 const QUALITY_MULT : Dictionary = {"common":1.0,"rare":1.25,"epic":1.5,"legendary":1.8}
 const CRIT_QUALITY_BONUS : Dictionary = {"common":0.0,"rare":0.03,"epic":0.05,"legendary":0.08}
-const STRENGTH_DEF_FACTOR : float = 0.3
 const CRIT_BASE_CHANCE : float = 0.05
 const CRIT_PER_DEXTERITY : float = 0.005
 const CRIT_DAMAGE_MULT : float = 1.5
+# ★ v6.76：与 combat_config.json 对齐（减伤上限 / 保底比例），模拟器与实战同一口径
+const REDUCTION_CAP : float = 0.75
+const MIN_DAMAGE_FLOOR : float = 0.10
 
 const DOUBLE_ATTACK_MULT : Array = [0.8, 0.9, 1.0]
 const BLEED_MAX_STACKS : int = 5
@@ -257,18 +259,8 @@ func _do_attack(atk : UnitData, dfd : UnitData, is_counter : bool):
 		dmg = int(dmg * (1.0 - reduction))
 		_add("  [color=cyan]%s 格挡！减伤 %d%%[/color]" % [_display(dfd), int(reduction * 100)])
 
-	# ---------- 遗物：低血减伤 ----------
-	if dfd.relic_low_hp_damage_reduce > 0.0:
-		var dfd_hp : int = _ehp if is_p_atk else _php
-		var dfd_max : int = _e.max_hp if is_p_atk else _p.max_hp
-		if float(dfd_hp) / float(dfd_max) < 0.3:
-			dmg = max(1, int(dmg * (1.0 - dfd.relic_low_hp_damage_reduce)))
-			_add("  [color=#DDA0DD][遗物] 低血减伤 %.0f%%[/color]" % (dfd.relic_low_hp_damage_reduce * 100))
-
-	# ---------- 精炼：减伤 ----------
-	if dfd.buff_damage_reduction > 0.0:
-		dmg = max(1, int(dmg * (1.0 - dfd.buff_damage_reduction)))
-		_add("  [color=#87CEEB][精炼] 减伤 %.0f%%[/color]" % (dfd.buff_damage_reduction * 100))
+	# ★ v6.76：低血遗物减伤 / buff 通用减伤 / 破甲 / 防具防御点已统一并入 _calc_reduction 减伤池，
+	#   此处不再后置乘法，避免与实战模型重复扣减。实战的异常易伤/献祭加成模拟器无对应系统，不计。
 
 	# ---------- 应用伤害 ----------
 	if is_p_atk: _ehp = max(0, _ehp - dmg)
@@ -469,40 +461,85 @@ func _on_kill(killer : UnitData, killer_is_p : bool):
 		_add("  [color=green]血怒 +%d[/color]" % heal)
 
 
-func _calc_damage(atk : UnitData, dfd : UnitData) -> int:
-	# ★ v5.1：武器数值已内联单位，无武器直接保底伤害
-	if atk.weapon_name == "": return 1
+func _is_magic_attack(s : UnitData) -> bool:
+	# 与 CombatManager._is_magic_attack 同一口径
+	if s == null: return false
+	if s.attack_style == "magic": return true
+	if s.weapon_category == "staff": return true
+	if s.magic_attack.get("ignore_defense", false): return true
+	return false
 
-	var qm : float = QUALITY_MULT.get(atk.weapon_quality, 1.0)
-	var base : float = atk.attack * qm
-	var eff_mod : Dictionary = atk.modifier
-	var bonus : float = 0.0
-	for attr in eff_mod:
-		bonus += atk.get_effective_attr(attr) * eff_mod[attr]
-	var total : float = base + bonus + atk.buff_attack_flat
-	total *= (1.0 + atk.buff_attack_percent)
 
-	var armor_def : float = 0.0
+func _calc_reduction(dfd : UnitData, is_magic : bool) -> float:
+	# ★ v6.76：与 CombatManager._calc_reduction 对齐——防具防御点 + 词条 + buff + 低血遗物 - 破甲。
+	#   模拟器无格子/地形、无魂火燃烧态与守护团队减伤，这几项按 0 计（仅影响预览数值，不影响实战）。
+	var armor_bonus : float = 0.0
+	var affix_bonus : float = 0.0
 	for slot in dfd.armor_slots:
+		if slot == null:
+			continue
+		var d : ItemData = ItemManager.get_item_data(slot.item_id)
+		if d:
+			armor_bonus += d.get_defense_points(is_magic) * 0.01 * QUALITY_MULT.get(d.quality, 1.0)
+		affix_bonus += float(slot.get_affix_value("defense_flat")) * 0.01
+
+	var low_hp_bonus : float = 0.0
+	if dfd.relic_low_hp_damage_reduce > 0.0:
+		var dfd_hp : int = _ehp if dfd == _e else _php
+		var dfd_max : int = max(1, dfd.max_hp)
+		if float(dfd_hp) / float(dfd_max) < dfd.relic_low_hp_threshold:
+			low_hp_bonus = dfd.relic_low_hp_damage_reduce
+
+	var buff_bonus : float = (dfd.buff_magic_reduction if is_magic else dfd.buff_physical_reduction)
+	buff_bonus += dfd.buff_damage_reduction
+	var shred : float = 0.0 if is_magic else dfd.buff_defense_shred
+
+	return clampf(armor_bonus + affix_bonus + low_hp_bonus + buff_bonus - shred, 0.0, REDUCTION_CAP)
+
+
+func _calc_penetration(atk : UnitData, is_magic : bool) -> float:
+	# 与 CombatManager._calc_penetration 对齐：仅来自装备词条（模拟器无技能临时穿透）
+	var pen : float = 0.0
+	for slot in atk.armor_slots:
 		if slot:
-			var d = ItemManager.get_item_data(slot.item_id)
-			if d:
-				armor_def += float(d.defense) * QUALITY_MULT.get(d.quality, 1.0)
-	var def_val : float = dfd.get_effective_attr("strength") * STRENGTH_DEF_FACTOR + armor_def
-	def_val += dfd.buff_defense_flat
-	return max(1, int(total - def_val))
+			pen += slot.get_affix_value_float("magic_penetration" if is_magic else "physical_penetration")
+	return pen
+
+
+func _calc_total_attack(atk : UnitData) -> float:
+	# 与 CombatManager.calculate_damage 的攻击段对齐（无献祭换攻 / 魂火燃烧态加成）
+	var qm : float = QUALITY_MULT.get(atk.weapon_quality, 1.0)
+	var total : float = atk.attack * qm
+	for attr in atk.modifier:
+		total += atk.get_effective_attr(attr) * float(atk.modifier[attr])
+	total += atk.buff_attack_flat
+	if _is_magic_attack(atk):
+		total += atk.buff_magic_attack_flat
+	total *= (1.0 + atk.buff_attack_percent)
+	# 遗物力量×伤害在 _do_attack 中单独结算（带日志），此处不重复叠加
+	return total
+
+
+func _calc_damage(atk : UnitData, dfd : UnitData) -> int:
+	# ★ v6.76：对齐实战乘法减伤模型——总攻击 ×(1-减伤) ，保底为总攻击 10%
+	if atk.weapon_name == "": return 1
+	var total : float = _calc_total_attack(atk)
+	var is_magic : bool = _is_magic_attack(atk)
+	var ignore_def : bool = atk.magic_attack.get("ignore_defense", false)
+	var effective_reduction : float = 0.0
+	if not ignore_def:
+		effective_reduction = clampf(
+			_calc_reduction(dfd, is_magic) - _calc_penetration(atk, is_magic), 0.0, 1.0)
+	var damage_raw : float = total * (1.0 - effective_reduction)
+	var floor_raw : float = total * MIN_DAMAGE_FLOOR
+	return max(1, int(max(damage_raw, floor_raw)))
+
 
 func _calc_damage_no_defense(atk : UnitData, damage_mult : float) -> int:
-	# ★ v5.1：武器数值已内联单位，无武器直接保底伤害
+	# 无视防御路径：不做减伤，但保留 10% 保底口径的一致性
 	if atk.weapon_name == "": return 1
-	var qm : float = QUALITY_MULT.get(atk.weapon_quality, 1.0)
-	var base : float = atk.attack * qm
-	var eff_mod : Dictionary = atk.modifier
-	var bonus : float = 0.0
-	for attr in eff_mod:
-		bonus += atk.get_effective_attr(attr) * eff_mod[attr]
-	var total : float = (base + bonus + atk.buff_attack_flat) * (1.0 + atk.buff_attack_percent)
-	return int(total * damage_mult)
+	var total : float = _calc_total_attack(atk)
+	return max(1, int(total * damage_mult))
 
 
 func _pick_active_skill(atk : UnitData, is_p : bool) -> String:

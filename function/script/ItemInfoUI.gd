@@ -110,7 +110,9 @@ func _show_item_detail(data):
 
 	var stats_arr : Array = []
 	if data.type == "armor":
-		if data.defense > 0: stats_arr.append("防御: +%d" % data.defense)
+		var pdef : int = int(data.get_defense_points(false))
+		var mdef : int = int(data.get_defense_points(true))
+		if pdef > 0 or mdef > 0: stats_arr.append("物防 +%d | 魔防 +%d" % [pdef, mdef])
 
 	info_panel.show_info({
 		"name": data.name,

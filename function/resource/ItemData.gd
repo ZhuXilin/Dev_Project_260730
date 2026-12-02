@@ -22,9 +22,9 @@ class_name ItemData
 @export var magic_penetration: float = 0.0
 
 @export var armor_type: String = "medium"
-@export var defense: int = 0
-@export var physical_reduction: float = 0.0
-@export var magic_reduction: float = 0.0
+## ★ v6.76：防具基础防御（整数点，1 点 = 1% 减伤，乘品质倍率）。
+@export var physical_defense: int = 0
+@export var magic_defense: int = 0
 @export var slot_count: int = 1
 @export var craft_cost: int = 0
 
@@ -58,3 +58,8 @@ class_name ItemData
 ##   true  → 30% 概率带箭头（见 Direction.roll_drop_direction）
 ##   false → 永远无箭头（熔铸防具、特殊装备用）
 @export var enable_direction: bool = true
+
+
+## 返回该防具的防御点数（1 点 = 1% 减伤）。
+func get_defense_points(is_magic: bool) -> float:
+	return float(magic_defense if is_magic else physical_defense)

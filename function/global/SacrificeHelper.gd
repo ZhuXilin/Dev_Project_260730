@@ -163,10 +163,12 @@ static func describe_melt_reward(item_id: String) -> String:
 				lines.append(extra)
 	# 3) 减伤
 	var reductions: Array = []
-	if data.physical_reduction > 0.0:
-		reductions.append("物减 +%d%%" % int(data.physical_reduction * 100.0))
-	if data.magic_reduction > 0.0:
-		reductions.append("魔减 +%d%%" % int(data.magic_reduction * 100.0))
+	var pdef : int = int(data.get_defense_points(false))
+	var mdef : int = int(data.get_defense_points(true))
+	if pdef > 0:
+		reductions.append("物防 +%d" % pdef)
+	if mdef > 0:
+		reductions.append("魔防 +%d" % mdef)
 	if not reductions.is_empty():
 		lines.append(" / ".join(reductions))
 	if lines.is_empty():

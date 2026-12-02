@@ -1283,8 +1283,8 @@ func _on_request_show_info(unit: Unit):
 			var d : ItemData = ItemManager.get_item_data(slot.item_id)
 			if d:
 				var qm2 : float = CombatManager.QUALITY_MULT.get(d.quality, 1.0)
-				phys_red += d.physical_reduction * qm2
-				mag_red += d.magic_reduction * qm2
+				phys_red += d.get_defense_points(false) * 0.01 * qm2
+				mag_red += d.get_defense_points(true) * 0.01 * qm2
 	phys_red += unit.buff_physical_reduction + unit.buff_damage_reduction
 	mag_red += unit.buff_magic_reduction + unit.buff_damage_reduction
 	phys_red = clampf(phys_red, 0.0, 0.75)

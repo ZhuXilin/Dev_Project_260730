@@ -163,8 +163,10 @@ func show_item(item_id: String, affixes: Array = [], detailed: bool = false):
 				stats_arr.append("兼: " + "/".join(schools.slice(1)))
 		else:
 			stats_arr.append("无流派 · 仅属性")
-		if data.defense > 0:
-			stats_arr.append("防御 +%d" % data.defense)
+		var pdef : int = int(data.get_defense_points(false))
+		var mdef : int = int(data.get_defense_points(true))
+		if pdef > 0 or mdef > 0:
+			stats_arr.append("物防 +%d | 魔防 +%d" % [pdef, mdef])
 		# 品质 → 机制 Lv 上限（合并决策的关键信息）
 		var cap : int = int(BuildManager.QUALITY_CAP.get(data.quality, 1))
 		stats_arr.append("机制上限 Lv%d" % cap)
