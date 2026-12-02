@@ -397,8 +397,11 @@ func _get_node_description(node: MapNode) -> String:
 
 	if node.map_data and node.map_data.reward_multiplier > 1.0:
 		base += "\n★ 高收益：奖励 ×%.1f" % node.map_data.reward_multiplier
-		if node.map_data.enemy_hp_multiplier > 1.0:
-			base += "\n⚠ 负面：敌人 HP ×%.1f" % node.map_data.enemy_hp_multiplier
+	if node.map_data and node.map_data.intensity > 0:
+		var enemy_lv : int = UnitSpawner.get_enemy_level(
+			node.map_data.node_type, false, GameState.current_day, int(node.map_data.intensity))
+		if enemy_lv > 1:
+			base += "\n敌方等级：Lv%d" % enemy_lv
 
 	return base
 

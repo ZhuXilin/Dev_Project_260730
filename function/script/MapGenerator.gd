@@ -338,13 +338,11 @@ static func _apply_wave_from_layout(nodes: Array, day_layout: MapLayoutDay) -> v
 		if layout_node.reinforcement_count > 0:
 			map_node.map_data.reinforcement_count = layout_node.reinforcement_count
 
-		# ★ v4.5：高收益 / 负面 HP 倍率（只有显式配置才覆盖）
+		# 高收益倍率（只有显式配置才覆盖）
 		if layout_node.reward_multiplier > 1.0:
 			map_node.map_data.reward_multiplier = layout_node.reward_multiplier
-		if layout_node.enemy_hp_multiplier > 1.0:
-			map_node.map_data.enemy_hp_multiplier = layout_node.enemy_hp_multiplier
 
-		# v4.5：强度写入 MapData
+		# 强度档写入 MapData，运行时折算为敌方等级成长
 		if layout_node.intensity > 0:
 			map_node.map_data.intensity = clampi(layout_node.intensity, 0, 3)
 

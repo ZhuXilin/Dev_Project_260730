@@ -4,54 +4,87 @@
     {
       "threshold": 5,
       "title": "初火",
-      "talents": ["bleed", "spell_chain", "heal_boost"]
+      "talents": [
+        "bleed",
+        "spell_chain",
+        "heal_boost"
+      ]
     },
     {
       "threshold": 10,
       "title": "余烬",
-      "talents": ["counter_boost", "combo", "vengeance"]
+      "talents": [
+        "counter_boost",
+        "combo",
+        "vengeance"
+      ]
     },
     {
       "threshold": 18,
       "title": "炎势",
-      "talents": ["blood_rage", "zeal", "revive"]
+      "talents": [
+        "blood_rage",
+        "zeal",
+        "revive"
+      ]
     },
     {
       "threshold": 28,
       "title": "锋刃",
-      "talents": ["cleave", "active_charge", "active_heavy_slash"]
+      "talents": [
+        "cleave",
+        "active_charge",
+        "active_heavy_slash"
+      ]
     },
     {
       "threshold": 40,
       "title": "术式",
-      "talents": ["active_pierce", "active_snipe", "active_fireball"]
+      "talents": [
+        "active_pierce",
+        "active_snipe",
+        "active_fireball"
+      ]
     },
     {
       "threshold": 55,
       "title": "终焰",
-      "talents": ["active_dive", "active_mass_heal", "active_taunt", "active_dragon_breath"]
+      "talents": [
+        "active_dive",
+        "active_mass_heal",
+        "active_taunt",
+        "active_dragon_breath"
+      ]
     }
   ],
   "relic_milestones": [
     {
       "threshold": 8,
       "title": "拾遗",
-      "relics": ["relic_health"]
+      "relics": [
+        "relic_health"
+      ]
     },
     {
       "threshold": 18,
       "title": "蓄能",
-      "relics": ["relic_faith"]
+      "relics": [
+        "relic_faith"
+      ]
     },
     {
       "threshold": 32,
       "title": "淬炼",
-      "relics": ["relic_strength"]
+      "relics": [
+        "relic_strength"
+      ]
     },
     {
       "threshold": 50,
       "title": "浴火",
-      "relics": ["relic_phoenix"]
+      "relics": [
+        "relic_phoenix"
+      ]
     }
   ]
 }

@@ -308,18 +308,15 @@ func _spawn_reinforcements(count : int):
 	if unit_scene == null: return
 
 	var node_type : int = _map_data.node_type if _map_data else MapNode.NodeType.NORMAL
-	var hp_mult : float = UnitSpawner.get_enemy_hp_mult(node_type, false) * UnitSpawner.get_enemy_hp_extra()
-	var day_mult : float = UnitSpawner.get_day_attr_mult(GameState.current_day)
+	var intensity : int = int(_map_data.intensity) if _map_data else 0
+	var level : int = UnitSpawner.get_enemy_level(node_type, false, GameState.current_day, intensity)
 
 	for i in range(mini(count, spawn_cells.size())):
 		var cell : Vector2i = spawn_cells[i]
 		var tname : String = pool.pick_random()
 		var stats : UnitData = UnitDataManager.create_unit_data(tname)
 		stats.team_id = 1
-		stats.max_hp = int(stats.max_hp * hp_mult)
-		stats.hit_points = stats.max_hp
-		stats.strength = maxi(1, int(stats.strength * day_mult))
-		stats.dexterity = maxi(1, int(stats.dexterity * day_mult))
+		UnitSpawner.apply_enemy_level_growth(stats, level)
 
 		var unit = unit_scene.instantiate()
 		unit.setup_unit(stats, cell)

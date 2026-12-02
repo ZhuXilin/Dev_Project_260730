@@ -29,9 +29,9 @@ enum ObjectiveType {
 ## v4.5：高收益节点奖励倍率（金币 / 魂火 / 魂 都乘）
 @export var reward_multiplier: float = 1.0
 
-## v4.5：高收益节点的负面代价——敌人最大 HP 倍率
+## 敌人最大 HP 倍率：已废弃，保留字段仅为存档兼容，不再影响战斗（敌方强度改由 intensity 折算等级）
 @export var enemy_hp_multiplier: float = 1.0
 
-## v4.5：战斗强度等级（0 = 无，1 = I，2 = II，3 = III）
-## 纯展示用，不影响实际战斗。ELITE / BOSS 节点常用 I/II/III 区分难度档位
+## 战斗强度档（0 = 无，1 = I，2 = II，3 = III）
+## 折算为敌方等级成长（天数 + 强度档 + 节点类型），驱动属性/HP/等级机制一起成长
 @export var intensity: int = 0

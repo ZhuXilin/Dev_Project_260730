@@ -17,9 +17,10 @@ class_name MapLayoutNode
 @export var reinforcement_count: int = 0
 
 @export var reward_multiplier: float = 1.0
+## 已废弃：保留字段仅为存档兼容，敌方强度改由 intensity 折算等级
 @export var enemy_hp_multiplier: float = 1.0
 
-## v4.5：战斗强度等级（0 = 无，1 = I，2 = II，3 = III）
+## 战斗强度档（0 = 无，1 = I，2 = II，3 = III），折算为敌方等级成长
 @export var intensity: int = 0
 
 func resolve_type() -> MapNode.NodeType:

@@ -25,8 +25,10 @@ func handle_turn_change_async(team : int) -> void:
 		var map_data = GameState.current_map_data
 		if map_data and map_data.reward_multiplier > 1.0:
 			var msg : String = "★ 高收益战斗 (奖励×%.1f)" % map_data.reward_multiplier
-			if map_data.enemy_hp_multiplier > 1.0:
-				msg += " | ⚠ 敌方 HP×%.1f" % map_data.enemy_hp_multiplier
+			var enemy_lv : int = UnitSpawner.get_enemy_level(
+				map_data.node_type, false, GameState.current_day, int(map_data.intensity))
+			if enemy_lv > 1:
+				msg += " | 敌方 Lv%d" % enemy_lv
 			SignalBus.request_hint_override.emit(msg, 3.5)
 
 	if team == TurnManager.Team.PLAYER:

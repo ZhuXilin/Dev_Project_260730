@@ -1202,22 +1202,7 @@ func _show_type_picker_popup(node_idx: int):
 	wave_row.add_child(reward_spin)
 	_style_spin(reward_spin)
 
-	var enemy_hp_lb := Label.new()
-	enemy_hp_lb.text = " 敌HP×:"
-	enemy_hp_lb.add_theme_font_size_override("font_size", 7)
-	enemy_hp_lb.custom_minimum_size = Vector2(0, 16)
-	enemy_hp_lb.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	wave_row.add_child(enemy_hp_lb)
-
-	var enemy_hp_spin := SpinBox.new()
-	enemy_hp_spin.min_value = 1.0
-	enemy_hp_spin.max_value = 1.5
-	enemy_hp_spin.step = 0.1
-	enemy_hp_spin.value = maxf(1.0, node.enemy_hp_multiplier)
-	enemy_hp_spin.custom_minimum_size = Vector2(44, 16)
-	enemy_hp_spin.editable = can_unlock
-	wave_row.add_child(enemy_hp_spin)
-	_style_spin(enemy_hp_spin)
+	# ★ 敌方强度由「强度」档位（intensity）折算为等级成长，敌 HP 倍率字段不再提供编辑入口。
 
 	var preset_row := HBoxContainer.new()
 	preset_row.add_theme_constant_override("separation", 4)
@@ -1346,13 +1331,11 @@ func _show_type_picker_popup(node_idx: int):
 			node.max_waves = clampi(int(wave_spin.value), 1, 3)
 			node.reinforcement_count = clampi(int(reinf_spin.value), 0, 5)
 			node.reward_multiplier = clampf(float(reward_spin.value), 1.0, 2.0)
-			node.enemy_hp_multiplier = clampf(float(enemy_hp_spin.value), 1.0, 1.5)
 			node.intensity = clampi(int_opt.selected, 0, 3)
 		else:
 			node.max_waves = 1
 			node.reinforcement_count = 0
 			node.reward_multiplier = 1.0
-			node.enemy_hp_multiplier = 1.0
 			node.intensity = 0
 
 		_canvas.queue_redraw()
@@ -2056,15 +2039,12 @@ func _run_layout_validation():
 				if node.reward_multiplier < 1.0 or node.reward_multiplier > 2.0:
 					errors.append("Day%d V%d Node[%d]%s  reward_multiplier=%.2f 越界（应为 1.0-2.0）"
 						% [day_num, vi, ni, pos_str, node.reward_multiplier])
-				if node.enemy_hp_multiplier < 1.0 or node.enemy_hp_multiplier > 1.5:
-					errors.append("Day%d V%d Node[%d]%s  enemy_hp_multiplier=%.2f 越界（应为 1.0-1.5）"
-						% [day_num, vi, ni, pos_str, node.enemy_hp_multiplier])
-				# v4.5：强度越界检查
+				# 强度越界检查（强度档折算为敌方等级）
 				if node.intensity < 0 or node.intensity > 3:
 					errors.append("Day%d V%d Node[%d]%s  intensity=%d 越界（应为 0-3）"
 						% [day_num, vi, ni, pos_str, node.intensity])
-				if node.reward_multiplier > 1.0 and node.enemy_hp_multiplier <= 1.0:
-					errors.append("Day%d V%d Node[%d]%s  有奖励倍率但没有负面代价，建议配 enemy_hp_multiplier"
+				if node.reward_multiplier > 1.0 and node.intensity <= 0:
+					errors.append("Day%d V%d Node[%d]%s  有奖励倍率但没有负面代价，建议配强度档 intensity"
 						% [day_num, vi, ni, pos_str])
 
 				for rid in node.unlock_relics:

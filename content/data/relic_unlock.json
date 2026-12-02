@@ -1,7 +1,7 @@
 {
   "default_unlocked": [
-	"relic_speed",
-	"relic_magic",
-	"relic_dexterity"
+    "relic_speed",
+    "relic_magic",
+    "relic_dexterity"
   ]
 }

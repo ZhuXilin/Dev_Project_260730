@@ -3,36 +3,59 @@ class_name UnitSpawner
 
 const UNIT_PATH = Config.PATHS.UNIT_SCENE
 
-## ★ v6.33：开启敌方难度倍率（原 false 导致三天难度恒定、Boss 不比杂兵肉）。
-##   day1/day2/day3 敌人属性 0.8/1.0/1.2，Boss 血量 ×2.0。试玩后可调整表内数值。
-const ENABLE_STRENGTH_MULTIPLIERS : bool = true
-const BOSS_HP_MULT : float = 2.0
-const ELITE_SCRUB_HP_MULT : float = 1.5
-const BOSS_SCRUB_HP_MULT : float = 1.2
-const DAY_ATTR_MULT : Dictionary = {1: 0.8, 2: 1.0, 3: 1.2}
+## ★ 敌方强度统一由「等级成长」驱动，走与玩家一致的 attr_cap_levels 成长路径：
+##   属性、HP、等级机制一起涨，不再对 max_hp 直接乘倍率。
+## 敌方等级 = 基础 Lv1 + 天数档 + 强度档(intensity) + 节点类型档，钳制在 1~6。
+const ENABLE_STRENGTH_SCALING : bool = true
+const MAX_ENEMY_LEVEL : int = 6
+const DAY_LEVEL_BONUS : Dictionary = {1: 0, 2: 1, 3: 2}
+const INTENSITY_LEVEL_BONUS : Dictionary = {1: 1, 2: 2, 3: 3}
 
 
-static func get_enemy_hp_mult(node_type: int, is_boss: bool) -> float:
-	if not ENABLE_STRENGTH_MULTIPLIERS:
-		return 1.0
-	if is_boss:
-		return BOSS_HP_MULT
-	match node_type:
-		MapNode.NodeType.ELITE: return ELITE_SCRUB_HP_MULT
-		MapNode.NodeType.BOSS:  return BOSS_SCRUB_HP_MULT
-	return 1.0
+## 计算敌方单位等级：天数 + 节点强度档 + 节点类型（精英/Boss 关）叠加。
+static func get_enemy_level(node_type: int, is_boss: bool, day: int, intensity: int) -> int:
+	if not ENABLE_STRENGTH_SCALING:
+		return 1
+	var lv: int = 1
+	lv += int(DAY_LEVEL_BONUS.get(day, 0))
+	lv += int(INTENSITY_LEVEL_BONUS.get(clampi(intensity, 0, 3), 0))
+	if not is_boss:
+		match node_type:
+			MapNode.NodeType.ELITE: lv += 1
+			MapNode.NodeType.BOSS:  lv += 1
+	return clampi(lv, 1, MAX_ENEMY_LEVEL)
 
-static func get_enemy_hp_extra() -> float:
-	if not ENABLE_STRENGTH_MULTIPLIERS:
-		return 1.0
-	if GameState.current_map_data == null:
-		return 1.0
-	return maxf(1.0, GameState.current_map_data.enemy_hp_multiplier)
 
-static func get_day_attr_mult(day: int) -> float:
-	if not ENABLE_STRENGTH_MULTIPLIERS:
-		return 1.0
-	return float(DAY_ATTR_MULT.get(day, 1.0))
+## 按目标等级把成长属性加到 stats 上（与玩家 Unit.apply_level_up 同一套数据）。
+##   cur_lv 参数语义：到达等级 L 的累计加成 = get_attr_cap_total_bonus(key, L-1)。
+static func apply_enemy_level_growth(stats: UnitData, level: int) -> void:
+	if level <= 1 or not ENABLE_STRENGTH_SCALING:
+		stats.level = 1
+		return
+	var bonus: Dictionary = UnitDataManager.get_attr_cap_total_bonus(stats.unit_name, level - 1)
+	for k in bonus:
+		var amount: int = int(bonus[k])
+		if amount <= 0:
+			continue
+		match k:
+			"vitality", "max_hp":
+				stats.max_hp += amount
+			"strength":     stats.strength += amount
+			"dexterity":    stats.dexterity += amount
+			"intelligence": stats.intelligence += amount
+			"faith":        stats.faith += amount
+			"move_range":   stats.move_range += amount
+	# 等级机制（射程 +1 / 移动 +1 等）：累加到目标等级前各档
+	for i in range(level - 1):
+		var mech: Dictionary = UnitDataManager.get_level_mechanics(stats.unit_name, i)
+		for mk in mech:
+			if not bool(mech[mk]):
+				continue
+			match mk:
+				"range_plus_1": stats.attack_range_bonus += 1
+				"move_plus_1":  stats.move_range += 1
+	stats.level = level
+	stats.hit_points = stats.max_hp
 
 
 static func extract_configs_from_node(node: Node) -> Array[UnitConfig]:
@@ -219,16 +242,13 @@ static func _create_unit_stats(cfg: UnitConfig, base_name: String, adv_id: Strin
 	if cfg.avatar_override != "":
 		stats.avatar_override = cfg.avatar_override
 
-	# 敌方难度倍率计算
+	# ★ 敌方强度：按等级成长（属性/HP/等级机制一起涨），不再直接乘 HP 倍率。
+	#   等级由天数 + 节点强度档 + 节点类型折算；Boss 用自身数据 + 等级成长。
 	if cfg.team_id == 1 and GameState.current_map_data != null:
 		var node_type : int = GameState.current_map_data.node_type
-		var mult : float = get_enemy_hp_mult(node_type, cfg.is_boss)
-		var extra_hp : float = get_enemy_hp_extra()
-		stats.max_hp = int(stats.max_hp * mult * extra_hp)
-		stats.hit_points = stats.max_hp
-		var day_mult : float = get_day_attr_mult(GameState.current_day)
-		stats.strength = maxi(1, int(stats.strength * day_mult))
-		stats.dexterity = maxi(1, int(stats.dexterity * day_mult))
+		var intensity : int = int(GameState.current_map_data.intensity)
+		var level : int = get_enemy_level(node_type, cfg.is_boss, GameState.current_day, intensity)
+		apply_enemy_level_growth(stats, level)
 
 	return stats
 

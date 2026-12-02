@@ -1,7 +1,23 @@
 {
-  "easy":   ["axeman", "swordsman"],
-  "normal": ["spearman", "archer", "mage"],
-  "hard":   ["dragonborn", "armored", "pegasus"],
-  "elite":  ["armored", "dragonborn"],
-  "boss":   ["dragonborn"]
+  "easy": [
+    "axeman",
+    "swordsman"
+  ],
+  "normal": [
+    "spearman",
+    "archer",
+    "mage"
+  ],
+  "hard": [
+    "dragonborn",
+    "armored",
+    "pegasus"
+  ],
+  "elite": [
+    "armored",
+    "dragonborn"
+  ],
+  "boss": [
+    "dragonborn"
+  ]
 }

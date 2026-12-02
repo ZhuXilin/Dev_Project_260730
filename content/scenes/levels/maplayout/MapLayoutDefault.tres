@@ -1,8 +1,8 @@
-[gd_resource type="Resource" script_class="MapLayout" format=3 uid="uid://bev1wng2qgj87"]
+[gd_resource type="Resource" script_class="MapLayout" format=3]
 
-[ext_resource type="Script" uid="uid://bxty2awrl8vnm" path="res://function/resource/MapLayout.gd" id="1_layout"]
-[ext_resource type="Script" uid="uid://4nvpnev86piy" path="res://function/resource/MapLayoutDay.gd" id="2_day"]
-[ext_resource type="Script" uid="uid://b6ykl5a7xtr3e" path="res://function/resource/MapLayoutNode.gd" id="3_node"]
+[ext_resource type="Script" path="res://function/resource/MapLayout.gd" id="1_layout"]
+[ext_resource type="Script" path="res://function/resource/MapLayoutDay.gd" id="2_day"]
+[ext_resource type="Script" path="res://function/resource/MapLayoutNode.gd" id="3_node"]
 
 [sub_resource type="Resource" id="Resource_fhvae"]
 script = ExtResource("3_node")
@@ -17,7 +17,7 @@ layer = 1
 connects_to = Array[int]([3])
 max_waves = 2
 reward_multiplier = 2.0
-enemy_hp_multiplier = 1.2
+intensity = 1
 
 [sub_resource type="Resource" id="Resource_q0oey"]
 script = ExtResource("3_node")
@@ -27,7 +27,7 @@ layer = 1
 connects_to = Array[int]([3])
 max_waves = 2
 reward_multiplier = 2.0
-enemy_hp_multiplier = 1.2
+intensity = 1
 
 [sub_resource type="Resource" id="Resource_hqnab"]
 script = ExtResource("3_node")
@@ -53,7 +53,7 @@ layer = 1
 connects_to = Array[int]([2])
 max_waves = 2
 reward_multiplier = 2.0
-enemy_hp_multiplier = 1.2
+intensity = 1
 
 [sub_resource type="Resource" id="Resource_coedh"]
 script = ExtResource("3_node")
@@ -80,7 +80,7 @@ layer = 1
 connects_to = Array[int]([4])
 max_waves = 2
 reward_multiplier = 2.0
-enemy_hp_multiplier = 1.2
+intensity = 1
 
 [sub_resource type="Resource" id="Resource_vaint"]
 script = ExtResource("3_node")
@@ -91,7 +91,7 @@ layer = 1
 connects_to = Array[int]([4])
 max_waves = 2
 reward_multiplier = 2.0
-enemy_hp_multiplier = 1.2
+intensity = 1
 
 [sub_resource type="Resource" id="Resource_o4kcj"]
 script = ExtResource("3_node")
@@ -134,7 +134,7 @@ layer = 2
 connects_to = Array[int]([7])
 max_waves = 3
 reward_multiplier = 2.0
-enemy_hp_multiplier = 1.2
+intensity = 1
 
 [sub_resource type="Resource" id="Resource_bgprm"]
 script = ExtResource("3_node")
@@ -145,7 +145,7 @@ layer = 2
 connects_to = Array[int]([7, 8])
 max_waves = 3
 reward_multiplier = 2.0
-enemy_hp_multiplier = 1.2
+intensity = 1
 
 [sub_resource type="Resource" id="Resource_wp7x6"]
 script = ExtResource("3_node")
@@ -259,7 +259,7 @@ layer = 2
 connects_to = Array[int]([5, 6])
 max_waves = 3
 reward_multiplier = 2.0
-enemy_hp_multiplier = 1.2
+intensity = 1
 
 [sub_resource type="Resource" id="Resource_yuyb1"]
 script = ExtResource("3_node")
@@ -300,11 +300,25 @@ nodes = Array[ExtResource("3_node")]([SubResource("Resource_r1n4l"), SubResource
 script = ExtResource("3_node")
 node_type = 4
 position = Vector2(200, 42)
+layer = 2
 unlock_relics = Array[String](["relic_phoenix"])
+
+[sub_resource type="Resource" id="Resource_iqwmh"]
+script = ExtResource("3_node")
+node_type = 6
+position = Vector2(200, 130)
+connects_to = Array[int]([2])
+
+[sub_resource type="Resource" id="Resource_cgjhe"]
+script = ExtResource("3_node")
+node_type = 5
+position = Vector2(200, 86)
+layer = 1
+connects_to = Array[int]([0])
 
 [sub_resource type="Resource" id="D3V1"]
 script = ExtResource("2_day")
-nodes = Array[ExtResource("3_node")]([SubResource("Resource_7x32t")])
+nodes = Array[ExtResource("3_node")]([SubResource("Resource_7x32t"), SubResource("Resource_iqwmh"), SubResource("Resource_cgjhe")])
 
 [resource]
 script = ExtResource("1_layout")

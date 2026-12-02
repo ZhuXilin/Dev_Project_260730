@@ -1,41 +1,44 @@
 {
   "default_unlocked": [
-	"swordsman",
-	"spearman",
-	"axeman",
-	"archer",
+    "swordsman",
+    "spearman",
+    "axeman",
+    "archer",
     "cleric"
   ],
-  "initial_candidates": ["mage", "pegasus"],
+  "initial_candidates": [
+    "mage",
+    "pegasus"
+  ],
   "map_unlock_mapping": {
-	"armored": [
-	  "archer",
+    "armored": [
+      "archer",
       "armored"
-	],
-	"mage": [
-	  "axeman",
+    ],
+    "mage": [
+      "axeman",
       "spearman"
-	],
-	"pegasus": [
-	  "pegasus",
-	  "mage",
+    ],
+    "pegasus": [
+      "pegasus",
+      "mage",
       "cleric"
-	],
-	"swordsman": [
-	  "swordsman",
+    ],
+    "swordsman": [
+      "swordsman",
       "dragonborn"
-	]
+    ]
   },
   "map_unlock_units": [
-	"pegasus",
-	"mage",
-	"armored",
+    "pegasus",
+    "mage",
+    "armored",
     "swordsman"
   ],
   "unlock_costs": {
-	"armored": 120.0,
-	"dragonborn": 150.0,
-	"mage": 60.0,
-	"pegasus": 50.0
+    "armored": 120.0,
+    "dragonborn": 150.0,
+    "mage": 60.0,
+    "pegasus": 50.0
   }
 }

@@ -425,6 +425,36 @@ func _load_json(path : String) -> Dictionary:
 	return data
 
 
+## ★ v6.78：序列化 JSON 时保留原文件的缩进风格与换行符，避免整文件格式 diff。
+##   检测规则：统计所有缩进行里 tab / 空格各自的数量，多数派胜出；
+##   换行符看文件里是否出现 CRLF。检测不到（空文件/单行）时回退 2 空格 + LF。
+##   写盘处仍用原有 FileAccess.open(...WRITE)，只把 store_string 的参数换成此函数结果。
+func _serialize_json_preserve_format(path : String, data: Dictionary) -> String:
+	var indent : String = "  "
+	var newline : String = "\n"
+	if FileAccess.file_exists(path):
+		var rf := FileAccess.open(path, FileAccess.READ)
+		if rf != null:
+			var text : String = rf.get_as_text()
+			rf.close()
+			if text.contains("\r\n"):
+				newline = "\r\n"
+			var tab_lines : int = 0
+			var space_lines : int = 0
+			for line in text.split("\n"):
+				if line.is_empty(): continue
+				var trimmed := line.lstrip(" \t")
+				if trimmed.length() == line.length(): continue
+				var leading := line.substr(0, line.length() - trimmed.length())
+				if leading.contains("\t"):
+					tab_lines += 1
+				else:
+					space_lines += 1
+			if tab_lines > space_lines:
+				indent = "\t"
+	return JSON.stringify(data, indent).replace("\n", newline)
+
+
 func _build_ui():
 	var bg := ColorRect.new()
 	bg.color = COL_BG
@@ -1825,7 +1855,7 @@ func _apply_unit_edits(key : String, _write : bool):
 	if f == null:
 		_edit_status.text = "❌ 保存失败"
 		return
-	f.store_string(JSON.stringify(_unit_db, "  "))
+	f.store_string(_serialize_json_preserve_format(UNIT_DATA_PATH, _unit_db))
 	f.close()
 
 	_unit_edit_stashed = false   # ★ v6.76：已写盘，暂存标记清除
@@ -2438,13 +2468,13 @@ func _save_unit_unlock_config():
 		if _unit_unlock_status:
 			_unit_unlock_status.text = "❌ 保存失败"
 		return
-	f.store_string(JSON.stringify(_unit_unlock_data, "  "))
+	f.store_string(_serialize_json_preserve_format(UNIT_UNLOCK_PATH, _unit_unlock_data))
 	f.close()
 
 	if _unit_db_dirty:
 		var f2 := FileAccess.open(UNIT_DATA_PATH, FileAccess.WRITE)
 		if f2 != null:
-			f2.store_string(JSON.stringify(_unit_db, "  "))
+			f2.store_string(_serialize_json_preserve_format(UNIT_DATA_PATH, _unit_db))
 			f2.close()
 			UnitDataManager.reload_all()
 			_unit_db_dirty = false
@@ -3262,7 +3292,7 @@ func _on_add_unit_pressed():
 			err_label.text = "❌ 无法写入文件"
 			err_label.visible = true
 			return
-		f.store_string(JSON.stringify(_unit_db, "  "))
+		f.store_string(_serialize_json_preserve_format(UNIT_DATA_PATH, _unit_db))
 		f.close()
 
 		UnitDataManager.reload_all()
@@ -3335,7 +3365,7 @@ func _on_delete_unit_pressed():
 			_unit_keys.erase(check_key)
 			var f := FileAccess.open(UNIT_DATA_PATH, FileAccess.WRITE)
 			if f:
-				f.store_string(JSON.stringify(_unit_db, "  "))
+				f.store_string(_serialize_json_preserve_format(UNIT_DATA_PATH, _unit_db))
 				f.close()
 			UnitDataManager.reload_all()
 			_frames_texture_cache.clear()
@@ -3574,11 +3604,11 @@ func _apply_unit_rename(old_id : String, new_id : String) -> void:
 
 	# 6. 写盘
 	var f1 := FileAccess.open(UNIT_DATA_PATH, FileAccess.WRITE)
-	if f1: f1.store_string(JSON.stringify(_unit_db, "  ")); f1.close()
+	if f1: f1.store_string(_serialize_json_preserve_format(UNIT_DATA_PATH, _unit_db)); f1.close()
 	var f2 := FileAccess.open(UNIT_UNLOCK_PATH, FileAccess.WRITE)
-	if f2: f2.store_string(JSON.stringify(_unit_unlock_data, "  ")); f2.close()
+	if f2: f2.store_string(_serialize_json_preserve_format(UNIT_UNLOCK_PATH, _unit_unlock_data)); f2.close()
 	var f3 := FileAccess.open(EVENT_PATH_FOR_EDITOR, FileAccess.WRITE)
-	if f3: f3.store_string(JSON.stringify(_events_db, "  ")); f3.close()
+	if f3: f3.store_string(_serialize_json_preserve_format(EVENT_PATH_FOR_EDITOR, _events_db)); f3.close()
 
 	UnitDataManager.reload_all()
 	Globals._load_unlock_config()
@@ -3928,12 +3958,12 @@ func _on_auto_fix_pressed():
 		func():
 			var f1 := FileAccess.open(UNIT_DATA_PATH, FileAccess.WRITE)
 			if f1:
-				f1.store_string(JSON.stringify(_unit_db, "  "))
+				f1.store_string(_serialize_json_preserve_format(UNIT_DATA_PATH, _unit_db))
 				f1.close()
 
 			var f2 := FileAccess.open(UNIT_UNLOCK_PATH, FileAccess.WRITE)
 			if f2:
-				f2.store_string(JSON.stringify(_unit_unlock_data, "  "))
+				f2.store_string(_serialize_json_preserve_format(UNIT_UNLOCK_PATH, _unit_unlock_data))
 				f2.close()
 
 			UnitDataManager.reload_all()

@@ -47,13 +47,11 @@ static func evaluate_map_node(map_data: MapData) -> Dictionary:
 	var acc: Array = [0]
 	_eval_node(scene_inst, pool_map, acc)
 
-	var type_mult := 1.0
-	match map_data.node_type:
-		MapNode.NodeType.ELITE: type_mult = 1.5
-		MapNode.NodeType.BOSS:  type_mult = 1.2
-		_: type_mult = 1.0
-	var extra_hp := maxf(1.0, map_data.enemy_hp_multiplier)
-	var enemy_power := int(acc[0] * type_mult * extra_hp)
+	# ★ 敌方战力按等级成长估算（与实际生成同口径），不再按 HP 倍率
+	var enemy_lv : int = UnitSpawner.get_enemy_level(
+		map_data.node_type, false, GameState.current_day, int(map_data.intensity))
+	var level_mult : float = 1.0 + float(enemy_lv - 1) * 0.1
+	var enemy_power := int(acc[0] * level_mult)
 
 	scene_inst.queue_free()
 
