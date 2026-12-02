@@ -1228,15 +1228,18 @@ func _on_request_show_info(unit: Unit):
 	lines.append(header_str)
 	lines.append("HP: " + str(unit.hit_points) + "/" + str(unit.unit_stats.max_hp))
 
-	if unit.unit_stats.team_id == 0:
-		# ★ v6.58：当前/最大等级 + 当前经验/升级所需经验
-		var us = unit.unit_stats
+	# ★ v6.78：敌我双方都显示 LV。我方显示等级上限与经验进度；敌方只显示当前等级结论值（不带最大等级）。
+	#   敌方等级由 UnitSpawner.apply_enemy_level_growth 写入 stats.level（天数+强度+节点档）。
+	var us = unit.unit_stats
+	if us.team_id == 0:
 		if us.level >= BuildManager.LEVEL_CAP:
 			lines.append("Lv %d / %d  MAX" % [us.level, BuildManager.LEVEL_CAP])
 		else:
 			lines.append("Lv %d / %d  经验 %d/%d" % [
 				us.level, BuildManager.LEVEL_CAP, us.experience,
 				BuildManager.exp_to_next_level(us.level)])
+	else:
+		lines.append("Lv %d" % us.level)
 
 	var status_str : String = ""
 	if unit.hit_points <= 0: status_str = "【已阵亡】"
@@ -1245,12 +1248,12 @@ func _on_request_show_info(unit: Unit):
 	else: status_str = "【可行动】"
 	lines.append("状态: " + status_str)
 
-	# ★ 基础属性
-	lines.append("力量 " + str(unit.unit_stats.strength) \
-		+ " | 灵巧 " + str(unit.unit_stats.dexterity) \
-		+ " | 智力 " + str(unit.unit_stats.intelligence))
-	lines.append("信仰 " + str(unit.unit_stats.faith) \
-		+ " | 移动 " + str(unit.get_total_move_range()))
+	# ★ 基础属性：每项独占一行，显示当前 LV 的最终结论值（含等级成长 + 防具词条加成）
+	lines.append("力量 " + str(us.get_effective_attr("strength")))
+	lines.append("灵巧 " + str(us.get_effective_attr("dexterity")))
+	lines.append("智力 " + str(us.get_effective_attr("intelligence")))
+	lines.append("信仰 " + str(us.get_effective_attr("faith")))
+	lines.append("移动 " + str(unit.get_total_move_range()))
 
 	# ★ 武器信息（仅显示名字，去掉冗余参数）
 	var s = unit.unit_stats
