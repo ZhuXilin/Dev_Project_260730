@@ -15,6 +15,7 @@ var _current_target_cell : Vector2i = Vector2i(-1, -1)
 var _reachable : Dictionary = {}
 var _current_path : Array = []
 var _hovered_target : Unit = null
+var _hovered_self : bool = false   # ★ v6.81b：拖拽停在自身格（自疗/急救提示）
 var _mouse_out_of_range : bool = false
 
 var _last_click_ms : int = 0
@@ -50,7 +51,15 @@ func get_drag_hint() -> String:
 	
 	var unit = _pressing_unit
 	if unit == null or not is_instance_valid(unit): return ""
-	
+
+	# ★ v6.81b：拖到自己身上时按自疗/急救提示（不再笼统显示"移动"）
+	if _hovered_self:
+		if unit.hit_points >= unit.unit_stats.max_hp:
+			return "不可释放"
+		if unit.get_weapon_type() == "staff":
+			return "释放左键回复 HP"
+		return "释放左键使用急救"
+
 	if _hovered_target != null:
 		var target = _hovered_target
 		var is_healer = (unit.get_weapon_type() == "staff")
@@ -296,7 +305,24 @@ func _on_left_release() -> bool:
 	_last_click_ms = now
 	_last_click_unit = unit
 	_reset_state()
+	# ★ v6.81b：任何我方单位点击自己图标并松左键 → 延迟一个双击窗口后弹回复菜单。
+	#   修女含"回复+急救"，其他单位含"魂火急救"；双击窗口内再次点击会取消（保留双击待机）。
+	if unit.unit_stats.team_id == 0 \
+			and unit.hit_points < unit.unit_stats.max_hp:
+		_call_self_heal_menu.call_deferred(unit)
 	return true
+
+
+func _call_self_heal_menu(unit: Unit):
+	await get_tree().create_timer(DOUBLE_CLICK_MS / 1000.0, true, false, true).timeout
+	if not is_instance_valid(unit) or _last_click_unit != unit:
+		return
+	if not unit.can_act_this_turn or unit.has_acted:
+		return
+	if unit.hit_points >= unit.unit_stats.max_hp:
+		return
+	_last_click_unit = null
+	_show_attack_menu(unit, unit, false)
 
 
 # ============================================================
@@ -405,8 +431,18 @@ func _update_drag():
 		_bf.highlight_manager.show_enemy_preview({}, single_cell_dict, color, cell, true, _filtered_danger(), danger_color)
 		return
 
+	_hovered_self = false
 	if hovered == _pressing_unit:
 		_hovered_target = null
+		# ★ v6.81b：任何我方单位拖到自己（自疗/急救）都弹预览框，与拖到友军一致。
+		if _pressing_unit.unit_stats.team_id == 0 \
+				and _pressing_unit.hit_points < _pressing_unit.unit_stats.max_hp:
+			_hovered_self = true
+			_bf.show_damage_preview(_pressing_unit, _pressing_unit)
+			_current_target_cell = _pressing_unit.grid_cell
+			_current_path = []
+			_arrow.hide_path()
+			return
 
 	_bf.hide_damage_preview()
 
@@ -459,6 +495,7 @@ func _reset_state():
 	_is_dragging = false
 	_pressing_unit = null
 	_hovered_target = null
+	_hovered_self = false
 	_mouse_out_of_range = false
 	_is_show_original_range = false
 	_reachable.clear()
@@ -729,12 +766,10 @@ func _do_move_and_heal_async(unit : Unit, path : Array, target : Unit):
 
 # 攻击方式选择菜单
 func _show_attack_menu(attacker: Unit, target: Unit, _is_after_move: bool) -> void:
-	if attacker == target:
-		if attacker.hit_points >= attacker.unit_stats.max_hp:
-			SoundManager.play_cancel_sound()
-			SignalBus.request_hint_override.emit("自身未受伤", 1.0)
-			return
-		call_deferred("_do_combat_async", attacker, target, "")
+	# ★ v6.81：自疗也走统一菜单——满血仍提示；受伤则继续往下弹"回复/急救"菜单。
+	if attacker == target and attacker.hit_points >= attacker.unit_stats.max_hp:
+		SoundManager.play_cancel_sound()
+		SignalBus.request_hint_override.emit("自身未受伤", 1.0)
 		return
 
 	var is_healer : bool = (attacker.get_weapon_type() == "staff")
@@ -758,10 +793,12 @@ func _show_attack_menu(attacker: Unit, target: Unit, _is_after_move: bool) -> vo
 	var normal_heal_available : bool = is_healer and target_is_ally and target_wounded
 	var normal_available : bool = normal_attack_available or normal_heal_available
 
-	# ★ v6.68j：急救不再单占一项——只有"没有任何其他可选动作"时才自动走急救。
+	# ★ v6.81b：自疗时急救始终作为可选项（与修女自疗同款菜单）；
+	#   其他友军维持 v6.68j——无其他动作时才自动走急救。
 	var emergency_cost : int = SoulFireManager.get_emergency_heal_cost()
+	var is_self_heal : bool = (attacker == target and target_is_ally and target_wounded)
 	var emergency_available : bool = target_is_ally and target_wounded \
-		and not normal_heal_available and available_skills.is_empty() \
+		and (is_self_heal or (not normal_heal_available and available_skills.is_empty())) \
 		and SoulFireManager.can_spend(emergency_cost)
 
 	# ★ v6.73：魂火爆发改为持续状态——魂火≥单位阈值即爆发态，普攻获增益。
@@ -844,13 +881,10 @@ func _show_attack_menu(attacker: Unit, target: Unit, _is_after_move: bool) -> vo
 		call_deferred("_do_combat_async", attacker, target, "")
 		return
 
-	if total_options == 1:
-		if emergency_available and available_skills.is_empty() \
-				and not normal_attack_available and not normal_heal_available:
-			call_deferred("_do_emergency_heal_async", attacker, target)
-			return
-		if available_skills.size() == 1 and not emergency_available \
-				and not normal_attack_available and not normal_heal_available:
+	# ★ v6.81：治疗/急救也走菜单，只有「敌军方向的单选项」才保留一键直出。
+	#   修女点自己 / 拖拽到友军 → 至少弹出"回复/急救"菜单让玩家明确选择。
+	if total_options == 1 and not target_is_ally:
+		if available_skills.size() == 1:
 			var only_skill = available_skills[0]
 			var final_id : String = str(only_skill.id)
 			call_deferred("_do_combat_async", attacker, target, final_id)
@@ -879,25 +913,35 @@ func _show_attack_menu(attacker: Unit, target: Unit, _is_after_move: bool) -> vo
 	var next_id : int = 0
 	var meta_by_id : Dictionary = {}
 
+	# ★ v6.81：爆发态特性短名（贴在普攻/回复数值前；无实际爆发效果时为空）。
+	var tag : String = ""
+	if will_burst and attacker.unit_stats.team_id == 0 and _bf.has_method("_burst_preview_tag"):
+		tag = _bf._burst_preview_tag(attacker)
+	var tag_prefix : String = (tag + " ") if tag != "" else ""
+
 	if normal_attack_available:
-		# ★ v6.73：爆发态在普攻项上标注身份短词（爆发加成作用于普攻）。
-		var atk_text : String = "普攻"
-		if will_burst and attacker.unit_stats.team_id == 0:
-			atk_text = "普攻·" + SoulFireIdentity.get_burst_label(
-				attacker.unit_stats.unit_name, attacker.unit_stats.advanced_class)
-		popup.add_item(atk_text, next_id)
+		var atk_dmg : int = CombatManager.calculate_damage(attacker, target)
+		popup.add_item("攻击 %s-%dHP" % [tag_prefix, atk_dmg], next_id)
 		meta_by_id[next_id] = {"kind": "attack", "skill_id": ""}
 		next_id += 1
 
 	if normal_heal_available:
-		popup.add_item("治疗", next_id)
+		var heal_amt : int = CombatManager.get_expected_heal_preview(attacker, target)
+		popup.add_item("回复 %s+%dHP" % [tag_prefix, heal_amt], next_id)
 		meta_by_id[next_id] = {"kind": "attack", "skill_id": ""}
 		next_id += 1
 
 	for sdata in available_skills:
-		# ★ v6.73：技能文案只显示魂火消耗；爆发是普攻状态，与技能无关。
+		# ★ v6.81：技能文案也压成一行——名称 + 预计数值 + 魂火消耗。
 		var skill_cost : int = CombatManager._get_active_skill_cost(sdata)
-		var skill_text : String = "%s·%d魂" % [sdata.display_name, skill_cost]
+		var skill_text : String = "%s 魂火-%d" % [sdata.display_name, skill_cost]
+		if str(sdata.effect_type) == "heal":
+			var s_heal : int = CombatManager.get_expected_heal_amount(attacker, target)
+			skill_text = "%s +%dHP 魂火-%d" % [sdata.display_name, s_heal, skill_cost]
+		else:
+			var s_mult : float = float(sdata.effect_params.get("damage_mult", 1.0))
+			var s_dmg : int = int(float(CombatManager.calculate_damage(attacker, target)) * maxf(s_mult, 1.0))
+			skill_text = "%s -%dHP 魂火-%d" % [sdata.display_name, s_dmg, skill_cost]
 		popup.add_item(skill_text, next_id)
 		meta_by_id[next_id] = {"kind": "attack", "skill_id": sdata.id, "is_skill": true}
 		next_id += 1
@@ -905,7 +949,7 @@ func _show_attack_menu(attacker: Unit, target: Unit, _is_after_move: bool) -> vo
 	# ★ v6.72：技能冷却/魂火不足时，技能位灰显并显示倒数（如「冲锋·冷2」/「火球·需3魂」）。
 	#   不可点，只让玩家看到还要等几回合；普攻仍可用。
 	if show_skill_gray and skill_data != null:
-		popup.add_item("%s·%s" % [skill_data.display_name, skill_block_text], next_id)
+		popup.add_item("%s %s" % [skill_data.display_name, skill_block_text], next_id)
 		popup.set_item_disabled(popup.item_count - 1, true)
 		meta_by_id[next_id] = {"kind": "disabled"}
 		next_id += 1
@@ -915,7 +959,9 @@ func _show_attack_menu(attacker: Unit, target: Unit, _is_after_move: bool) -> vo
 	#   根本没有急救项、只能走普攻 → 魂火急救彻底失效。这里有普攻/技能等共存时
 	#   仍把急救作为可选项列出来。
 	if emergency_available:
-		popup.add_item("急救·%d魂" % emergency_cost, next_id)
+		var em_amt : int = CombatManager.get_expected_emergency_heal(attacker, target)
+		var actual_em : int = mini(target.hit_points + em_amt, target.unit_stats.max_hp) - target.hit_points
+		popup.add_item("急救 +%dHP 魂火-%d" % [actual_em, emergency_cost], next_id)
 		meta_by_id[next_id] = {"kind": "emergency_heal"}
 		next_id += 1
 

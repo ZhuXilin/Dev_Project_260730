@@ -18,7 +18,6 @@
   "reduction_cap": 0.75,
   "min_damage_floor": 0.1,
   "follow_up_dex_gap": 4,
-  "follow_up_damage_mult": 0.6,
   "talent_params": {
 	"double_attack_mult": [
 	  0.8,

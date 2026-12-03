@@ -90,7 +90,7 @@ func update_cursor_and_mouse() -> void:
 		force_hide = true
 	elif _bf.setting_panel.visible or _bf.team_view_panel.visible or _bf.setting_menu_panel.visible:
 		force_hide = true
-	elif InputManager.is_wheel_cooldown():
+	elif InputManager.is_focus_lock():  # ★ v7.05：滚轮冷却 + 菜单聚焦 warp 过渡期都隐藏光标，避免跳动
 		force_hide = true
 
 	if not force_hide and _bf.relic_icon_container and is_instance_valid(_bf.relic_icon_container):

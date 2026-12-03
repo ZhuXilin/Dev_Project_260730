@@ -1,0 +1,272 @@
+{
+  "_doc": "v6.74 魂火身份表：燃烧态特有效果 + 爆发附加 + 转职身份改造。燃烧态只保留阈值(>50%)，移动+1/溅射50%通用底盘已移除，改为各单位 burn_trait 差异化强化（机动型加移动、防守型加防御/反弹、输出型统一 attack_bonus +20%、辅助型治疗强化）。爆发态=魂火≥单位 burst_threshold(快爆3/中4/慢5，转职可覆盖)，普攻获固定倍率+burst_trait，不清火不结束行动。数值字段由 CombatManager 解释，未知字段安全忽略。",
+  "units": {
+    "swordsman": {
+      "burst_label": "坚守",
+      "name": "剑士",
+      "burn_trait": {
+        "id": "cleave_adjacent",
+        "desc": "燃烧：无攻击加成（v6.80 简化）"
+      },
+      "burst_trait": {
+        "id": "sweep_knockback",
+        "desc": "爆发：击退1格（伤害型横扫已移除）",
+        "knockback": 1
+      },
+      "burst_threshold": 4
+    },
+    "mage": {
+      "burst_label": "秘法",
+      "name": "法师",
+      "burn_trait": {
+        "id": "spell_amp",
+        "desc": "燃烧：无攻击加成（v6.80 简化）"
+      },
+      "burst_trait": {
+        "id": "magic_nova",
+        "desc": "爆发：附加2层灼烧（范围爆炸已移除）",
+        "burn_stacks": 2
+      },
+      "burst_threshold": 3
+    },
+    "cleric": {
+      "burst_label": "守护",
+      "name": "牧师",
+      "burn_trait": {
+        "id": "heal_engine",
+        "desc": "燃烧：治疗+30%、治疗时回1魂火（辅助型，不加攻击）",
+        "heal_bonus": 0.3,
+        "soulfire_on_heal": 1
+      },
+      "burst_trait": {
+        "id": "mass_heal_purify",
+        "desc": "全队回复15%HP、净化1负面、回2魂火",
+        "team_heal_ratio": 0.15,
+        "cleanse": 1,
+        "soulfire_gain": 2
+      },
+      "burst_threshold": 5
+    },
+    "armored": {
+      "burst_label": "铁壁",
+      "name": "重甲",
+      "burn_trait": {
+        "id": "thorns",
+        "desc": "燃烧：受击减伤+15%、反弹+30%（防守型，不加攻击）",
+        "damage_reduction": 0.15,
+        "reflect": 0.3
+      },
+      "burst_trait": {
+        "id": "taunt_shield",
+        "desc": "嘲讽全场+30%最大HP护盾+反击强化",
+        "taunt_rounds": 1,
+        "shield_damage_reduction": 0.3,
+        "counter_boost": true
+      },
+      "burst_threshold": 5,
+      "zoc": true
+    },
+    "archer": {
+      "burst_label": "速射",
+      "name": "弓手",
+      "burn_trait": {
+        "id": "pierce_shot",
+        "desc": "燃烧：无攻击加成（v6.80 简化）"
+      },
+      "burst_trait": {
+        "id": "snipe_armorbreak",
+        "desc": "爆发：无伤害特效（穿甲/破甲已移除）"
+      },
+      "burst_threshold": 4
+    },
+    "spearman": {
+      "burst_label": "突击",
+      "name": "枪兵",
+      "burn_trait": {
+        "id": "line_pierce",
+        "desc": "燃烧：无攻击加成（v6.80 简化）"
+      },
+      "burst_trait": {
+        "id": "line_sweep_knockback",
+        "desc": "爆发：击退1格（贯穿伤害已移除）",
+        "knockback": 1
+      },
+      "burst_threshold": 4
+    },
+    "pegasus": {
+      "burst_label": "疾风",
+      "name": "飞马",
+      "burn_trait": {
+        "id": "swift_charge",
+        "desc": "燃烧：移动+2（机动型，不加攻击）",
+        "move_bonus_override": 2
+      },
+      "burst_trait": {
+        "id": "dive_stun",
+        "desc": "俯冲目标并眩晕1回合",
+        "stun_rounds": 1
+      },
+      "burst_threshold": 3
+    },
+    "axeman": {
+      "burst_label": "斩杀",
+      "name": "斧手",
+      "burn_trait": {
+        "id": "armor_shred",
+        "desc": "燃烧：无攻击加成（v6.80 简化）",
+        "defense_shred": 0.2
+      },
+      "burst_trait": {
+        "id": "execute_again",
+        "desc": "斩杀再动：击杀回2魂火，并可再行动一次（每场1次）",
+        "soulfire_gain_on_kill": 2,
+        "reset_action_on_kill": true,
+        "per_battle_once": true
+      },
+      "burst_threshold": 4
+    },
+    "dragonborn": {
+      "burst_label": "龙威",
+      "name": "龙裔",
+      "burn_trait": {
+        "id": "dragon_breath",
+        "desc": "燃烧：无攻击加成（v6.80 简化）"
+      },
+      "burst_trait": {
+        "id": "dragon_nova",
+        "desc": "爆发：附加3层灼烧（龙息/地块已移除）",
+        "burn_stacks": 3
+      },
+      "burst_threshold": 3
+    }
+  },
+  "advanced_overrides": {
+    "_doc": "转职分支对魂火身份的改造：burn_trait/burst_trait 覆盖或追加，name=转职后名号，tint=外观色调(hex)，hud_icon=魂火HUD图标，burst_label=技能按钮爆发文案。id 严格对应 unit_data.json.advanced_branches[].id（v6.71 修正剑士三分支孤儿id）。",
+    "archer_sniper": {
+      "name": "神射手",
+      "hud_icon": "焰",
+      "burst_label": "专精"
+    },
+    "armored_paladin": {
+      "name": "圣骑士",
+      "hud_icon": "盾",
+      "burst_label": "专精"
+    },
+    "armored_flamebearer": {
+      "name": "焚身者",
+      "hud_icon": "焰",
+      "burst_label": "专精"
+    },
+    "swordsman_hidden_branch": {
+      "name": "灰烬剑圣",
+      "hud_icon": "焰",
+      "tint": "#C0392B",
+      "burst_label": "专精",
+      "burn_trait": {
+        "id": "cleave_adjacent_burn",
+        "desc": "v6.80 简化：仅保留非伤害特效（id, desc, burn_stacks）",
+        "burn_stacks": 1
+      },
+      "burst_trait": {
+        "id": "sweep_knockback_detonate",
+        "desc": "v6.80 简化：仅保留非伤害特效（id, desc, knockback）",
+        "knockback": 1
+      },
+      "burst_threshold": 3
+    },
+    "swordsman_guardian": {
+      "name": "盾卫",
+      "hud_icon": "盾",
+      "tint": "#D4AC0D",
+      "burst_label": "专精",
+      "burn_trait": {
+        "id": "parry_reflect",
+        "desc": "受击反弹30%",
+        "reflect": 0.3
+      },
+      "burst_trait": {
+        "id": "taunt_shield_counter",
+        "desc": "嘲讽+护盾+反击强化",
+        "taunt_rounds": 1,
+        "shield_damage_reduction": 0.3,
+        "counter_boost": true
+      },
+      "burst_threshold": 4,
+      "zoc": true
+    },
+    "swordsman_berserker": {
+      "name": "狂战士",
+      "hud_icon": "风",
+      "tint": "#1ABC9C",
+      "burst_label": "专精",
+      "burn_trait": {
+        "id": "swift_step",
+        "desc": "移动+2，普攻后可再移动1格",
+        "move_bonus_override": 2,
+        "move_after_attack": 1
+      },
+      "burst_trait": {
+        "id": "triple_dash",
+        "desc": "v6.80 简化：仅保留非伤害特效（id, desc）"
+      },
+      "burst_threshold": 3
+    }
+  },
+  "common_base": {
+    "_doc": "v6.74 魂火通用底盘：只保留燃烧阈值；移动+1与溅射50%已移除，改为各单位 burn_trait 专属强化（移动型加移动、防守型加防御、输出型统一加攻击）。",
+    "burning_threshold": 0.5
+  },
+  "burst_multiplier": {
+    "_doc": "v6.73 爆发态：threshold=全局兜底阈值（单位身份可覆盖）；魂火≥阈值即进入持续爆发态，不清空魂火、不结束行动，普攻获得 burst_damage_mult 固定倍率 + 单位 burst_trait 特效；主动技能照常释放、不触发爆发。force_crit=爆发普攻强制暴击；shield_reduction_cap=护盾近似减伤的上限。旧字段 extra_damage_per_soulfire/flat_damage_per_soulfire 已废弃不再读取。",
+    "threshold": 3,
+    "burst_damage_mult": 1.3,
+    "force_crit": true,
+    "shield_reduction_cap": 0.75
+  },
+  "knockback": {
+    "_doc": "击退/位置后果配置（三分支）：cells_by_threshold=按爆发阈值给的基础击退格数(现统一1格)；位置后果伤害一律按本次主伤害的50%结算——撞墙(不可通行有碰撞地形如山/墙壁，不含水面)/撞我方单位→被推者自伤+眩晕，撞敌方单位→对方吃伤害且不位移、被推者不再二次扣；wall_stun_rounds=撞墙眩晕回合；step_frames=逐格位移帧数；push_travel_duration=击退位移到下一格的表演时长(秒，短于原逐格0.08s，位移到位后才播shader受击动画，不额外等待、纳入表演时长)；bounce_amplitude/bounce_duration=撞退弹回动画的冲出距离(px)与总时长(秒)。墙/我方单位撞击会播撞退+弹回动画。旧字段 wall_damage_per_cell/push_damage/max_chain_depth/chain_damage_falloff/min_chain_cells 仅为历史存档兼容保留，新规则不再读取。",
+    "cells_by_threshold": {
+      "3": 1,
+      "4": 1,
+      "5": 1
+    },
+    "wall_damage_per_cell": 0.2,
+    "wall_stun_rounds": 1,
+    "push_damage": 0.15,
+    "max_chain_depth": 3,
+    "chain_damage_falloff": 0.6,
+    "min_chain_cells": 1,
+    "step_frames": 3,
+    "push_travel_duration": 0.05,
+    "bounce_amplitude": 3.0,
+    "bounce_duration": 0.18
+  },
+  "position": {
+    "_doc": "v6.68 位置后果统一配置。flanking=夹击（攻击者阵营在目标四周的存活单位数≥min_allies 即成立，damage_bonus 为主伤害加成，no_counter=被夹击者不可反击）；danger_terrain=危险地形（灰烬地块作为危险地块，push_damage_multiplier=被推入时按地块基础伤害的倍数追加，trigger_abnormal=false）；zoc=守护卡位（providers=单位 key 列表，provider_advanced=转职 key 列表，单位身份里的 zoc=true 亦可；stop_on_enter=进入敌方控制区即停步，block_leave=处于敌方控制区时无法离开，ignore_flying=飞行单位无视）。",
+    "flanking": {
+      "enabled": true,
+      "min_allies": 2,
+      "damage_bonus": 0.15,
+      "no_counter": true,
+      "hint": "夹击！伤害 +15%，目标无法反击"
+    },
+    "danger_terrain": {
+      "enabled": true,
+      "ash_tile_as_danger": true,
+      "push_damage_multiplier": 1.0
+    },
+    "zoc": {
+      "enabled": true,
+      "providers": [
+        "armored"
+      ],
+      "provider_advanced": [
+        "swordsman_guardian"
+      ],
+      "stop_on_enter": true,
+      "block_leave": true,
+      "ignore_flying": true,
+      "hint": "ZOC 卡位！进入敌方控制区后无法继续移动"
+    }
+  }
+}

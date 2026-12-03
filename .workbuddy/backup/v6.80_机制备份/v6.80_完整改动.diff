@@ -1,0 +1,2354 @@
+diff --git a/content/data/config/soulfire_identity.json b/content/data/config/soulfire_identity.json
+index 9ca93a9..371b8e1 100644
+--- a/content/data/config/soulfire_identity.json
++++ b/content/data/config/soulfire_identity.json
+@@ -2,41 +2,35 @@
+   "_doc": "v6.74 魂火身份表：燃烧态特有效果 + 爆发附加 + 转职身份改造。燃烧态只保留阈值(>50%)，移动+1/溅射50%通用底盘已移除，改为各单位 burn_trait 差异化强化（机动型加移动、防守型加防御/反弹、输出型统一 attack_bonus +20%、辅助型治疗强化）。爆发态=魂火≥单位 burst_threshold(快爆3/中4/慢5，转职可覆盖)，普攻获固定倍率+burst_trait，不清火不结束行动。数值字段由 CombatManager 解释，未知字段安全忽略。",
+   "units": {
+     "swordsman": {
+-      "burst_label": "横扫击退",
++      "burst_label": "坚守",
+       "name": "剑士",
+       "burn_trait": {
+         "id": "cleave_adjacent",
+-        "desc": "燃烧：横扫相邻敌人50%攻击 + 攻击力+20%",
+-        "adjacent_multiplier": 0.5,
+-        "attack_bonus": 0.2
++        "desc": "燃烧：无攻击加成（v6.80 简化）"
+       },
+       "burst_trait": {
+         "id": "sweep_knockback",
+-        "desc": "横扫相邻敌人80%攻击并击退1格",
+-        "adjacent_multiplier": 0.8,
++        "desc": "爆发：击退1格（伤害型横扫已移除）",
+         "knockback": 1
+       },
+       "burst_threshold": 4
+     },
+     "mage": {
+-      "burst_label": "范围灼烧",
++      "burst_label": "秘法",
+       "name": "法师",
+       "burn_trait": {
+         "id": "spell_amp",
+-        "desc": "燃烧：技能伤害+20% + 攻击力+20%",
+-        "damage_bonus": 0.2,
+-        "attack_bonus": 0.2
++        "desc": "燃烧：无攻击加成（v6.80 简化）"
+       },
+       "burst_trait": {
+         "id": "magic_nova",
+-        "desc": "目标周围范围爆炸并附加2层灼烧",
+-        "aoe_multiplier": 0.6,
++        "desc": "爆发：附加2层灼烧（范围爆炸已移除）",
+         "burn_stacks": 2
+       },
+       "burst_threshold": 3
+     },
+     "cleric": {
+-      "burst_label": "治疗净化",
++      "burst_label": "守护",
+       "name": "牧师",
+       "burn_trait": {
+         "id": "heal_engine",
+@@ -54,7 +48,7 @@
+       "burst_threshold": 5
+     },
+     "armored": {
+-      "burst_label": "嘲讽护盾",
++      "burst_label": "铁壁",
+       "name": "重甲",
+       "burn_trait": {
+         "id": "thorns",
+@@ -73,46 +67,39 @@
+       "zoc": true
+     },
+     "archer": {
+-      "burst_label": "穿甲狙击",
++      "burst_label": "速射",
+       "name": "弓手",
+       "burn_trait": {
+         "id": "pierce_shot",
+-        "desc": "燃烧：普攻穿透1目标 + 攻击力+20%",
+-        "pierce_targets": 1,
+-        "attack_bonus": 0.2
++        "desc": "燃烧：无攻击加成（v6.80 简化）"
+       },
+       "burst_trait": {
+         "id": "snipe_armorbreak",
+-        "desc": "无视50%减伤的穿甲狙击",
+-        "ignore_reduction": 0.5,
+-        "armor_break": true
++        "desc": "爆发：无伤害特效（穿甲/破甲已移除）"
+       },
+       "burst_threshold": 4
+     },
+     "spearman": {
+-      "burst_label": "贯穿击退",
++      "burst_label": "突击",
+       "name": "枪兵",
+       "burn_trait": {
+         "id": "line_pierce",
+-        "desc": "燃烧：普攻贯穿直线，第二目标50%伤害 + 攻击力+20%",
+-        "second_target_multiplier": 0.5,
+-        "attack_bonus": 0.2
++        "desc": "燃烧：无攻击加成（v6.80 简化）"
+       },
+       "burst_trait": {
+         "id": "line_sweep_knockback",
+-        "desc": "直线贯穿所有敌人并击退1格",
++        "desc": "爆发：击退1格（贯穿伤害已移除）",
+         "knockback": 1
+       },
+       "burst_threshold": 4
+     },
+     "pegasus": {
+-      "burst_label": "俯冲眩晕",
++      "burst_label": "疾风",
+       "name": "飞马",
+       "burn_trait": {
+         "id": "swift_charge",
+-        "desc": "燃烧：移动+2、可穿越敌方单位（机动型，不加攻击）",
+-        "move_bonus_override": 2,
+-        "pass_through": true
++        "desc": "燃烧：移动+2（机动型，不加攻击）",
++        "move_bonus_override": 2
+       },
+       "burst_trait": {
+         "id": "dive_stun",
+@@ -122,13 +109,12 @@
+       "burst_threshold": 3
+     },
+     "axeman": {
+-      "burst_label": "斩杀再动",
++      "burst_label": "斩杀",
+       "name": "斧手",
+       "burn_trait": {
+         "id": "armor_shred",
+-        "desc": "燃烧：普攻破甲20% + 攻击力+20%",
+-        "defense_shred": 0.2,
+-        "attack_bonus": 0.2
++        "desc": "燃烧：无攻击加成（v6.80 简化）",
++        "defense_shred": 0.2
+       },
+       "burst_trait": {
+         "id": "execute_again",
+@@ -140,19 +126,16 @@
+       "burst_threshold": 4
+     },
+     "dragonborn": {
+-      "burst_label": "龙息灼烧",
++      "burst_label": "龙威",
+       "name": "龙裔",
+       "burn_trait": {
+         "id": "dragon_breath",
+-        "desc": "燃烧：锥形龙息额外30%伤害 + 攻击力+20%",
+-        "breath_multiplier": 0.3,
+-        "attack_bonus": 0.2
++        "desc": "燃烧：无攻击加成（v6.80 简化）"
+       },
+       "burst_trait": {
+         "id": "dragon_nova",
+-        "desc": "锥形龙息+3层灼烧+地面燃烧地块",
+-        "burn_stacks": 3,
+-        "leave_ash_tile": true
++        "desc": "爆发：附加3层灼烧（龙息/地块已移除）",
++        "burn_stacks": 3
+       },
+       "burst_threshold": 3
+     }
+@@ -162,36 +145,32 @@
+     "archer_sniper": {
+       "name": "神射手",
+       "hud_icon": "焰",
+-      "burst_label": "穿甲狙击"
++      "burst_label": "专精"
+     },
+     "armored_paladin": {
+       "name": "圣骑士",
+       "hud_icon": "盾",
+-      "burst_label": "嘲讽护盾"
++      "burst_label": "专精"
+     },
+     "armored_flamebearer": {
+       "name": "焚身者",
+       "hud_icon": "焰",
+-      "burst_label": "烈焰横扫"
++      "burst_label": "专精"
+     },
+     "swordsman_hidden_branch": {
+       "name": "灰烬剑圣",
+       "hud_icon": "焰",
+       "tint": "#C0392B",
+-      "burst_label": "横扫引爆",
++      "burst_label": "专精",
+       "burn_trait": {
+         "id": "cleave_adjacent_burn",
+-        "desc": "燃烧：横扫附带灼烧 + 攻击力+20%",
+-        "adjacent_multiplier": 0.5,
+-        "burn_stacks": 1,
+-        "attack_bonus": 0.2
++        "desc": "v6.80 简化：仅保留非伤害特效（id, desc, burn_stacks）",
++        "burn_stacks": 1
+       },
+       "burst_trait": {
+         "id": "sweep_knockback_detonate",
+-        "desc": "横扫+击退+引爆灼烧",
+-        "adjacent_multiplier": 0.8,
+-        "knockback": 1,
+-        "detonate_burn": true
++        "desc": "v6.80 简化：仅保留非伤害特效（id, desc, knockback）",
++        "knockback": 1
+       },
+       "burst_threshold": 3
+     },
+@@ -199,7 +178,7 @@
+       "name": "盾卫",
+       "hud_icon": "盾",
+       "tint": "#D4AC0D",
+-      "burst_label": "嘲讽护盾",
++      "burst_label": "专精",
+       "burn_trait": {
+         "id": "parry_reflect",
+         "desc": "受击反弹30%",
+@@ -219,7 +198,7 @@
+       "name": "狂战士",
+       "hud_icon": "风",
+       "tint": "#1ABC9C",
+-      "burst_label": "三段突进",
++      "burst_label": "专精",
+       "burn_trait": {
+         "id": "swift_step",
+         "desc": "移动+2，普攻后可再移动1格",
+@@ -228,9 +207,7 @@
+       },
+       "burst_trait": {
+         "id": "triple_dash",
+-        "desc": "多段突进（3段），每段60%",
+-        "hit_count": 3,
+-        "hit_multiplier": 0.6
++        "desc": "v6.80 简化：仅保留非伤害特效（id, desc）"
+       },
+       "burst_threshold": 3
+     }
+diff --git a/content/data/talents.json b/content/data/talents.json
+index 635db80..161ea89 100644
+--- a/content/data/talents.json
++++ b/content/data/talents.json
+@@ -1,810 +1,801 @@
+ {
+   "crit": {
+-	"id": "crit",
+-	"display_name": "暴击",
+-	"description": "攻击时造成 1.5 倍伤害，并削弱目标 20% 物理减伤（持续本场，最多叠 50%）",
+-	"flavor": "「你相信直觉吗？」\n「不。」\n「那你为什么总在关键时刻闭上眼？」",
+-	"school": "敏捷",
+-	"rarity": "rare",
+-	"icon": "item_100.png",
+-	"accumulation_threshold": 3,
+-	"cooldown_after_trigger": 0,
+-	"effect_type": "attack",
+-	"effect_params": {
+-	  "damage_multiplier": 1.5,
+-	  "defense_shred": 0.2,
+-	  "shred_cap": 0.5
+-	},
+-	"compatible_units": [],
+-	"unlock_type": "default",
+-	"tutorial_stage": 0
++    "id": "crit",
++    "display_name": "暴击",
++    "description": "攻击时造成 1.5 倍伤害，并削弱目标 20% 物理减伤（持续本场，最多叠 50%）",
++    "flavor": "「你相信直觉吗？」\n「不。」\n「那你为什么总在关键时刻闭上眼？」",
++    "school": "敏捷",
++    "rarity": "rare",
++    "icon": "item_100.png",
++    "accumulation_threshold": 3,
++    "cooldown_after_trigger": 0,
++    "effect_type": "attack",
++    "effect_params": {
++      "damage_multiplier": 1.5,
++      "defense_shred": 0.2,
++      "shred_cap": 0.5
++    },
++    "compatible_units": [],
++    "unlock_type": "default",
++    "tutorial_stage": 0
+   },
+   "double_attack": {
+-	"id": "double_attack",
+-	"display_name": "二次攻击",
+-	"description": "攻击后额外攻击一次",
+-	"flavor": "第一刀是让人闭嘴的。第二刀是让他闭嘴的。",
+-	"school": "敏捷",
+-	"rarity": "rare",
+-	"icon": "item_101.png",
+-	"accumulation_threshold": 2,
+-	"cooldown_after_trigger": 0,
+-	"effect_type": "attack",
+-	"effect_params": {
+-	  "extra_attack_multiplier": 0.8
+-	},
+-	"compatible_units": [],
+-	"unlock_type": "default",
+-	"tutorial_stage": 0
++    "id": "double_attack",
++    "display_name": "二次攻击",
++    "description": "攻击后额外攻击一次",
++    "flavor": "第一刀是让人闭嘴的。第二刀是让他闭嘴的。",
++    "school": "敏捷",
++    "rarity": "rare",
++    "icon": "item_101.png",
++    "accumulation_threshold": 2,
++    "cooldown_after_trigger": 0,
++    "effect_type": "attack",
++    "effect_params": {
++      "extra_attack_multiplier": 0.8
++    },
++    "compatible_units": [],
++    "unlock_type": "default",
++    "tutorial_stage": 0
+   },
+   "parry": {
+-	"id": "parry",
+-	"display_name": "盾反",
+-	"description": "受击时反弹50%伤害",
+-	"flavor": "盾不是用来挡的。是用来听——听清楚敌人什么时候会露出空隙。",
+-	"school": "力量",
+-	"rarity": "rare",
+-	"icon": "item_102.png",
+-	"accumulation_threshold": 2,
+-	"cooldown_after_trigger": 0,
+-	"effect_type": "defense",
+-	"effect_params": {
+-	  "reflect_multiplier": 0.5
+-	},
+-	"compatible_units": [],
+-	"unlock_type": "default",
+-	"tutorial_stage": 1
++    "id": "parry",
++    "display_name": "盾反",
++    "description": "受击时反弹50%伤害",
++    "flavor": "盾不是用来挡的。是用来听——听清楚敌人什么时候会露出空隙。",
++    "school": "力量",
++    "rarity": "rare",
++    "icon": "item_102.png",
++    "accumulation_threshold": 2,
++    "cooldown_after_trigger": 0,
++    "effect_type": "defense",
++    "effect_params": {
++      "reflect_multiplier": 0.5
++    },
++    "compatible_units": [],
++    "unlock_type": "default",
++    "tutorial_stage": 1
+   },
+   "block": {
+-	"id": "block",
+-	"display_name": "格挡",
+-	"description": "受击时减免50%伤害",
+-	"flavor": "格挡。全身收紧，只留一个角度给痛苦。\n\n剩下的角度，给活命。",
+-	"school": "力量",
+-	"rarity": "rare",
+-	"icon": "item_103.png",
+-	"accumulation_threshold": 2,
+-	"cooldown_after_trigger": 0,
+-	"effect_type": "defense",
+-	"effect_params": {
+-	  "damage_reduction": 0.5
+-	},
+-	"compatible_units": [],
+-	"unlock_type": "default",
+-	"tutorial_stage": 0
++    "id": "block",
++    "display_name": "格挡",
++    "description": "受击时减免50%伤害",
++    "flavor": "格挡。全身收紧，只留一个角度给痛苦。\n\n剩下的角度，给活命。",
++    "school": "力量",
++    "rarity": "rare",
++    "icon": "item_103.png",
++    "accumulation_threshold": 2,
++    "cooldown_after_trigger": 0,
++    "effect_type": "defense",
++    "effect_params": {
++      "damage_reduction": 0.5
++    },
++    "compatible_units": [],
++    "unlock_type": "default",
++    "tutorial_stage": 0
+   },
+   "bleed": {
+-	"id": "bleed",
+-	"display_name": "出血",
+-	"description": "攻击累积出血层数，5层触发15%生命值伤害",
+-	"flavor": "血会流。血会累积。血会记住。\n\n五层之后，血会替你还。",
+-	"school": "敏捷",
+-	"rarity": "rare",
+-	"icon": "item_104.png",
+-	"accumulation_threshold": 1,
+-	"cooldown_after_trigger": 0,
+-	"effect_type": "attack",
+-	"effect_params": {
+-	  "max_stacks": 5,
+-	  "damage_percent": 0.15
+-	},
+-	"compatible_units": [],
+-	"unlock_type": "default",
+-	"soul_cost": 30,
+-	"tutorial_stage": 3
++    "id": "bleed",
++    "display_name": "出血",
++    "description": "攻击累积出血层数，5层触发15%生命值伤害",
++    "flavor": "血会流。血会累积。血会记住。\n\n五层之后，血会替你还。",
++    "school": "敏捷",
++    "rarity": "rare",
++    "icon": "item_104.png",
++    "accumulation_threshold": 1,
++    "cooldown_after_trigger": 0,
++    "effect_type": "attack",
++    "effect_params": {
++      "max_stacks": 5,
++      "damage_percent": 0.15
++    },
++    "compatible_units": [],
++    "unlock_type": "default",
++    "soul_cost": 30,
++    "tutorial_stage": 3
+   },
+   "spell_chain": {
+-	"id": "spell_chain",
+-	"display_name": "法术连击",
+-	"description": "施法时额外施法一次",
+-	"flavor": "第二道咒语比第一道难。因为它不念了。\n\n念错了，就没有第三道。",
+-	"school": "智力",
+-	"rarity": "epic",
+-	"icon": "item_105.png",
+-	"accumulation_threshold": 3,
+-	"cooldown_after_trigger": 0,
+-	"effect_type": "magic",
+-	"effect_params": {
+-	  "extra_cast_multiplier": 0.8
+-	},
+-	"compatible_units": [],
+-	"unlock_type": "default",
+-	"soul_cost": 30,
+-	"tutorial_stage": 3
++    "id": "spell_chain",
++    "display_name": "法术连击",
++    "description": "施法时额外施法一次",
++    "flavor": "第二道咒语比第一道难。因为它不念了。\n\n念错了，就没有第三道。",
++    "school": "智力",
++    "rarity": "epic",
++    "icon": "item_105.png",
++    "accumulation_threshold": 3,
++    "cooldown_after_trigger": 0,
++    "effect_type": "magic",
++    "effect_params": {
++      "extra_cast_multiplier": 0.8
++    },
++    "compatible_units": [],
++    "unlock_type": "default",
++    "soul_cost": 30,
++    "tutorial_stage": 3
+   },
+   "heal_boost": {
+-	"id": "heal_boost",
+-	"display_name": "治愈强化",
+-	"description": "治疗量提升30%",
+-	"flavor": "更好的治疗不是更快，是让人相信：会好起来的。",
+-	"school": "信仰",
+-	"rarity": "rare",
+-	"icon": "item_106.png",
+-	"accumulation_threshold": 2,
+-	"cooldown_after_trigger": 0,
+-	"effect_type": "heal",
+-	"effect_params": {
+-	  "heal_multiplier": 1.3
+-	},
+-	"compatible_units": [],
+-	"unlock_type": "default",
+-	"soul_cost": 30,
+-	"tutorial_stage": 3
++    "id": "heal_boost",
++    "display_name": "治愈强化",
++    "description": "治疗量提升30%",
++    "flavor": "更好的治疗不是更快，是让人相信：会好起来的。",
++    "school": "信仰",
++    "rarity": "rare",
++    "icon": "item_106.png",
++    "accumulation_threshold": 2,
++    "cooldown_after_trigger": 0,
++    "effect_type": "heal",
++    "effect_params": {
++      "heal_multiplier": 1.3
++    },
++    "compatible_units": [],
++    "unlock_type": "default",
++    "soul_cost": 30,
++    "tutorial_stage": 3
+   },
+   "counter_boost": {
+-	"id": "counter_boost",
+-	"display_name": "反击强化",
+-	"description": "反击伤害+50%",
+-	"flavor": "挨打不还手，是懦弱。\n\n只还手，是本能。\n\n还手更狠，是训练。",
+-	"school": "力量",
+-	"rarity": "rare",
+-	"icon": "item_107.png",
+-	"accumulation_threshold": 2,
+-	"cooldown_after_trigger": 0,
+-	"effect_type": "defense",
+-	"effect_params": {
+-	  "counter_multiplier": 1.5
+-	},
+-	"compatible_units": [],
+-	"unlock_type": "default",
+-	"soul_cost": 30,
+-	"tutorial_stage": 3
++    "id": "counter_boost",
++    "display_name": "反击强化",
++    "description": "反击伤害+50%",
++    "flavor": "挨打不还手，是懦弱。\n\n只还手，是本能。\n\n还手更狠，是训练。",
++    "school": "力量",
++    "rarity": "rare",
++    "icon": "item_107.png",
++    "accumulation_threshold": 2,
++    "cooldown_after_trigger": 0,
++    "effect_type": "defense",
++    "effect_params": {
++      "counter_multiplier": 1.5
++    },
++    "compatible_units": [],
++    "unlock_type": "default",
++    "soul_cost": 30,
++    "tutorial_stage": 3
+   },
+   "lifesteal": {
+-	"id": "lifesteal",
+-	"display_name": "吸血",
+-	"description": "攻击后恢复 30% 伤害的 HP",
+-	"flavor": "喝敌人的血续命。\n\n——这算活着吗？\n——这算活着。",
+-	"school": "力量",
+-	"rarity": "rare",
+-	"icon": "item_108.png",
+-	"accumulation_threshold": 3,
+-	"cooldown_after_trigger": 2,
+-	"effect_type": "attack",
+-	"effect_params": {
+-	  "lifesteal_percent": 0.3
+-	},
+-	"compatible_units": [],
+-	"unlock_type": "default",
+-	"tutorial_stage": 1
++    "id": "lifesteal",
++    "display_name": "吸血",
++    "description": "攻击后恢复 30% 伤害的 HP",
++    "flavor": "喝敌人的血续命。\n\n——这算活着吗？\n——这算活着。",
++    "school": "力量",
++    "rarity": "rare",
++    "icon": "item_108.png",
++    "accumulation_threshold": 3,
++    "cooldown_after_trigger": 2,
++    "effect_type": "attack",
++    "effect_params": {
++      "lifesteal_percent": 0.3
++    },
++    "compatible_units": [],
++    "unlock_type": "default",
++    "tutorial_stage": 1
+   },
+   "revive": {
+-	"id": "revive",
+-	"display_name": "复活",
+-	"description": "首次死亡时满血复活一次（整场仅一次）",
+-	"flavor": "第一次死，会回来。\n\n——为什么？\n——因为有人没让你走。",
+-	"school": "信仰",
+-	"rarity": "legendary",
+-	"icon": "item_109.png",
+-	"accumulation_threshold": 4,
+-	"cooldown_after_trigger": 9999,
+-	"effect_type": "defense",
+-	"effect_params": {},
+-	"compatible_units": [],
+-	"unlock_type": "default",
+-	"soul_cost": 60,
+-	"tutorial_stage": 3
++    "id": "revive",
++    "display_name": "复活",
++    "description": "首次死亡时满血复活一次（整场仅一次）",
++    "flavor": "第一次死，会回来。\n\n——为什么？\n——因为有人没让你走。",
++    "school": "信仰",
++    "rarity": "legendary",
++    "icon": "item_109.png",
++    "accumulation_threshold": 4,
++    "cooldown_after_trigger": 9999,
++    "effect_type": "defense",
++    "effect_params": {},
++    "compatible_units": [],
++    "unlock_type": "default",
++    "soul_cost": 60,
++    "tutorial_stage": 3
+   },
+   "combo": {
+-	"id": "combo",
+-	"display_name": "连击",
+-	"description": "连续攻击同一目标，伤害递增",
+-	"flavor": "",
+-	"school": "敏捷",
+-	"rarity": "epic",
+-	"icon": "item_110.png",
+-	"accumulation_threshold": 3,
+-	"cooldown_after_trigger": 1,
+-	"effect_type": "attack",
+-	"effect_params": {
+-	  "combo_multiplier": 0.15
+-	},
+-	"compatible_units": [],
+-	"unlock_type": "default",
+-	"soul_cost": 40,
+-	"tutorial_stage": 3
++    "id": "combo",
++    "display_name": "连击",
++    "description": "连续攻击同一目标，伤害递增",
++    "flavor": "",
++    "school": "敏捷",
++    "rarity": "epic",
++    "icon": "item_110.png",
++    "accumulation_threshold": 3,
++    "cooldown_after_trigger": 1,
++    "effect_type": "attack",
++    "effect_params": {
++      "combo_multiplier": 0.15
++    },
++    "compatible_units": [],
++    "unlock_type": "default",
++    "soul_cost": 40,
++    "tutorial_stage": 3
+   },
+   "blood_rage": {
+-	"id": "blood_rage",
+-	"display_name": "血怒",
+-	"description": "击杀敌人后回复 15/20/25% 最大 HP",
+-	"flavor": "",
+-	"school": "力量",
+-	"rarity": "epic",
+-	"icon": "item_111.png",
+-	"accumulation_threshold": 3,
+-	"cooldown_after_trigger": 2,
+-	"effect_type": "attack",
+-	"effect_params": {
+-	  "heal_percent": 0.2
+-	},
+-	"compatible_units": [],
+-	"unlock_type": "default",
+-	"soul_cost": 40,
+-	"tutorial_stage": 3
++    "id": "blood_rage",
++    "display_name": "血怒",
++    "description": "击杀敌人后回复 15/20/25% 最大 HP",
++    "flavor": "",
++    "school": "力量",
++    "rarity": "epic",
++    "icon": "item_111.png",
++    "accumulation_threshold": 3,
++    "cooldown_after_trigger": 2,
++    "effect_type": "attack",
++    "effect_params": {
++      "heal_percent": 0.2
++    },
++    "compatible_units": [],
++    "unlock_type": "default",
++    "soul_cost": 40,
++    "tutorial_stage": 3
+   },
+   "cleave": {
+-	"id": "cleave",
+-	"display_name": "连斩",
+-	"description": "击杀敌人后，本回合可再攻击一次（每回合限 1 次）",
+-	"flavor": "",
+-	"school": "敏捷",
+-	"rarity": "epic",
+-	"icon": "item_112.png",
+-	"accumulation_threshold": 4,
+-	"cooldown_after_trigger": 3,
+-	"effect_type": "attack",
+-	"effect_params": {},
+-	"compatible_units": [],
+-	"unlock_type": "default",
+-	"soul_cost": 60,
+-	"tutorial_stage": 3
++    "id": "cleave",
++    "display_name": "连斩",
++    "description": "击杀敌人后，本回合可再攻击一次（每回合限 1 次）",
++    "flavor": "",
++    "school": "敏捷",
++    "rarity": "epic",
++    "icon": "item_112.png",
++    "accumulation_threshold": 4,
++    "cooldown_after_trigger": 3,
++    "effect_type": "attack",
++    "effect_params": {},
++    "compatible_units": [],
++    "unlock_type": "default",
++    "soul_cost": 60,
++    "tutorial_stage": 3
+   },
+   "vengeance": {
+-	"id": "vengeance",
+-	"display_name": "复仇",
+-	"description": "队友死亡时攻击 +30%（整场叠加）",
+-	"flavor": "",
+-	"school": "力量",
+-	"rarity": "rare",
+-	"icon": "item_113.png",
+-	"accumulation_threshold": 9999,
+-	"cooldown_after_trigger": 9999,
+-	"effect_type": "attack",
+-	"effect_params": {
+-	  "attack_bonus_per_stack": 0.3
+-	},
+-	"compatible_units": [],
+-	"unlock_type": "default",
+-	"soul_cost": 30,
+-	"tutorial_stage": 3
++    "id": "vengeance",
++    "display_name": "复仇",
++    "description": "队友死亡时攻击 +30%（整场叠加）",
++    "flavor": "",
++    "school": "力量",
++    "rarity": "rare",
++    "icon": "item_113.png",
++    "accumulation_threshold": 9999,
++    "cooldown_after_trigger": 9999,
++    "effect_type": "attack",
++    "effect_params": {
++      "attack_bonus_per_stack": 0.3
++    },
++    "compatible_units": [],
++    "unlock_type": "default",
++    "soul_cost": 30,
++    "tutorial_stage": 3
+   },
+   "zeal": {
+-	"id": "zeal",
+-	"display_name": "狂热",
+-	"description": "连续攻击同一目标伤害递增，最多 +50%",
+-	"flavor": "",
+-	"school": "敏捷",
+-	"rarity": "rare",
+-	"icon": "item_114.png",
+-	"accumulation_threshold": 2,
+-	"cooldown_after_trigger": 0,
+-	"effect_type": "attack",
+-	"effect_params": {
+-	  "per_stack": 0.1,
+-	  "max_stacks": 5
+-	},
+-	"compatible_units": [],
+-	"unlock_type": "default",
+-	"soul_cost": 30,
+-	"tutorial_stage": 3
++    "id": "zeal",
++    "display_name": "狂热",
++    "description": "连续攻击同一目标伤害递增，最多 +50%",
++    "flavor": "",
++    "school": "敏捷",
++    "rarity": "rare",
++    "icon": "item_114.png",
++    "accumulation_threshold": 2,
++    "cooldown_after_trigger": 0,
++    "effect_type": "attack",
++    "effect_params": {
++      "per_stack": 0.1,
++      "max_stacks": 5
++    },
++    "compatible_units": [],
++    "unlock_type": "default",
++    "soul_cost": 30,
++    "tutorial_stage": 3
+   },
+   "active_charge": {
+-	"id": "active_charge",
+-	"display_name": "冲锋",
+-	"description": "下次攻击伤害 ×1.8",
+-	"flavor": "",
+-	"school": "力量",
+-	"rarity": "rare",
+-	"icon": "item_115.png",
+-	"is_active_skill": true,
+-	"skill_cooldown": 0,
+-	"accumulation_threshold": 1,
+-	"cooldown_after_trigger": 0,
+-	"effect_type": "attack",
+-	"effect_params": {
+-	  "damage_mult": 1.8,
+-	  "soul_fire_cost": 2
+-	},
+-	"compatible_units": [],
+-	"unlock_type": "default",
+-	"soul_cost": 50,
+-	"tutorial_stage": 3,
+-	"anchor": "soul_skill",
+-	"tags": [
+-	  "位移",
+-	  "近战",
++    "id": "active_charge",
++    "display_name": "冲锋",
++    "description": "下次攻击伤害 ×1.8",
++    "flavor": "",
++    "school": "力量",
++    "rarity": "rare",
++    "icon": "item_115.png",
++    "is_active_skill": true,
++    "skill_cooldown": 0,
++    "accumulation_threshold": 1,
++    "cooldown_after_trigger": 0,
++    "effect_type": "attack",
++    "effect_params": {
++      "damage_mult": 1.8,
++      "soul_fire_cost": 2
++    },
++    "compatible_units": [],
++    "unlock_type": "default",
++    "soul_cost": 50,
++    "tutorial_stage": 3,
++    "anchor": "soul_skill",
++    "tags": [
++      "位移",
++      "近战",
+       "击退"
+-	],
+-	"cost": 2,
+-	"cooldown": 0,
+-	"school_affinity": "献祭"
++    ],
++    "cost": 2,
++    "cooldown": 0,
++    "school_affinity": "献祭"
+   },
+   "active_pierce": {
+-	"id": "active_pierce",
+-	"display_name": "贯穿",
+-	"description": "下次攻击伤害 ×1.2，并对目标正后方敌人溅射 50%",
+-	"flavor": "",
+-	"school": "力量",
+-	"rarity": "epic",
+-	"icon": "item_116.png",
+-	"is_active_skill": true,
+-	"skill_cooldown": 0,
+-	"accumulation_threshold": 1,
+-	"cooldown_after_trigger": 0,
+-	"effect_type": "attack",
+-	"effect_params": {
+-	  "damage_mult": 1.2,
+-	  "splash_percent": 0.5,
+-	  "soul_fire_cost": 2
+-	},
+-	"compatible_units": [],
+-	"unlock_type": "default",
+-	"soul_cost": 60,
+-	"tutorial_stage": 3,
+-	"anchor": "soul_skill",
+-	"tags": [
+-	  "直线",
+-	  "穿透",
++    "id": "active_pierce",
++    "display_name": "贯穿",
++    "description": "下次攻击伤害 ×1.2（溅射已移除）",
++    "flavor": "",
++    "school": "力量",
++    "rarity": "epic",
++    "icon": "item_116.png",
++    "is_active_skill": true,
++    "skill_cooldown": 0,
++    "accumulation_threshold": 1,
++    "cooldown_after_trigger": 0,
++    "effect_type": "attack",
++    "effect_params": {
++      "damage_mult": 1.2,
++      "soul_fire_cost": 2
++    },
++    "compatible_units": [],
++    "unlock_type": "default",
++    "soul_cost": 60,
++    "tutorial_stage": 3,
++    "anchor": "soul_skill",
++    "tags": [
++      "直线",
++      "穿透",
+       "远程"
+-	],
+-	"cost": 2,
+-	"cooldown": 0,
+-	"school_affinity": "余烬"
++    ],
++    "cost": 2,
++    "cooldown": 0,
++    "school_affinity": "余烬"
+   },
+   "active_heavy_slash": {
+-	"id": "active_heavy_slash",
+-	"display_name": "蓄力斩",
+-	"description": "下次攻击伤害 ×2.5",
+-	"flavor": "",
+-	"school": "力量",
+-	"rarity": "epic",
+-	"icon": "item_117.png",
+-	"is_active_skill": true,
+-	"skill_cooldown": 0,
+-	"accumulation_threshold": 1,
+-	"cooldown_after_trigger": 0,
+-	"effect_type": "attack",
+-	"effect_params": {
+-	  "damage_mult": 1.8,
+-	  "soul_fire_cost": 2
+-	},
+-	"compatible_units": [],
+-	"unlock_type": "default",
+-	"soul_cost": 60,
+-	"tutorial_stage": 3,
+-	"anchor": "soul_skill",
+-	"tags": [
+-	  "近战",
+-	  "蓄力",
++    "id": "active_heavy_slash",
++    "display_name": "蓄力斩",
++    "description": "下次攻击伤害 ×2.5",
++    "flavor": "",
++    "school": "力量",
++    "rarity": "epic",
++    "icon": "item_117.png",
++    "is_active_skill": true,
++    "skill_cooldown": 0,
++    "accumulation_threshold": 1,
++    "cooldown_after_trigger": 0,
++    "effect_type": "attack",
++    "effect_params": {
++      "damage_mult": 1.8,
++      "soul_fire_cost": 2
++    },
++    "compatible_units": [],
++    "unlock_type": "default",
++    "soul_cost": 60,
++    "tutorial_stage": 3,
++    "anchor": "soul_skill",
++    "tags": [
++      "近战",
++      "蓄力",
+       "破甲"
+-	],
+-	"cost": 2,
+-	"cooldown": 0,
+-	"school_affinity": "献祭"
++    ],
++    "cost": 2,
++    "cooldown": 0,
++    "school_affinity": "献祭"
+   },
+   "active_snipe": {
+-	"id": "active_snipe",
+-	"display_name": "狙击",
+-	"description": "消耗 3 魂火：下次攻击伤害 ×1.5、必定暴击、无视 30% 物理减伤，攻击距离 +2",
+-	"flavor": "",
+-	"school": "敏捷",
+-	"rarity": "epic",
+-	"icon": "item_118.png",
+-	"is_active_skill": true,
+-	"skill_cooldown": 0,
+-	"accumulation_threshold": 1,
+-	"cooldown_after_trigger": 0,
+-	"effect_type": "attack",
+-	"effect_params": {
+-	  "damage_mult": 1.5,
+-	  "range_bonus": 2,
+-	  "force_crit": true,
+-	  "physical_penetration": 0.3,
+-	  "soul_fire_cost": 3
+-	},
+-	"compatible_units": [],
+-	"unlock_type": "default",
+-	"soul_cost": 60,
+-	"tutorial_stage": 3,
+-	"anchor": "soul_skill",
+-	"tags": [
+-	  "远程",
+-	  "狙击",
++    "id": "active_snipe",
++    "display_name": "狙击",
++    "description": "下次攻击伤害 ×1.5（无视减伤/必暴已移除）",
++    "flavor": "",
++    "school": "敏捷",
++    "rarity": "epic",
++    "icon": "item_118.png",
++    "is_active_skill": true,
++    "skill_cooldown": 0,
++    "accumulation_threshold": 1,
++    "cooldown_after_trigger": 0,
++    "effect_type": "attack",
++    "effect_params": {
++      "damage_mult": 1.5,
++      "range_bonus": 2,
++      "soul_fire_cost": 3
++    },
++    "compatible_units": [],
++    "unlock_type": "default",
++    "soul_cost": 60,
++    "tutorial_stage": 3,
++    "anchor": "soul_skill",
++    "tags": [
++      "远程",
++      "狙击",
+       "破甲"
+-	],
+-	"cost": 3,
+-	"cooldown": 0,
+-	"school_affinity": "余烬"
++    ],
++    "cost": 3,
++    "cooldown": 0,
++    "school_affinity": "余烬"
+   },
+   "active_dive": {
+-	"id": "active_dive",
+-	"display_name": "俯冲",
+-	"description": "下次攻击伤害 ×1.6",
+-	"flavor": "",
+-	"school": "敏捷",
+-	"rarity": "rare",
+-	"icon": "item_119.png",
+-	"is_active_skill": true,
+-	"skill_cooldown": 0,
+-	"accumulation_threshold": 1,
+-	"cooldown_after_trigger": 0,
+-	"effect_type": "attack",
+-	"effect_params": {
+-	  "damage_mult": 1.6,
+-	  "soul_fire_cost": 2
+-	},
+-	"compatible_units": [],
+-	"unlock_type": "default",
+-	"soul_cost": 60,
+-	"tutorial_stage": 3,
+-	"anchor": "soul_skill",
+-	"tags": [
+-	  "位移",
+-	  "近战",
++    "id": "active_dive",
++    "display_name": "俯冲",
++    "description": "下次攻击伤害 ×1.6",
++    "flavor": "",
++    "school": "敏捷",
++    "rarity": "rare",
++    "icon": "item_119.png",
++    "is_active_skill": true,
++    "skill_cooldown": 0,
++    "accumulation_threshold": 1,
++    "cooldown_after_trigger": 0,
++    "effect_type": "attack",
++    "effect_params": {
++      "damage_mult": 1.6,
++      "soul_fire_cost": 2
++    },
++    "compatible_units": [],
++    "unlock_type": "default",
++    "soul_cost": 60,
++    "tutorial_stage": 3,
++    "anchor": "soul_skill",
++    "tags": [
++      "位移",
++      "近战",
+       "异常"
+-	],
+-	"cost": 2,
+-	"cooldown": 0,
+-	"school_affinity": "灰烬"
++    ],
++    "cost": 2,
++    "cooldown": 0,
++    "school_affinity": "灰烬"
+   },
+   "active_fireball": {
+-	"id": "active_fireball",
+-	"display_name": "火球",
+-	"description": "下次攻击命中时，目标相邻格敌人受 50% 伤害",
+-	"flavor": "",
+-	"school": "智力",
+-	"rarity": "epic",
+-	"icon": "item_120.png",
+-	"is_active_skill": true,
+-	"skill_cooldown": 0,
+-	"accumulation_threshold": 1,
+-	"cooldown_after_trigger": 0,
+-	"effect_type": "attack",
+-	"effect_params": {
+-	  "aoe_percent": 0.5,
+-	  "soul_fire_cost": 3
+-	},
+-	"compatible_units": [],
+-	"unlock_type": "default",
+-	"soul_cost": 70,
+-	"tutorial_stage": 3,
+-	"anchor": "soul_skill",
+-	"tags": [
+-	  "法术",
+-	  "范围",
++    "id": "active_fireball",
++    "display_name": "火球",
++    "description": "对目标造成一次魔法伤害（AOE 已移除）",
++    "flavor": "",
++    "school": "智力",
++    "rarity": "epic",
++    "icon": "item_120.png",
++    "is_active_skill": true,
++    "skill_cooldown": 0,
++    "accumulation_threshold": 1,
++    "cooldown_after_trigger": 0,
++    "effect_type": "attack",
++    "effect_params": {
++      "soul_fire_cost": 3
++    },
++    "compatible_units": [],
++    "unlock_type": "default",
++    "soul_cost": 70,
++    "tutorial_stage": 3,
++    "anchor": "soul_skill",
++    "tags": [
++      "法术",
++      "范围",
+       "异常"
+-	],
+-	"cost": 3,
+-	"cooldown": 0,
+-	"school_affinity": "烈焰"
++    ],
++    "cost": 3,
++    "cooldown": 0,
++    "school_affinity": "烈焰"
+   },
+   "active_mass_heal": {
+-	"id": "active_mass_heal",
+-	"display_name": "群体治愈",
+-	"description": "下次治疗时，其他友军回复该量 70%",
+-	"flavor": "",
+-	"school": "信仰",
+-	"rarity": "epic",
+-	"icon": "item_121.png",
+-	"is_active_skill": true,
+-	"skill_cooldown": 2,
+-	"accumulation_threshold": 1,
+-	"cooldown_after_trigger": 2,
+-	"effect_type": "heal",
+-	"effect_params": {
+-	  "mass_heal_percent": 0.7,
+-	  "soul_fire_cost": 3
+-	},
+-	"compatible_units": [],
+-	"unlock_type": "default",
+-	"soul_cost": 70,
+-	"tutorial_stage": 3,
+-	"anchor": "soul_skill",
+-	"tags": [
+-	  "治疗",
+-	  "范围",
++    "id": "active_mass_heal",
++    "display_name": "群体治愈",
++    "description": "下次治疗时，其他友军回复该量 70%",
++    "flavor": "",
++    "school": "信仰",
++    "rarity": "epic",
++    "icon": "item_121.png",
++    "is_active_skill": true,
++    "skill_cooldown": 2,
++    "accumulation_threshold": 1,
++    "cooldown_after_trigger": 2,
++    "effect_type": "heal",
++    "effect_params": {
++      "mass_heal_percent": 0.7,
++      "soul_fire_cost": 3
++    },
++    "compatible_units": [],
++    "unlock_type": "default",
++    "soul_cost": 70,
++    "tutorial_stage": 3,
++    "anchor": "soul_skill",
++    "tags": [
++      "治疗",
++      "范围",
+       "回复"
+-	],
+-	"cost": 3,
+-	"cooldown": 2,
+-	"school_affinity": "轮回"
++    ],
++    "cost": 3,
++    "cooldown": 2,
++    "school_affinity": "轮回"
+   },
+   "active_dragon_breath": {
+-	"id": "active_dragon_breath",
+-	"display_name": "龙息",
+-	"description": "下次攻击伤害 ×1.5 且攻击距离 +1",
+-	"flavor": "",
+-	"school": "信仰",
+-	"rarity": "legendary",
+-	"icon": "item_122.png",
+-	"is_active_skill": true,
+-	"skill_cooldown": 0,
+-	"accumulation_threshold": 1,
+-	"cooldown_after_trigger": 0,
+-	"effect_type": "attack",
+-	"effect_params": {
+-	  "damage_mult": 1.5,
+-	  "range_bonus": 1,
+-	  "soul_fire_cost": 3
+-	},
+-	"compatible_units": [],
+-	"unlock_type": "default",
+-	"soul_cost": 80,
+-	"tutorial_stage": 3,
+-	"anchor": "soul_skill",
+-	"tags": [
+-	  "法术",
+-	  "范围",
++    "id": "active_dragon_breath",
++    "display_name": "龙息",
++    "description": "下次攻击伤害 ×1.5 且攻击距离 +1",
++    "flavor": "",
++    "school": "信仰",
++    "rarity": "legendary",
++    "icon": "item_122.png",
++    "is_active_skill": true,
++    "skill_cooldown": 0,
++    "accumulation_threshold": 1,
++    "cooldown_after_trigger": 0,
++    "effect_type": "attack",
++    "effect_params": {
++      "damage_mult": 1.5,
++      "range_bonus": 1,
++      "soul_fire_cost": 3
++    },
++    "compatible_units": [],
++    "unlock_type": "default",
++    "soul_cost": 80,
++    "tutorial_stage": 3,
++    "anchor": "soul_skill",
++    "tags": [
++      "法术",
++      "范围",
+       "异常"
+-	],
+-	"cost": 3,
+-	"cooldown": 0,
+-	"school_affinity": "灰烬"
++    ],
++    "cost": 3,
++    "cooldown": 0,
++    "school_affinity": "灰烬"
+   },
+   "active_taunt": {
+-	"id": "active_taunt",
+-	"display_name": "嘲讽",
+-	"description": "下次攻击后，相邻敌人下回合强制攻击自己",
+-	"flavor": "",
+-	"school": "力量",
+-	"rarity": "rare",
+-	"icon": "item_123.png",
+-	"is_active_skill": true,
+-	"skill_cooldown": 3,
+-	"accumulation_threshold": 1,
+-	"cooldown_after_trigger": 3,
+-	"effect_type": "attack",
+-	"effect_params": {
+-	  "taunt_rounds": 1,
+-	  "soul_fire_cost": 2
+-	},
+-	"compatible_units": [],
+-	"unlock_type": "default",
+-	"soul_cost": 50,
+-	"tutorial_stage": 3,
+-	"anchor": "soul_skill",
+-	"tags": [
+-	  "控制",
+-	  "近战",
++    "id": "active_taunt",
++    "display_name": "嘲讽",
++    "description": "下次攻击后，相邻敌人下回合强制攻击自己",
++    "flavor": "",
++    "school": "力量",
++    "rarity": "rare",
++    "icon": "item_123.png",
++    "is_active_skill": true,
++    "skill_cooldown": 3,
++    "accumulation_threshold": 1,
++    "cooldown_after_trigger": 3,
++    "effect_type": "attack",
++    "effect_params": {
++      "taunt_rounds": 1,
++      "soul_fire_cost": 2
++    },
++    "compatible_units": [],
++    "unlock_type": "default",
++    "soul_cost": 50,
++    "tutorial_stage": 3,
++    "anchor": "soul_skill",
++    "tags": [
++      "控制",
++      "近战",
+       "守护"
+-	],
+-	"cost": 2,
+-	"cooldown": 3,
+-	"school_affinity": "守护"
++    ],
++    "cost": 2,
++    "cooldown": 3,
++    "school_affinity": "守护"
+   },
+   "active_cleave": {
+-	"id": "active_cleave",
+-	"display_name": "横扫",
+-	"description": "下次攻击伤害 ×1.25，并向目标侧后方溅射 50%",
+-	"flavor": "",
+-	"school": "力量",
+-	"rarity": "rare",
+-	"icon": "item_115.png",
+-	"is_active_skill": true,
+-	"skill_cooldown": 0,
+-	"accumulation_threshold": 1,
+-	"cooldown_after_trigger": 0,
+-	"effect_type": "attack",
+-	"effect_params": {
+-	  "damage_mult": 1.25,
+-	  "splash_percent": 0.5,
+-	  "soul_fire_cost": 2
+-	},
+-	"compatible_units": [],
+-	"unlock_type": "default",
+-	"tutorial_stage": 0,
+-	"anchor": "both",
+-	"tags": [
+-	  "近战",
+-	  "连击",
++    "id": "active_cleave",
++    "display_name": "横扫",
++    "description": "下次攻击伤害 ×1.25（溅射已移除）",
++    "flavor": "",
++    "school": "力量",
++    "rarity": "rare",
++    "icon": "item_115.png",
++    "is_active_skill": true,
++    "skill_cooldown": 0,
++    "accumulation_threshold": 1,
++    "cooldown_after_trigger": 0,
++    "effect_type": "attack",
++    "effect_params": {
++      "damage_mult": 1.25,
++      "soul_fire_cost": 2
++    },
++    "compatible_units": [],
++    "unlock_type": "default",
++    "tutorial_stage": 0,
++    "anchor": "both",
++    "tags": [
++      "近战",
++      "连击",
+       "范围"
+-	],
+-	"cost": 2,
+-	"cooldown": 0,
+-	"school_affinity": "献祭"
++    ],
++    "cost": 2,
++    "cooldown": 0,
++    "school_affinity": "献祭"
+   },
+   "active_guard_break": {
+-	"id": "active_guard_break",
+-	"display_name": "破甲击",
+-	"description": "下次攻击伤害 ×1.3，并无视目标 50% 物理减伤",
+-	"flavor": "",
+-	"school": "力量",
+-	"rarity": "rare",
+-	"icon": "item_116.png",
+-	"is_active_skill": true,
+-	"skill_cooldown": 0,
+-	"accumulation_threshold": 1,
+-	"cooldown_after_trigger": 0,
+-	"effect_type": "attack",
+-	"effect_params": {
+-	  "damage_mult": 1.3,
+-	  "physical_penetration": 0.5,
+-	  "soul_fire_cost": 2
+-	},
+-	"compatible_units": [],
+-	"unlock_type": "default",
+-	"tutorial_stage": 0,
+-	"anchor": "basic_attack",
+-	"tags": [
+-	  "近战",
++    "id": "active_guard_break",
++    "display_name": "破甲击",
++    "description": "下次攻击伤害 ×1.3（无视减伤已移除）",
++    "flavor": "",
++    "school": "力量",
++    "rarity": "rare",
++    "icon": "item_116.png",
++    "is_active_skill": true,
++    "skill_cooldown": 0,
++    "accumulation_threshold": 1,
++    "cooldown_after_trigger": 0,
++    "effect_type": "attack",
++    "effect_params": {
++      "damage_mult": 1.3,
++      "soul_fire_cost": 2
++    },
++    "compatible_units": [],
++    "unlock_type": "default",
++    "tutorial_stage": 0,
++    "anchor": "basic_attack",
++    "tags": [
++      "近战",
+       "破甲"
+-	],
+-	"cost": 2,
+-	"cooldown": 0,
+-	"school_affinity": "余烬"
++    ],
++    "cost": 2,
++    "cooldown": 0,
++    "school_affinity": "余烬"
+   },
+   "active_swift_shot": {
+-	"id": "active_swift_shot",
+-	"display_name": "速射",
+-	"description": "下次攻击伤害 ×1.2",
+-	"flavor": "",
+-	"school": "敏捷",
+-	"rarity": "rare",
+-	"icon": "item_118.png",
+-	"is_active_skill": true,
+-	"skill_cooldown": 0,
+-	"accumulation_threshold": 1,
+-	"cooldown_after_trigger": 0,
+-	"effect_type": "attack",
+-	"effect_params": {
+-	  "damage_mult": 1.2,
+-	  "soul_fire_cost": 2
+-	},
+-	"compatible_units": [],
+-	"unlock_type": "default",
+-	"tutorial_stage": 0,
+-	"anchor": "basic_attack",
+-	"tags": [
+-	  "远程",
++    "id": "active_swift_shot",
++    "display_name": "速射",
++    "description": "下次攻击伤害 ×1.2",
++    "flavor": "",
++    "school": "敏捷",
++    "rarity": "rare",
++    "icon": "item_118.png",
++    "is_active_skill": true,
++    "skill_cooldown": 0,
++    "accumulation_threshold": 1,
++    "cooldown_after_trigger": 0,
++    "effect_type": "attack",
++    "effect_params": {
++      "damage_mult": 1.2,
++      "soul_fire_cost": 2
++    },
++    "compatible_units": [],
++    "unlock_type": "default",
++    "tutorial_stage": 0,
++    "anchor": "basic_attack",
++    "tags": [
++      "远程",
+       "连击"
+-	],
+-	"cost": 2,
+-	"cooldown": 0,
+-	"school_affinity": "灰烬"
++    ],
++    "cost": 2,
++    "cooldown": 0,
++    "school_affinity": "灰烬"
+   },
+   "active_whirlwind": {
+-	"id": "active_whirlwind",
+-	"display_name": "旋风斩",
+-	"description": "下次攻击伤害 ×1.15，并对相邻敌人造成 50% 伤害",
+-	"flavor": "",
+-	"school": "力量",
+-	"rarity": "epic",
+-	"icon": "item_117.png",
+-	"is_active_skill": true,
+-	"skill_cooldown": 0,
+-	"accumulation_threshold": 1,
+-	"cooldown_after_trigger": 0,
+-	"effect_type": "attack",
+-	"effect_params": {
+-	  "damage_mult": 1.15,
+-	  "aoe_percent": 0.5,
+-	  "soul_fire_cost": 3
+-	},
+-	"compatible_units": [],
+-	"unlock_type": "default",
+-	"tutorial_stage": 0,
+-	"anchor": "both",
+-	"tags": [
+-	  "近战",
+-	  "范围",
++    "id": "active_whirlwind",
++    "display_name": "旋风斩",
++    "description": "下次攻击伤害 ×1.15（AOE 已移除）",
++    "flavor": "",
++    "school": "力量",
++    "rarity": "epic",
++    "icon": "item_117.png",
++    "is_active_skill": true,
++    "skill_cooldown": 0,
++    "accumulation_threshold": 1,
++    "cooldown_after_trigger": 0,
++    "effect_type": "attack",
++    "effect_params": {
++      "damage_mult": 1.15,
++      "soul_fire_cost": 3
++    },
++    "compatible_units": [],
++    "unlock_type": "default",
++    "tutorial_stage": 0,
++    "anchor": "both",
++    "tags": [
++      "近战",
++      "范围",
+       "连击"
+-	],
+-	"cost": 3,
+-	"cooldown": 0,
+-	"school_affinity": "烈焰"
++    ],
++    "cost": 3,
++    "cooldown": 0,
++    "school_affinity": "烈焰"
+   },
+   "active_battle_cry": {
+-	"id": "active_battle_cry",
+-	"display_name": "战吼",
+-	"description": "下次攻击伤害 ×1.1，并嘲讽相邻敌人 1 回合",
+-	"flavor": "",
+-	"school": "信仰",
+-	"rarity": "rare",
+-	"icon": "item_123.png",
+-	"is_active_skill": true,
+-	"skill_cooldown": 2,
+-	"accumulation_threshold": 1,
+-	"cooldown_after_trigger": 2,
+-	"effect_type": "attack",
+-	"effect_params": {
+-	  "damage_mult": 1.1,
+-	  "taunt_rounds": 1,
+-	  "soul_fire_cost": 2
+-	},
+-	"compatible_units": [],
+-	"unlock_type": "default",
+-	"tutorial_stage": 0,
+-	"anchor": "soul_skill",
+-	"tags": [
+-	  "控制",
++    "id": "active_battle_cry",
++    "display_name": "战吼",
++    "description": "下次攻击伤害 ×1.1，并嘲讽相邻敌人 1 回合",
++    "flavor": "",
++    "school": "信仰",
++    "rarity": "rare",
++    "icon": "item_123.png",
++    "is_active_skill": true,
++    "skill_cooldown": 2,
++    "accumulation_threshold": 1,
++    "cooldown_after_trigger": 2,
++    "effect_type": "attack",
++    "effect_params": {
++      "damage_mult": 1.1,
++      "taunt_rounds": 1,
++      "soul_fire_cost": 2
++    },
++    "compatible_units": [],
++    "unlock_type": "default",
++    "tutorial_stage": 0,
++    "anchor": "soul_skill",
++    "tags": [
++      "控制",
+       "近战"
+-	],
+-	"cost": 2,
+-	"cooldown": 2,
+-	"school_affinity": "守护"
++    ],
++    "cost": 2,
++    "cooldown": 2,
++    "school_affinity": "守护"
+   },
+   "active_soul_burn": {
+-	"id": "active_soul_burn",
+-	"display_name": "焚魂",
+-	"description": "消耗 8% 当前生命，下次攻击伤害 ×1.45",
+-	"flavor": "",
+-	"school": "智力",
+-	"rarity": "epic",
+-	"icon": "item_120.png",
+-	"is_active_skill": true,
+-	"skill_cooldown": 0,
+-	"accumulation_threshold": 1,
+-	"cooldown_after_trigger": 0,
+-	"effect_type": "attack",
+-	"effect_params": {
+-	  "damage_mult": 1.45,
+-	  "hp_cost_percent": 0.08,
+-	  "soul_fire_cost": 2
+-	},
+-	"compatible_units": [],
+-	"unlock_type": "default",
+-	"tutorial_stage": 0,
+-	"anchor": "basic_attack",
+-	"tags": [
+-	  "近战",
+-	  "异常",
++    "id": "active_soul_burn",
++    "display_name": "焚魂",
++    "description": "消耗 8% 当前生命，下次攻击伤害 ×1.45",
++    "flavor": "",
++    "school": "智力",
++    "rarity": "epic",
++    "icon": "item_120.png",
++    "is_active_skill": true,
++    "skill_cooldown": 0,
++    "accumulation_threshold": 1,
++    "cooldown_after_trigger": 0,
++    "effect_type": "attack",
++    "effect_params": {
++      "damage_mult": 1.45,
++      "hp_cost_percent": 0.08,
++      "soul_fire_cost": 2
++    },
++    "compatible_units": [],
++    "unlock_type": "default",
++    "tutorial_stage": 0,
++    "anchor": "basic_attack",
++    "tags": [
++      "近战",
++      "异常",
+       "献祭"
+-	],
+-	"cost": 2,
+-	"cooldown": 0,
+-	"school_affinity": "献祭"
++    ],
++    "cost": 2,
++    "cooldown": 0,
++    "school_affinity": "献祭"
+   },
+   "active_magic_pierce": {
+-	"id": "active_magic_pierce",
+-	"display_name": "魔穿",
+-	"description": "下次攻击伤害 ×1.3，并无视目标 50% 魔法减伤",
+-	"flavor": "",
+-	"school": "智力",
+-	"rarity": "epic",
+-	"icon": "item_121.png",
+-	"is_active_skill": true,
+-	"skill_cooldown": 0,
+-	"accumulation_threshold": 1,
+-	"cooldown_after_trigger": 0,
+-	"effect_type": "attack",
+-	"effect_params": {
+-	  "damage_mult": 1.3,
+-	  "magic_penetration": 0.5,
+-	  "soul_fire_cost": 3
+-	},
+-	"compatible_units": [],
+-	"unlock_type": "default",
+-	"tutorial_stage": 0,
+-	"anchor": "soul_skill",
+-	"tags": [
+-	  "法术",
+-	  "穿透",
++    "id": "active_magic_pierce",
++    "display_name": "魔穿",
++    "description": "下次攻击伤害 ×1.3（无视减伤已移除）",
++    "flavor": "",
++    "school": "智力",
++    "rarity": "epic",
++    "icon": "item_121.png",
++    "is_active_skill": true,
++    "skill_cooldown": 0,
++    "accumulation_threshold": 1,
++    "cooldown_after_trigger": 0,
++    "effect_type": "attack",
++    "effect_params": {
++      "damage_mult": 1.3,
++      "soul_fire_cost": 3
++    },
++    "compatible_units": [],
++    "unlock_type": "default",
++    "tutorial_stage": 0,
++    "anchor": "soul_skill",
++    "tags": [
++      "法术",
++      "穿透",
+       "远程"
+-	],
+-	"cost": 3,
+-	"cooldown": 0,
+-	"school_affinity": "余烬"
++    ],
++    "cost": 3,
++    "cooldown": 0,
++    "school_affinity": "余烬"
+   },
+   "active_execute": {
+-	"id": "active_execute",
+-	"display_name": "斩杀",
+-	"description": "消耗 3 魂火：下次攻击伤害 ×1.6，且必定暴击",
+-	"flavor": "",
+-	"school": "力量",
+-	"rarity": "legendary",
+-	"icon": "item_122.png",
+-	"is_active_skill": true,
+-	"skill_cooldown": 2,
+-	"accumulation_threshold": 1,
+-	"cooldown_after_trigger": 2,
+-	"effect_type": "attack",
+-	"effect_params": {
+-	  "damage_mult": 1.6,
+-	  "force_crit": true,
+-	  "soul_fire_cost": 3
+-	},
+-	"compatible_units": [],
+-	"unlock_type": "default",
+-	"tutorial_stage": 0,
+-	"anchor": "soul_skill",
+-	"tags": [
+-	  "近战",
+-	  "斩杀",
++    "id": "active_execute",
++    "display_name": "斩杀",
++    "description": "下次攻击伤害 ×1.6（必暴已移除）",
++    "flavor": "",
++    "school": "力量",
++    "rarity": "legendary",
++    "icon": "item_122.png",
++    "is_active_skill": true,
++    "skill_cooldown": 2,
++    "accumulation_threshold": 1,
++    "cooldown_after_trigger": 2,
++    "effect_type": "attack",
++    "effect_params": {
++      "damage_mult": 1.6,
++      "soul_fire_cost": 3
++    },
++    "compatible_units": [],
++    "unlock_type": "default",
++    "tutorial_stage": 0,
++    "anchor": "soul_skill",
++    "tags": [
++      "近战",
++      "斩杀",
+       "异常"
+-	],
+-	"cost": 3,
+-	"cooldown": 2,
+-	"school_affinity": "轮回"
++    ],
++    "cost": 3,
++    "cooldown": 2,
++    "school_affinity": "轮回"
+   }
+ }
+diff --git a/function/global/CombatManager.gd b/function/global/CombatManager.gd
+index 2d44c53..9000b9e 100644
+--- a/function/global/CombatManager.gd
++++ b/function/global/CombatManager.gd
+@@ -226,17 +226,12 @@ func calculate_damage(attacker: Unit, defender: Unit, apply_heavy: bool = true)
+ 	var atk_bonus = 0.0
+ 	for attr in modifier:
+ 		atk_bonus += s.get_effective_attr(attr) * modifier[attr]
+-	var total_attack = base_attack + atk_bonus + attacker.buff_attack_flat
+-	if is_magic: total_attack += attacker.buff_magic_attack_flat
+-	total_attack *= (1.0 + attacker.buff_attack_percent + attacker.school_sacrifice_attack_bonus)
+-	# ★ v6.74：燃烧态单位专属攻击加成——输出型 burn_trait.attack_bonus，防守/机动/辅助型无此字段。
+-	#   替代原「燃烧通用溅射 50%」，攻击加成简单直观、且做出单位差异化。
+-	if attacker.unit_stats.team_id == 0 and SoulFireManager.get_state() == SoulFireManager.State.BURNING:
+-		var atk_bt : Dictionary = SoulFireIdentity.get_burn_trait(s.unit_name, s.advanced_class)
+-		total_attack *= (1.0 + float(atk_bt.get("attack_bonus", 0.0)))
+-	if attacker.relic_strength_scale_damage > 0.0:
+-		var str_val = s.get_effective_attr("strength")
+-		total_attack *= (1.0 + str_val * attacker.relic_strength_scale_damage)
++	# ★ v6.80：极简伤害链——伤害 = 面板攻击力 × (1 - 有效减伤)，保底 10%。
++	#   已移除：buff 攻击加成、燃烧/遗物攻击加成、易伤层、献祭异常加成、蓄力重击、
++	#   装备 attack_flat 词条后乘、敌方燃烧易伤。玩家看到的数字只由面板与减伤决定。
++	var total_attack : float = base_attack + atk_bonus
++	for slot in attacker.armor_slots:
++		if slot: total_attack += float(slot.get_affix_value("attack_flat"))
+ 
+ 	var ignore_def : bool = s.magic_attack.get("ignore_defense", false)
+ 	var effective_reduction : float = 0.0
+@@ -246,37 +241,9 @@ func calculate_damage(attacker: Unit, defender: Unit, apply_heavy: bool = true)
+ 		effective_reduction = clampf(reduction - penetration, 0.0, 1.0)
+ 
+ 	var damage_raw : float = total_attack * (1.0 - effective_reduction)
+-	# ★ v6.62y：易伤层（全队通用）——灼烧/冻寒每层 +3%、灰烬附着每层 +2%，上限 3 层。
+-	#   任何伤害来源都吃：普攻/技能/DOT/反击/溅射/灰烬地块都走这条公式。
+-	var abnormal_vuln : float = AbnormalManager.get_damage_taken_bonus(defender)
+-	if abnormal_vuln > 0.0:
+-		damage_raw *= (1.0 + abnormal_vuln)
+-	# ★ v6.62y：献祭收益者——对带异常目标额外 +5% 攻击
+-	var sacrifice_abn_bonus : float = AbnormalManager.get_sacrifice_abnormal_bonus(attacker, defender)
+-	if sacrifice_abn_bonus > 0.0:
+-		damage_raw *= (1.0 + sacrifice_abn_bonus)
+ 	var floor_raw : float = total_attack * MIN_DAMAGE_FLOOR
+ 	var damage : int = max(1, int(max(damage_raw, floor_raw)))
+-
+-	if apply_heavy and not s.heavy_attack.is_empty():
+-		var mult : float = 1.0
+-		if attacker.has_core_trait("charge"):
+-			var per_stack : float = 0.2
+-			var max_mult : float = float(s.heavy_attack.get("charge_multiplier", 2.0))
+-			mult = minf(1.0 + per_stack * float(attacker.charge_stacks), max_mult)
+-		else:
+-			mult = float(s.heavy_attack.get("damage_multiplier", 1.0))
+-		damage = int(damage * mult)
+-
+-	var atk_affix_bonus : int = 0
+-	for slot in attacker.armor_slots:
+-		if slot: atk_affix_bonus += slot.get_affix_value("attack_flat")
+-	damage += atk_affix_bonus
+-
+-	if defender.unit_stats.team_id == 0:
+-		var taken_mult : float = SoulFireManager.get_damage_taken_mult()
+-		if taken_mult > 1.0: damage = int(damage * taken_mult)
+-	return max(1, damage)
++	return damage
+ 
+ 
+ func _calculate_damage_ignore_defense(attacker: Unit, defender: Unit, apply_heavy: bool = true) -> int:
+@@ -292,42 +259,11 @@ func _calculate_damage_ignore_defense(attacker: Unit, defender: Unit, apply_heav
+ 	var atk_bonus : float = 0.0
+ 	for attr in modifier:
+ 		atk_bonus += s.get_effective_attr(attr) * modifier[attr]
+-	var total_attack : float = base_attack + atk_bonus + attacker.buff_attack_flat
+-	if is_magic:
+-		total_attack += attacker.buff_magic_attack_flat
+-	total_attack *= (1.0 + attacker.buff_attack_percent + attacker.school_sacrifice_attack_bonus)
+-	# ★ v6.74：燃烧态单位专属攻击加成（无视防御路径同步）。
+-	if attacker.unit_stats.team_id == 0 and SoulFireManager.get_state() == SoulFireManager.State.BURNING:
+-		var atk_bt2 : Dictionary = SoulFireIdentity.get_burn_trait(s.unit_name, s.advanced_class)
+-		total_attack *= (1.0 + float(atk_bt2.get("attack_bonus", 0.0)))
+-	if attacker.relic_strength_scale_damage > 0.0:
+-		var str_val : int = s.get_effective_attr("strength")
+-		total_attack *= (1.0 + str_val * attacker.relic_strength_scale_damage)
+-
+-	var damage : int = max(1, int(total_attack))
+-
+-	if apply_heavy and not s.heavy_attack.is_empty():
+-		var mult : float = 1.0
+-		if attacker.has_core_trait("charge"):
+-			var per_stack : float = 0.2
+-			var max_mult : float = float(s.heavy_attack.get("charge_multiplier", 2.0))
+-			mult = minf(1.0 + per_stack * float(attacker.charge_stacks), max_mult)
+-		else:
+-			mult = float(s.heavy_attack.get("damage_multiplier", 1.0))
+-		damage = int(damage * mult)
+-
+-	var atk_affix_bonus : int = 0
++	# ★ v6.80：极简伤害链（无视防御路径同步）——面板攻击力，不再叠加任何动态修正。
++	var total_attack : float = base_attack + atk_bonus
+ 	for slot in attacker.armor_slots:
+-		if slot:
+-			atk_affix_bonus += slot.get_affix_value("attack_flat")
+-	damage += atk_affix_bonus
+-
+-	if defender.unit_stats.team_id == 0:
+-		var taken_mult : float = SoulFireManager.get_damage_taken_mult()
+-		if taken_mult > 1.0:
+-			damage = int(damage * taken_mult)
+-
+-	return max(1, damage)
++		if slot: total_attack += float(slot.get_affix_value("attack_flat"))
++	return max(1, int(total_attack))
+ 
+ 
+ func _roll_crit(attacker: Unit) -> bool:
+@@ -473,42 +409,17 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
+ 	await _play_lunge_attack(attacker, defender)
+ 
+ 	var s = attacker.unit_stats
+-	var heavy_mult : float = 1.0
+-	if not s.heavy_attack.is_empty():
+-		if attacker.has_core_trait("charge"):
+-			heavy_mult = minf(1.0 + 0.2 * float(attacker.charge_stacks), float(s.heavy_attack.get("charge_multiplier", 2.0)))
+-		else:
+-			heavy_mult = float(s.heavy_attack.get("damage_multiplier", 1.0))
+-
+-	var force_crit : bool = false
+-	var splash_percent : float = 0.0
+-	var aoe_percent : float = 0.0
+ 	var hp_cost_percent : float = 0.0
+ 	var taunt_rounds : int = 0
+ 	if active_skill_data:
+ 		var ep0 : Dictionary = active_skill_data.effect_params
+ 		attacker.temp_physical_penetration = float(ep0.get("physical_penetration", 0.0))
+ 		attacker.temp_magic_penetration = float(ep0.get("magic_penetration", 0.0))
+-		force_crit = bool(ep0.get("force_crit", false))
+-		splash_percent = float(ep0.get("splash_percent", 0.0))
+-		aoe_percent = float(ep0.get("aoe_percent", 0.0))
+ 		hp_cost_percent = float(ep0.get("hp_cost_percent", 0.0))
+ 		taunt_rounds = int(ep0.get("taunt_rounds", 0))
+ 
+ 	var damage = calculate_damage(attacker, defender, not has_skill)
+ 
+-	# ★ v6.71：初始 roll 的普攻强化模板（anchor=basic_attack/both）——被动结算，不占按钮。
+-	#   只吃 damage_mult（倍率），不额外消耗魂火、不进冷却、不触发异常。
+-	#   穿透/必暴类效果沿用技能按钮路径（anchor=soul_skill），避免与临时穿透清零时序冲突。
+-	var basic_enh : Array = attacker.unit_stats.basic_enhancements if attacker.unit_stats else []
+-	for enh_id in basic_enh:
+-		var edata := TalentManager.get_talent_data(str(enh_id))
+-		if edata == null: continue
+-		var eep : Dictionary = edata.effect_params if edata.effect_params is Dictionary else {}
+-		var emult : float = float(eep.get("damage_mult", 1.0))
+-		if emult > 1.0:
+-			damage = int(damage * emult)
+-
+ 	if active_skill_data:
+ 		var ep : Dictionary = active_skill_data.effect_params
+ 		if bool(ep.get("ignore_defense", false)):
+@@ -527,143 +438,18 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
+ 					or not attacker.get_meta("burst_reset_used", false)
+ 			attacker.set_meta("burst_reset_pending", once_ok)
+ 
+-	# ★ v6.72h-P0：弓手爆发穿甲（身份 ignore_reduction）——按配置比例无视目标减伤重算主伤害。
+-	#   is_soul_fire_burst 为爆发态；已走完全无视的技能不重复处理。
+-	if is_soul_fire_burst and not burst_trait.is_empty():
+-		var ignore_ratio : float = float(burst_trait.get("ignore_reduction", 0.0))
+-		if ignore_ratio > 0.0 and is_instance_valid(defender):
+-			var was_magic : bool = _is_magic_attack(attacker.unit_stats)
+-			var eff_reduction : float = clampf(_calc_reduction(defender, was_magic) * (1.0 - ignore_ratio), 0.0, 1.0)
+-			var atk_raw : float = attacker.unit_stats.attack * QUALITY_MULT.get(attacker.unit_stats.weapon_quality, 1.0)
+-			damage = maxi(1, int(atk_raw * (1.0 - eff_reduction)))
+-			SignalBus.request_hint_override.emit("穿甲 · 无视 %d%% 减伤" % int(ignore_ratio * 100.0), 0.9)
+-
+ 	attacker.temp_physical_penetration = 0.0
+ 	attacker.temp_magic_penetration = 0.0
+ 
++	# ★ v6.80：技能倍率——玩家主动选技能、数字变化在预期内，保留技能本体 damage_mult。
++	#   燃烧额外伤害加成（damage_bonus）、爆发穿甲重算、蓄力重击已移除。
+ 	if active_skill_data:
+ 		var ep2 : Dictionary = active_skill_data.effect_params
+ 		var skill_mult : float = float(ep2.get("damage_mult", 1.0))
+-		# ★ v6.64：法师燃烧态身份增益——技能伤害 +20%
+-		if SoulFireManager.get_state() == SoulFireManager.State.BURNING:
+-			var bt : Dictionary = SoulFireIdentity.get_burn_trait(attacker.unit_stats.unit_name, attacker.unit_stats.advanced_class)
+-			skill_mult *= (1.0 + float(bt.get("damage_bonus", 0.0)))
+-		damage = int(damage * maxf(skill_mult, heavy_mult))
+-
+-	if attacker.has_core_trait("charge") and attacker.charge_stacks > 0:
+-		attacker.charge_stacks = 0
+-
+-	var target_key = "%s_%d_%d" % [defender.unit_stats.unit_name, defender.grid_cell.x, defender.grid_cell.y]
+-	if attacker.zeal_target == target_key:
+-		attacker.zeal_stacks = mini(attacker.zeal_stacks + 1, ZEAL_MAX_STACKS)
+-	else:
+-		attacker.zeal_target = target_key
+-		attacker.zeal_stacks = 1
+-	if has_skill and attacker.zeal_stacks > 1 and TalentManager.is_talent_ready(attacker, "zeal"):
+-		var lv_zeal = _get_effective_talent_level(attacker, "zeal")
+-		var per = ZEAL_PER_STACK[clampi(lv_zeal - 1, 0, ZEAL_PER_STACK.size() - 1)]
+-		damage = int(damage * (1.0 + (attacker.zeal_stacks - 1) * per))
+-		TalentManager.reset_talent(attacker, "zeal")
+-
+-	if attacker.combo_last_target == target_key:
+-		attacker.combo_count += 1
+-	else:
+-		attacker.combo_last_target = target_key
+-		attacker.combo_count = 1
+-	if has_skill and attacker.combo_count > 1 and TalentManager.is_talent_ready(attacker, "combo"):
+-		var lv_combo = _get_effective_talent_level(attacker, "combo")
+-		var per_hit = COMBO_MULT_PER_HIT[clampi(lv_combo - 1, 0, COMBO_MULT_PER_HIT.size() - 1)]
+-		damage = int(damage * (1.0 + (attacker.combo_count - 1) * per_hit))
+-		TalentManager.reset_talent(attacker, "combo")
++		damage = int(damage * maxf(skill_mult, 1.0))
+ 
+-	if is_soul_fire_burst:
+-		var bc : Dictionary = SoulFireIdentity.get_burst_config()
+-		# ★ v6.73：爆发态固定倍率增益（与魂火数量无关，不清空魂火）。
+-		var burst_mult : float = float(bc.get("burst_damage_mult", 1.3))
+-		# 单位特有爆发附加：damage_multiplier（如斧手斩击）；词条已在上方提前取好
+-		var trait_mult : float = float(burst_trait.get("damage_multiplier", 1.0))
+-		damage = int(damage * maxf(burst_mult, 1.0) * maxf(trait_mult, 1.0))
+-
+-		# 强制暴击（爆发倍率的一部分）
+-		if bool(bc.get("force_crit", true)):
+-			force_crit = true
+-
+-	# ★ v6.68：夹击——目标四周≥2 名攻击方阵营单位时主伤害加成；
+-	#   仅修正本次主伤害，不施加异常，也不影响溅射/AOE（位置后果口径）。
+-	var flank_bonus : float = PositionManager.flanking_bonus(attacker, defender)
+-	if flank_bonus > 0.0:
+-		damage = int(float(damage) * (1.0 + flank_bonus))
+-		SignalBus.request_hint_override.emit(PositionManager.flanking_hint(), 0.9)
+-
+-	# ★ v6.2 余烬：魂火恢复后重新装填「下一次必暴」
+-	if attacker.unit_stats.team_id == 0 and not SoulFireManager.is_exhausted():
+-		attacker.ember_crit_consumed = false
+-
+-	var is_crit := false
+-	# ★ v6.62z：删除通用枯竭暴伤——低魂火/归零不提供暴伤增益。
+-	#   余烬「魂火耗尽下击必暴」在下方独立分支保留（流派机制）。
+-	var crit_mult : float = CRIT_DAMAGE_MULT
+-	crit_mult += attacker.get_total_affix_value_float("crit_damage")
+-	crit_mult += attacker.static_crit_damage_bonus
+-
+-	var crit_talent_triggered : bool = false
+-	if force_crit:
+-		# v5.1：魂火爆发也走统一暴伤通道（烈焰 tier2 质变 crit_damage 写入 buff_crit_damage_bonus）
+-		# 之前只有普通/遗物/天赋暴击读该字段，爆发时烈焰 4 件套暴伤不生效
+-		crit_mult += attacker.buff_crit_damage_bonus
+-		is_crit = true
+-	elif TalentManager.is_talent_ready(attacker, "crit"):
+-		var lv_crit = _get_effective_talent_level(attacker, "crit")
+-		var cdata = TalentManager.get_talent_data("crit")
+-		var base_mult : float = 1.5
+-		if cdata:
+-			base_mult = float(cdata.effect_params.get("damage_multiplier", 1.5))
+-		crit_mult = base_mult + (lv_crit - 1) * 0.25 + attacker.buff_crit_damage_bonus
+-		crit_mult += attacker.get_total_affix_value_float("crit_damage")
+-		crit_mult += attacker.static_crit_damage_bonus
+-		is_crit = true
+-		crit_talent_triggered = true
+-		TalentManager.reset_talent(attacker, "crit")
+-	elif attacker.relic_first_attack_crit_remaining > 0:
+-		crit_mult += attacker.buff_crit_damage_bonus
+-		is_crit = true
+-		attacker.relic_first_attack_crit_remaining -= 1
+-		if attacker.relic_first_attack_crit_remaining <= 0:
+-			attacker.relic_first_attack_crit_available = false
+-	elif attacker.unit_stats.team_id == 0 and SoulFireManager.is_exhausted() \
+-			and not attacker.ember_crit_consumed \
+-			and BuildManager.get_effective_school_level(attacker, "余烬") > 0:
+-		# ★ v6.2 余烬：魂火耗尽后下一次攻击必暴（含共鸣有效 Lv）
+-		var ember_lv := BuildManager.get_effective_school_level(attacker, "余烬")
+-		crit_mult += BuildManager.get_ember_crit_bonus(ember_lv)
+-		is_crit = true
+-		attacker.ember_crit_consumed = true
+-		SignalBus.request_hint_override.emit("余烬 · 魂火耗尽，本次必暴", 1.0)
+-	elif _roll_crit(attacker):
+-		crit_mult += attacker.buff_crit_damage_bonus
+-		is_crit = true
+-
+-	crit_mult = minf(crit_mult, CRIT_DAMAGE_CAP)
+-
+-	if is_crit:
+-		var anti_crit : float = clampf(defender.get_total_affix_value_float("anti_crit"), 0.0, 0.8)
+-		var effective_crit_mult : float = 1.0 + (crit_mult - 1.0) * (1.0 - anti_crit)
+-		damage = int(damage * effective_crit_mult)
+-
+-		if crit_talent_triggered:
+-			var cdata2 = TalentManager.get_talent_data("crit")
+-			var shred : float = 0.20
+-			var shred_cap : float = 0.50
+-			if cdata2:
+-				shred = float(cdata2.effect_params.get("defense_shred", 0.20))
+-				shred_cap = float(cdata2.effect_params.get("shred_cap", 0.50))
+-			defender.buff_defense_shred = minf(defender.buff_defense_shred + shred, shred_cap)
+-			SignalBus.request_hint_override.emit(
+-				"★ %s 物减 -%d%%（累积 -%d%%）" % [
+-					defender.unit_stats.unit_name,
+-					int(shred * 100),
+-					int(defender.buff_defense_shred * 100)
+-				], 1.0)
++	# ★ v6.80：zeal/combo/爆发倍率/夹击/暴击整块已移除——伤害只由面板+技能倍率决定。
++	var is_crit : bool = false
+ 
+ 	if hp_cost_percent > 0.0:
+ 		var hp_cost = int(attacker.unit_stats.max_hp * hp_cost_percent)
+@@ -672,10 +458,9 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
+ 		SignalBus.request_damage_popup.emit(attacker.global_position, hp_cost, false, false, false)
+ 
+ 	if DEBUG_DAMAGE_LOG:
+-		print("[伤害链] %s → %s | heavy=%.2f | crit=%s(%.2f) | skill=%s | 最终=%d" % [
++		print("[伤害链] %s → %s | 技能=%s | 最终=%d" % [
+ 			attacker.unit_stats.unit_name, defender.unit_stats.unit_name,
+-			heavy_mult, is_crit, crit_mult, active_skill_id if active_skill_id != "" else "-",
+-			damage
++			active_skill_id if active_skill_id != "" else "-", damage
+ 		])
+ 
+ 	await get_tree().create_timer(PRE_DAMAGE_DELAY, true, false, true).timeout
+@@ -688,33 +473,6 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
+ 	if attacker.unit_stats.team_id == 0 and not defeated:
+ 		SoulFireManager.on_hit(1)
+ 
+-	# 被动火焰伤害（flame_damage 词条）——被动效果，不计入 on_hit
+-	var flame_bonus : int = 0
+-	for slot in attacker.armor_slots:
+-		if slot: flame_bonus += slot.get_affix_value("flame_damage")
+-	if flame_bonus > 0 and defender.hit_points > 0:
+-		var extra_flame_dead : bool = defender.apply_damage(flame_bonus)
+-		SignalBus.request_damage_popup.emit(defender.global_position, flame_bonus, false, false, false)
+-		if extra_flame_dead: defeated = true
+-
+-	# ★ v6.74：燃烧通用溅射 50% 已移除——改为各单位 burn_trait 差异化强化（输出型 attack_bonus 等）。
+-	#   _apply_burning_splash 保留供旧调用/编辑器兼容，不再由燃烧底盘自动触发。
+-
+-	# ★ v6.72h-P0：燃烧态直线贯穿（弓手 pierce_targets / 枪兵 second_target_multiplier）
+-	if is_soul_fire_burst == false and SoulFireManager.get_state() == SoulFireManager.State.BURNING \
+-			and attacker.unit_stats.team_id == 0 and is_instance_valid(defender):
+-		await _apply_burning_pierce(attacker, defender, damage)
+-
+-	# ★ v6.72h-P0：龙裔燃烧态锥形龙息（breath_multiplier）——对目标相邻敌人追加伤害
+-	if is_soul_fire_burst == false and SoulFireManager.get_state() == SoulFireManager.State.BURNING \
+-			and attacker.unit_stats.team_id == 0 and is_instance_valid(defender) and defender.hit_points > 0:
+-		var bt_breath : Dictionary = SoulFireIdentity.get_burn_trait(
+-			attacker.unit_stats.unit_name, attacker.unit_stats.advanced_class)
+-		var breath_mult : float = float(bt_breath.get("breath_multiplier", 0.0))
+-		if breath_mult > 0.0:
+-			await _apply_aoe(attacker, defender, damage, breath_mult, false)
+-			SignalBus.request_hint_override.emit("龙息 · 锥形 %d%% 追加" % int(breath_mult * 100.0), 0.8)
+-
+ 	await get_tree().create_timer(POST_DAMAGE_DELAY, true, false, true).timeout
+ 	await _wait_dialogue()
+ 
+@@ -749,8 +507,6 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
+ 		return true
+ 
+ 	if active_skill_data:
+-		if splash_percent > 0.0: await _apply_splash(attacker, defender, damage, splash_percent, is_crit)
+-		if aoe_percent > 0.0: await _apply_aoe(attacker, defender, damage, aoe_percent, is_crit)
+ 		if taunt_rounds > 0:
+ 			attacker.taunt_rounds = taunt_rounds
+ 			for d in [Vector2i(1,0), Vector2i(-1,0), Vector2i(0,1), Vector2i(0,-1)]:
+@@ -761,11 +517,6 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
+ 					e.taunt_rounds_left = taunt_rounds
+ 		_settle_active_skill(attacker, active_skill_id, active_skill_data)
+ 
+-	# ★ v6.73：爆发态特效（横扫/AOE灼烧/团队治疗/嘲讽/眩晕/破甲/引爆/多段等）
+-	#   独立于技能块——普攻爆发同样触发。击退已在攻击开头记入 pending_kb，统一延后结算。
+-	if is_soul_fire_burst and not burst_trait.is_empty():
+-		await _apply_burst_trait_effects(attacker, defender, damage, is_crit, burst_trait)
+-
+ 	if has_skill and TalentManager.is_talent_ready(attacker, "lifesteal"):
+ 		var lv_ls = _get_effective_talent_level(attacker, "lifesteal")
+ 		var pct = LIFESTEAL_PERCENT[clampi(lv_ls - 1, 0, LIFESTEAL_PERCENT.size() - 1)]
+@@ -778,136 +529,12 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
+ 			attacker.update_hp_label()
+ 			SignalBus.request_damage_popup.emit(attacker.global_position, actual, false, false, true)
+ 		TalentManager.reset_talent(attacker, "lifesteal")
+-
+-	if has_skill and TalentManager.is_talent_ready(attacker, "double_attack"):
+-		var level = _get_effective_talent_level(attacker, "double_attack")
+-		var mult = DOUBLE_ATTACK_MULT[level - 1]
+-		var extra_damage = int(damage * mult)
+-		TalentManager.reset_talent(attacker, "double_attack")
+-		await get_tree().create_timer(EXTRA_HIT_DELAY, true, false, true).timeout
+-		await _wait_dialogue()
+-		if not _is_alive(attacker) or not _is_alive(defender):
+-			Globals.is_performing_action = false
+-			return true
+-		await _play_lunge_attack(attacker, defender)
+-		await get_tree().create_timer(PRE_DAMAGE_DELAY, true, false, true).timeout
+-		var extra_dead = defender.apply_damage(extra_damage)
+-		_play_hurt_effect(defender, attacker)
+-		SignalBus.request_damage_popup.emit(defender.global_position, extra_damage, false, false, false)
+-		await get_tree().create_timer(POST_DAMAGE_DELAY, true, false, true).timeout
+-		if extra_dead:
+-			if _try_boss_revive(defender, attacker):
+-				# ★ v5.0：boss 变形复活 → 算命中
+-				if attacker.unit_stats.team_id == 0:
+-					SoulFireManager.on_hit(1)
+-				_finish_attack(attacker, defender)
+-				Globals.is_performing_action = false
+-				return true
+-			var cleave_triggered: bool = await _on_kill(attacker, defender)
+-			await _play_death_animation(defender)
+-			UnitManager.unregister_unit(defender)
+-			defender.queue_free()
+-			if cleave_triggered:
+-				_show_menu_after_action(attacker)
+-				Globals.is_performing_action = false
+-				return true
+-			_finish_attack(attacker, defender)
+-			Globals.is_performing_action = false
+-			return true
+-		else:
+-			# ★ v5.0：额外攻击命中但未击杀
+-			if attacker.unit_stats.team_id == 0:
+-				SoulFireManager.on_hit(1)
++	# ★ v6.80：二次攻击/法术连锁（额外攻击段）已移除。
+ 
+ 	if not _is_alive(attacker) or not _is_alive(defender):
+ 		Globals.is_performing_action = false
+ 		return true
+ 
+-	if has_skill and TalentManager.is_talent_ready(attacker, "spell_chain"):
+-		if attacker.get_weapon_type() == "spellbook":
+-			var level = _get_effective_talent_level(attacker, "spell_chain")
+-			var mult = SPELL_CHAIN_MULT[level - 1]
+-			var extra_damage = int(damage * mult)
+-			TalentManager.reset_talent(attacker, "spell_chain")
+-			await get_tree().create_timer(EXTRA_HIT_DELAY, true, false, true).timeout
+-			await _wait_dialogue()
+-			if not _is_alive(attacker) or not _is_alive(defender):
+-				Globals.is_performing_action = false
+-				return true
+-			await _play_lunge_attack(attacker, defender)
+-			await get_tree().create_timer(PRE_DAMAGE_DELAY, true, false, true).timeout
+-			var extra_dead = defender.apply_damage(extra_damage)
+-			_play_hurt_effect(defender, attacker)
+-			SignalBus.request_damage_popup.emit(defender.global_position, extra_damage, false, false, false)
+-			await get_tree().create_timer(POST_DAMAGE_DELAY, true, false, true).timeout
+-			if extra_dead:
+-				if _try_boss_revive(defender, attacker):
+-					# ★ v5.0：boss 变形复活 → 算命中
+-					if attacker.unit_stats.team_id == 0:
+-						SoulFireManager.on_hit(1)
+-					_finish_attack(attacker, defender)
+-					Globals.is_performing_action = false
+-					return true
+-				var cleave_triggered: bool = await _on_kill(attacker, defender)
+-				await _play_death_animation(defender)
+-				UnitManager.unregister_unit(defender)
+-				defender.queue_free()
+-				if cleave_triggered:
+-					_show_menu_after_action(attacker)
+-					Globals.is_performing_action = false
+-					return true
+-				_finish_attack(attacker, defender)
+-				Globals.is_performing_action = false
+-				return true
+-			else:
+-				# ★ v5.0：法术连击命中但未击杀
+-				if attacker.unit_stats.team_id == 0:
+-					SoulFireManager.on_hit(1)
+-
+-	if not _is_alive(attacker) or not _is_alive(defender):
+-		Globals.is_performing_action = false
+-		return true
+-
+-	if _is_alive(attacker) and _is_alive(defender) and _can_follow_up(attacker, defender):
+-		var follow_dmg : int = int(calculate_damage(attacker, defender) * FOLLOW_UP_DAMAGE_MULT)
+-		await get_tree().create_timer(EXTRA_HIT_DELAY, true, false, true).timeout
+-		await _wait_dialogue()
+-		if _is_alive(attacker) and _is_alive(defender):
+-			await _play_lunge_attack(attacker, defender)
+-			await get_tree().create_timer(PRE_DAMAGE_DELAY, true, false, true).timeout
+-			if not is_instance_valid(defender):
+-				Globals.is_performing_action = false
+-				return true
+-			var follow_dead = defender.apply_damage(follow_dmg)
+-			_play_hurt_effect(defender, attacker)
+-			SignalBus.request_damage_popup.emit(defender.global_position, follow_dmg, false, false, false)
+-			await get_tree().create_timer(POST_DAMAGE_DELAY, true, false, true).timeout
+-			if follow_dead:
+-				if not _try_boss_revive(defender, attacker):
+-					_on_kill(attacker, defender)
+-					await _play_death_animation(defender)
+-					UnitManager.unregister_unit(defender)
+-					defender.queue_free()
+-				else:
+-					# ★ v5.0：boss 变形复活 → 算命中
+-					if attacker.unit_stats.team_id == 0:
+-						SoulFireManager.on_hit(1)
+-			else:
+-				# ★ v5.0：追击命中但未击杀
+-				if attacker.unit_stats.team_id == 0:
+-					SoulFireManager.on_hit(1)
+-
+-	# ★ 反击 / 收尾前确认双方对象仍有效（追击击杀会 queue_free defender，
+-	#   跨 await 后成为 freed 对象，传给类型化 Unit 参数会在调用处直接报错）
+-	if not is_instance_valid(attacker) or not is_instance_valid(defender):
+-		Globals.is_performing_action = false
+-		return true
+-	if _can_counter_attack(attacker, defender):
+-		await _execute_counter(attacker, defender)
+-	if not _is_alive(attacker) or not _is_alive(defender):
+-		Globals.is_performing_action = false
+-		return true
+-
+ 	# ★ 所有攻击段（主伤害/贯穿/横扫/多段/二次/连击/追击/反击）打完后，统一结算一次击退。
+ 	#   表现（位移动画）与结算（逻辑落点+撞击伤害）都在这里触发，保证「最后一次伤害后才后退」。
+ 	#   defender 若被任一段击杀则 apply_knockback 内部会安全跳过。
+@@ -1388,25 +1015,6 @@ func _apply_burst_trait_effects(attacker: Unit, defender: Unit, base_damage: int
+ 					u.abnormal_slow_rounds = maxi(0, u.abnormal_slow_rounds - 1)
+ 					break
+ 		SignalBus.request_hint_override.emit("净化 · 全队清除 %d 层负面" % cleanse, 1.0)
+-	# 1) 相邻横扫（剑士：对目标相邻敌人追加伤害）
+-	var adj : float = float(cfg.get("adjacent_multiplier", 0.0))
+-	if adj > 0.0 and is_instance_valid(defender):
+-		for d in [Vector2i(1,0), Vector2i(-1,0), Vector2i(0,1), Vector2i(0,-1)]:
+-			var t : Unit = UnitManager.get_unit_at_cell(defender.grid_cell + d)
+-			if t == null or t.hit_points <= 0: continue
+-			if t.unit_stats.team_id == attacker.unit_stats.team_id: continue
+-			var dmg : int = maxi(1, int(base_damage * adj))
+-			var dead : bool = _apply_damage_with_effects(t, dmg, attacker, is_crit, false)
+-			await _wait_dialogue()
+-			if dead:
+-				_on_kill(attacker, t)
+-				await _play_death_animation(t)
+-				UnitManager.unregister_unit(t)
+-				t.queue_free()
+-	# 2) 范围爆炸 + 灼烧层数（法师/龙裔）
+-	var aoe : float = float(cfg.get("aoe_multiplier", 0.0))
+-	if aoe > 0.0 and is_instance_valid(defender):
+-		await _apply_aoe(attacker, defender, base_damage, aoe, is_crit)
+ 	var burn_stacks : int = int(cfg.get("burn_stacks", 0))
+ 	if burn_stacks > 0 and is_instance_valid(defender) and defender.hit_points > 0:
+ 		AbnormalManager.apply_burn_stacks(attacker, defender, burn_stacks)
+@@ -1451,47 +1059,8 @@ func _apply_burst_trait_effects(attacker: Unit, defender: Unit, base_damage: int
+ 		var shred_cap : float = 0.5
+ 		defender.buff_defense_shred = minf(defender.buff_defense_shred + 0.3, shred_cap)
+ 		SignalBus.request_hint_override.emit("破甲 · %s 减防 30%%" % defender.unit_stats.unit_name, 0.9)
+-	# 9) ★ v6.72h-P0：灰烬剑圣爆发引爆灼烧（detonate_burn）——消费目标灼烧层造成追加伤害
+-	if bool(cfg.get("detonate_burn", false)) and is_instance_valid(defender) and defender.hit_points > 0:
+-		var burn_n : int = AbnormalManager.get_stacks(defender, AbnormalManager.TYPE_BURN)
+-		if burn_n > 0:
+-			var det_dmg : int = maxi(1, int(base_damage * 0.25 * burn_n))
+-			AbnormalManager.clear_stacks(defender, AbnormalManager.TYPE_BURN)
+-			var det_dead : bool = _apply_damage_with_effects(defender, det_dmg, attacker, false, false)
+-			SignalBus.request_hint_override.emit("引爆 · %d 层灼烧 → %d 伤害" % [burn_n, det_dmg], 0.9)
+-			if det_dead:
+-				_on_kill(attacker, defender)
+-				await _play_death_animation(defender)
+-				UnitManager.unregister_unit(defender)
+-				defender.queue_free()
+-				return
+-	# 10) ★ v6.72h-P0：龙裔爆发留灰烬地块（leave_ash_tile）——目标格留下燃烧地块
+-	if bool(cfg.get("leave_ash_tile", false)) and is_instance_valid(defender):
+-		var lv : int = BuildManager.get_effective_school_level(attacker, "灰烬")
+-		var dmg : int = BuildManager.get_ash_tile_damage(maxi(1, lv))
+-		ash_tiles[defender.grid_cell] = {
+-			"damage": dmg, "team": attacker.unit_stats.team_id,
+-			"owner": attacker, "expire_clock": ash_turn_clock + 2,
+-		}
+-		while ash_tiles.size() > ASH_TILE_MAX:
+-			ash_tiles.erase(ash_tiles.keys()[0])
+-		SignalBus.request_hint_override.emit("龙息 · 留下燃烧地块（%d 伤害）" % dmg, 0.9)
+-	# 11) ★ v6.72h-P0：狂战士爆发多段突进（hit_count/hit_multiplier）——追加 N-1 段
+-	var hit_count : int = maxi(1, int(cfg.get("hit_count", 1)))
+-	var hit_mult : float = float(cfg.get("hit_multiplier", 1.0))
+-	if hit_count > 1 and hit_mult > 0.0 and is_instance_valid(defender) and defender.hit_points > 0:
+-		for _i in range(hit_count - 1):
+-			if not is_instance_valid(defender) or defender.hit_points <= 0:
+-				break
+-			var seg_dmg : int = maxi(1, int(base_damage * hit_mult))
+-			var seg_dead : bool = _apply_damage_with_effects(defender, seg_dmg, attacker, false, false)
+-			await _wait_dialogue()
+-			if seg_dead:
+-				_on_kill(attacker, defender)
+-				await _play_death_animation(defender)
+-				UnitManager.unregister_unit(defender)
+-				defender.queue_free()
+-				return
++	# ★ v6.80：爆发身份的伤害型特效（引爆/灰烬地块/多段突进）已移除，仅保留非伤害特效。
++
+ 	# 12) 击杀再动已在 execute_attack 击杀结算前预置（见 burst_trait 读取处），此处不再写 meta。
+ 
+ 

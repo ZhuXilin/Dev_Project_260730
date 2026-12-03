@@ -46,18 +46,13 @@ func on_team_member_selected(unit) -> void:
 	_bf.team_view_panel.visible = false
 	PanelRevealer.force_hide(_bf.team_view_panel)
 	PanelRevealer.force_hide(_bf.setting_menu_panel)
-	PanelRevealer.force_hide(_bf.info_panel)
+	# ★ v7.01：不再 force_hide info_panel——滚轮选中依赖 hover 驱动面板，
+	#   这里也交给 focus_unit 的 warp 鼠标触发 hover 自然切换。
 	SignalBus.request_hide_setting.emit()
-	
-	InputManager.selected_unit = unit
-	InputManager.interaction_phase = InputManager.Phase.IDLE
-	
-	SignalBus.request_show_info.emit(unit)
-	SoundManager.play_select_sound()
-	SignalBus.request_clear_highlight.emit()
-	_bf.camera_controller.smooth_move_to(_bf.grid_to_world(unit.grid_cell), 0.3, true)
-	InputManager.current_highlight_cells = {}
-	InputManager.current_move_attack_targets = {}
+
+	# ★ v7.01：与滚轮选中走同一套逻辑和视觉（不设 selected_unit、靠悬停驱动面板、
+	#   相机平滑移动、延迟 warp 鼠标到单位中心），不再用"选中单位+右键取消"的独立逻辑。
+	InputManager.focus_unit(unit, true)
 
 
 # ---- 大设置菜单 ----
@@ -75,6 +70,8 @@ func on_setting_btn_pressed() -> void:
 	else:
 		# ★ 打开大菜单，隐藏竖条栏
 		PanelRevealer.hide_panel(_bf.setting_panel)
+		# ★ v6.99：按触发时鼠标位置同侧贴边显示（与单位信息面板对侧逻辑相反）
+		_bf._place_setting_panel_at_mouse_side(_bf.setting_menu_panel)
 		PanelRevealer.show_panel(_bf.setting_menu_panel)
 		SoundManager.play_select_sound()
 

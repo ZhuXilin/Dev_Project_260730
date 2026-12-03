@@ -60,7 +60,7 @@
       "crit"
 	],
 	"description": "远程物理单位，可攻击远处敌人。",
-	"dexterity": 6,
+	"dexterity": 5,
 	"display_name": "莉安娜",
 	"exp": 30,
 	"faction": "王国",
@@ -273,7 +273,7 @@
       "block"
 	],
 	"description": "狂战士，高攻击力但命中率低，适合破甲。",
-	"dexterity": 5,
+	"dexterity": 4,
 	"display_name": "格伦",
 	"exp": 25,
 	"faction": "海盗",
@@ -1259,7 +1259,7 @@
       "crit"
 	],
 	"description": "平衡型近战单位，擅长剑术，攻守兼备。",
-	"dexterity": 8,
+	"dexterity": 9,
 	"display_name": "艾琳",
 	"exp": 30,
 	"faction": "王国",

@@ -11,9 +11,6 @@ extends RefCounted
 ## ============================================================
 
 const CFG_FILE: String = "soulfire_identity.json"
-const DEFAULT_BURN: Dictionary = {
-	"id": "none", "desc": "",
-}
 const DEFAULT_BURST: Dictionary = {
 	"id": "none", "desc": "",
 }
@@ -69,11 +66,10 @@ static func resolve(unit_name: String, advanced_class: String = "") -> Dictionar
 	return base
 
 
-## 燃烧态特有效果（战斗内读取 id 与数值字段）
+## ★ v7.07 兼容转发：burn_trait 已合并进 burst_trait，燃烧=爆发同一状态，
+##   所有旧 get_burn_trait 调用点无需改，直接读合并后的 burst_trait。
 static func get_burn_trait(unit_name: String, advanced_class: String = "") -> Dictionary:
-	var d: Dictionary = resolve(unit_name, advanced_class)
-	var t: Variant = d.get("burn_trait", null)
-	return t as Dictionary if t is Dictionary else DEFAULT_BURN.duplicate()
+	return get_burst_trait(unit_name, advanced_class)
 
 
 ## 爆发附加效果
@@ -83,15 +79,10 @@ static func get_burst_trait(unit_name: String, advanced_class: String = "") -> D
 	return t as Dictionary if t is Dictionary else DEFAULT_BURST.duplicate()
 
 
-## 爆发文案（技能按钮用）：优先转职覆盖，其次单位身份，最后通用
-static func get_burst_label(unit_name: String, advanced_class: String = "") -> String:
-	var d: Dictionary = resolve(unit_name, advanced_class)
-	var label: String = str(d.get("burst_label", ""))
-	if label != "":
-		return label
-	var t: Dictionary = get_burst_trait(unit_name, advanced_class)
-	var desc: String = str(t.get("desc", ""))
-	return desc if desc != "" else "爆发"
+## ★ v7.07 兼容：流派标签 burst_label 已删除，恒返回空串。
+##   保留函数签名供残留调用，不再从配置读标签。
+static func get_burst_label(_unit_name: String = "", _advanced_class: String = "") -> String:
+	return ""
 
 
 ## 魂火 HUD 图标字符
@@ -114,9 +105,9 @@ static func get_common_base() -> Dictionary:
 	return raw as Dictionary if raw is Dictionary else {}
 
 
-## 进入爆发态的魂火阈值（v6.73 起作用于普攻增益，不再绑定技能）。
-##   优先：单位身份 burst_threshold → 转职覆盖 → 全局 burst_multiplier.threshold（默认 3）。
-##   无参调用保留兼容（返回全局阈值）。
+## ★ v7.02 已弃用：爆发改为全队统一（魂火≥半池），单位阈值不再参与判定。
+##   此函数保留仅供将来加回"单位爆发阈值"时使用；当前无任何调用点。
+##   旧口径：单位身份 burst_threshold → 转职覆盖 → 全局 burst_multiplier.threshold（默认 3）。
 static func get_burst_threshold(unit_name: String = "", advanced_class: String = "") -> int:
 	if unit_name != "":
 		var ident: Dictionary = resolve(unit_name, advanced_class)

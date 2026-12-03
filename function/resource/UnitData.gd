@@ -234,6 +234,13 @@ func get_effective_attr(attr_name: String) -> int:
 		_:              return 0
 	var bonus : Dictionary = get_armor_modifier_bonus()
 	var bonus_val : int = int(bonus.get(attr_name, 0))
+	# ★ v7.08：爆发态单位特色属性加成（剑士力/敏、法师智/敏、修女信仰等）。
+	#   只对我方生效，与项目其他魂火效果口径一致。
+	if team_id == 0 and SoulFireManager.is_bursting(unit_name, advanced_class):
+		var bt : Dictionary = SoulFireIdentity.get_burst_trait(unit_name, advanced_class)
+		var burst_key : String = attr_name + "_bonus"
+		if bt.has(burst_key):
+			bonus_val += int(bt[burst_key])
 	return base + bonus_val
 
 func apply_level_up() -> bool:

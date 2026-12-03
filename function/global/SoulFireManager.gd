@@ -88,30 +88,64 @@ func get_ratio() -> float:
 	return float(current) / float(m) if m > 0 else 0.0
 
 
+## ★ v7.03：燃烧态与爆发态合并为【单一状态】。
+##   两态判定统一走 get_burst_threshold_ratio()（默认 0.5，可被商店道具降低）。
+##   BURNING 与 is_bursting() 完全等价——燃烧 burn_trait 与爆发 burst_trait 同时生效。
+##   保留 State 枚举仅为兼容现有消费点，不再有独立的燃烧阈值口径。
 func get_state() -> State:
-	# ★ v6.62z：两态——燃烧 / 正常。归零并入正常（无增益、无惩罚），
-	#   仅用 is_exhausted() + HUD「熄」标记提示，不再有枯竭态与枯竭暴伤。
-	# ★ v6.64：阈值改为读 soulfire_identity.json 的 common_base.burning_threshold。
-	var r : float = get_ratio()
-	var base : Dictionary = SoulFireIdentity.get_common_base()
-	var burning_threshold : float = float(base.get("burning_threshold", 0.5))
-	var override : float = GameState.soul_fire_threshold_override
-	if override > 0.0 and override < burning_threshold:
-		burning_threshold = override
-	if r > burning_threshold:
-		return State.BURNING
-	return State.NORMAL
+	return State.BURNING if is_bursting() else State.NORMAL
 
 
 ## 归零标记（不占状态枚举）：当前魂火为 0
 func is_exhausted() -> bool:
 	return current <= 0
 
-## ★ v6.73：爆发态判定——魂火≥单位（含转职覆盖）阈值即进入，持续保持、不清空魂火。
-##   爆发态是普攻增益状态；主动技能照常释放，不触发爆发。
-func is_bursting(unit_name: String = "", advanced_class: String = "") -> bool:
-	var threshold : int = SoulFireIdentity.get_burst_threshold(unit_name, advanced_class)
-	return current >= threshold
+## ★ v7.03：全队统一状态阈值比例（默认 0.5；商店道具 soul_fire_threshold_override 可降低）。
+func get_burst_threshold_ratio() -> float:
+	var base : Dictionary = SoulFireIdentity.get_common_base()
+	var threshold : float = float(base.get("burning_threshold", 0.5))
+	var override : float = GameState.soul_fire_threshold_override
+	if override > 0.0 and override < threshold:
+		threshold = override
+	return threshold
+
+
+## ★ v7.03：爆发态【全队统一】——魂火≥阈值比例（默认半池）即全队进入。
+##   燃烧态已并入：is_bursting() 与 get_state()==BURNING 完全等价，两套 trait 同时生效。
+##   不再有"单位爆发态"：unit_name/advanced_class 参数仅为兼容旧调用保留，已忽略。
+func is_bursting(_unit_name: String = "", _advanced_class: String = "") -> bool:
+	return get_ratio() >= get_burst_threshold_ratio()
+
+
+## ★ v7.02：距离全队爆发（阈值）还差多少魂火——供头顶 ↯N 标记显示。
+func get_burst_lack() -> int:
+	var need : int = int(ceilf(float(maxi(1, get_max_carried())) * get_burst_threshold_ratio()))
+	return maxi(0, need - current)
+
+
+## ★ v7.13：距离"能释放魂火技能"还差多少魂火——供头顶 ↯N 标记显示。
+##   取该单位所有主动魂火技能中最小差额（已有够用的技能返回0）；无技能返回 -1（表示无技能，走爆发差额）。
+func get_skill_lack(unit) -> int:
+	if unit == null or unit.talent_slots == null:
+		return -1
+	var min_lack : int = -1
+	var slots : Array = []
+	for inst in unit.talent_slots:
+		if inst and inst.is_active:
+			slots.append(inst)
+	if unit.advanced_talent_inst and unit.advanced_talent_inst.is_active:
+		slots.append(unit.advanced_talent_inst)
+	for inst in slots:
+		var tdata = TalentManager.get_talent_data(inst.talent_id)
+		if tdata == null or not tdata.is_active_skill:
+			continue
+		var cost : int = CombatManager._get_active_skill_cost(tdata)
+		var lack : int = maxi(0, cost - current)
+		if lack == 0:
+			return 0  # 有一个能放了就算够
+		if min_lack < 0 or lack < min_lack:
+			min_lack = lack
+	return min_lack
 
 
 ## ★ v6.74 废弃：燃烧通用移动 +1 已移除，移动改为单位 burn_trait.move_bonus_override。

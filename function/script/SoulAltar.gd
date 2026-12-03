@@ -178,7 +178,7 @@ func _refresh_info_panel():
 
 		var stats = []
 		stats.append("HP: %s" % fmt.call(u_data.get("max_hp", 0), hp_b))
-		stats.append("力量 %s | 灵巧 %s" % [
+		stats.append("力量 %s | 敏捷 %s" % [
 			fmt.call(u_data.get("strength", 0), str_b), 
 			fmt.call(u_data.get("dexterity", 0), dex_b)
 		])
@@ -444,7 +444,7 @@ func _refresh_attr_cap_panel():
 
 	_add_attr_row(grid, "HP", base_hp, cur_hp)
 	if base_str > 0 or cur_str > 0: _add_attr_row(grid, "力量", base_str, cur_str)
-	if base_dex > 0 or cur_dex > 0: _add_attr_row(grid, "灵巧", base_dex, cur_dex)
+	if base_dex > 0 or cur_dex > 0: _add_attr_row(grid, "敏捷", base_dex, cur_dex)
 	if base_int > 0 or cur_int > 0: _add_attr_row(grid, "智力", base_int, cur_int)
 	if base_fai > 0 or cur_fai > 0: _add_attr_row(grid, "信仰", base_fai, cur_fai)
 	if base_mov > 0 or cur_mov > 0: _add_attr_row(grid, "移动", base_mov, cur_mov)
@@ -740,7 +740,7 @@ func _attr_cn(key: String) -> String:
 	match key:
 		"vitality":     return "HP"
 		"strength":     return "力量"
-		"dexterity":    return "灵巧"
+		"dexterity":    return "敏捷"
 		"intelligence": return "智力"
 		"faith":        return "信仰"
 		"move_range":   return "移动"

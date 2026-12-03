@@ -126,9 +126,25 @@ func _apply_screen_size_popup_theme() -> void:
 	t.set_color("font_disabled_color", "PopupMenu", Color(0.45, 0.45, 0.48, 1))
 	popup.theme = t
 
+	# ★ v6.98：右键关闭下拉弹窗——与战场攻击菜单/PopupMenu 统一口径（window_input 捕获右键）。
+	if not popup.window_input.is_connected(_on_screen_size_popup_window_input):
+		popup.window_input.connect(_on_screen_size_popup_window_input)
+
+
+func _on_screen_size_popup_window_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed \
+			and event.button_index == MOUSE_BUTTON_RIGHT:
+		screen_size_option.get_popup().hide()
+		get_viewport().set_input_as_handled()
+
 
 func _on_screen_size_selected(index: int):
 	_apply_window_size(index)
+	# ★ v7.15：选完画面尺寸关闭全部菜单（设置栏 + 设置菜单窗口），
+	#   PopupMenu 自身由 Godot 自动关闭，这里关闭其上级菜单层。
+	SignalBus.request_hide_setting.emit()
+	# ★ 同时重置 InputManager 的 SETTING 阶段——否则卡在 SETTING，点击地图无法再打开菜单。
+	InputManager.clear_setting_phase()
 
 
 func _apply_window_size(index: int):

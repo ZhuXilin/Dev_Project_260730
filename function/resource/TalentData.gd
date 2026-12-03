@@ -31,7 +31,7 @@ class_name TalentData
 @export var unit_type_scaling: Dictionary = {}
 ## 标签（远程/近战/法术/治疗/位移/范围/直线/连击/破甲/异常 hook）
 @export var tags: Array = []
-## 数值缩放来源（攻击/力量/智力/信仰/灵巧）
+## 数值缩放来源（攻击/力量/智力/信仰/敏捷）
 @export var scaling: String = ""
 ## 每次释放费用（新口径；旧值读 effect_params.soul_fire_cost）
 @export var cost: int = 0

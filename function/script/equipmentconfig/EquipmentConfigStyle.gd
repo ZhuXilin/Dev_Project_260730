@@ -89,7 +89,7 @@ static func get_quality_display_name(quality: String) -> String:
 static func get_attr_display_name(attr: String) -> String:
 	match attr:
 		"strength":     return "力量"
-		"dexterity":    return "灵巧"
+		"dexterity":    return "敏捷"
 		"intelligence": return "智力"
 		"faith":        return "信仰"
 		"arcane":       return "感应"

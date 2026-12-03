@@ -161,7 +161,7 @@
 	"affix_schools": []
   },
   "cinder_boots": {
-	"description": "踏火而行，移动范围 +1、灵巧 +2",
+	"description": "踏火而行，移动范围 +1、敏捷 +2",
 	"equipment_slot": "armor",
 	"flavor": "",
 	"icon": "item_018",

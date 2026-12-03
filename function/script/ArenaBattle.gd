@@ -823,31 +823,10 @@ func _calc_damage(attacker: UnitData, defender: UnitData) -> int:
 		total_attack *= (1.0 + str_val * attacker.relic_strength_scale_damage)
 
 	# ---- 2. 减伤率 ----
-	# ★ v6.75：单位固有减伤已移除，base 恒为 0
-	var base_reduction : float = 0.0
-
-	var armor_reduction : float = 0.0
-	for slot in defender.armor_slots:
-		if slot == null:
-			continue
-		var idata = ItemManager.get_item_data(slot.item_id)
-		if idata == null:
-			continue
-		var aq : float = QUALITY_MULT.get(idata.quality, 1.0)
-		armor_reduction += idata.get_defense_points(is_magic) * 0.01 * aq
-
-	var affix_reduction : float = 0.0
-	for slot in defender.armor_slots:
-		if slot:
-			affix_reduction += slot.get_affix_value("defense_flat") * 0.01
-
-	var buff_reduction : float = (defender.buff_magic_reduction if is_magic else defender.buff_physical_reduction) \
-		+ defender.buff_damage_reduction
-	# ★ v5.10 对齐正式战场：破甲 debuff 只在物理减伤侧生效（UnitData 现已带 buff_defense_shred）
-	var shred : float = 0.0 if is_magic else defender.buff_defense_shred
-	var total_reduction : float = clampf(
-		base_reduction + armor_reduction + affix_reduction + buff_reduction - shred,
-		0.0, REDUCTION_CAP)
+	# ★ v6.91：改取 CombatManager 唯一减伤入口，不再自拼一套。
+	#   竞技场无格子/魂火/守护团队系统，这三项关掉；其余（防具/词条/buff/遗物低血/破甲）同口径。
+	var total_reduction : float = CombatManager.calculate_reduction(
+		defender, is_magic, -1, {"soulfire": false, "terrain": false, "guard_team": false})["total"]
 
 	# ---- 3. 穿透 ----
 	# 穿透只来自装备词条；单位固有/升级静态穿透已移除。

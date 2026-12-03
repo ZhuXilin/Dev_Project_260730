@@ -54,7 +54,7 @@ const COL_TIP_BG : Color = Color(0.15, 0.15, 0.15, 0.92)
 const EDITABLE_ATTRS : Array = [
 	{"key": "max_hp",       "label": "生命",   "min": 1, "max": 999},
 	{"key": "strength",     "label": "力量",   "min": 0, "max": 99},
-	{"key": "dexterity",    "label": "灵巧",   "min": 0, "max": 99},
+	{"key": "dexterity",    "label": "敏捷",   "min": 0, "max": 99},
 	{"key": "intelligence", "label": "智力",   "min": 0, "max": 99},
 	{"key": "faith",        "label": "信仰",   "min": 0, "max": 99},
 	{"key": "move_range",   "label": "移动",   "min": 0, "max": 20},
@@ -87,7 +87,7 @@ const CAP_ATTRS : Array = [
 	"intelligence", "faith"
 ]
 const CAP_ATTR_LABELS : Dictionary = {
-	"vitality": "生命", "strength": "力量", "dexterity": "灵巧",
+	"vitality": "生命", "strength": "力量", "dexterity": "敏捷",
 	"intelligence": "智力", "faith": "信仰"
 }
 const BRANCH_STAT_KEYS : Array = [
@@ -95,7 +95,7 @@ const BRANCH_STAT_KEYS : Array = [
 	"intelligence", "faith", "move_range"
 ]
 const BRANCH_STAT_LABELS : Dictionary = {
-	"max_hp": "生命", "strength": "力量", "dexterity": "灵巧",
+	"max_hp": "生命", "strength": "力量", "dexterity": "敏捷",
 	"intelligence": "智力", "faith": "信仰", "move_range": "移动"
 }
 const CAP_MAX_LEVEL : int = 5

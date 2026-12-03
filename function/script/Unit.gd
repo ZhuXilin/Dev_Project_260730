@@ -247,23 +247,24 @@ func refresh_burst_ready_icon() -> void:
 		if is_instance_valid(burst_number_node): burst_number_node.visible = false
 		return
 
-	# ★ v6.73：爆发态只由魂火阈值决定，与技能冷却/就绪无关。
-	var bursting : bool = SoulFireManager.is_bursting(
-		unit_stats.unit_name, unit_stats.advanced_class)
-	var threshold : int = SoulFireIdentity.get_burst_threshold(
-		unit_stats.unit_name, unit_stats.advanced_class)
-	var fire_lack : int = maxi(0, threshold - SoulFireManager.current)
+	# ★ v7.13：头顶 ↯N = 【该单位魂火技能激活差额】（技能消耗3/库内2 → 显示1），
+	#   与全队魂火爆发的阈值差额无关。已就绪(差额0)→橙闪电无数字；未就绪→白闪电+N；
+	#   无魂火技能的单位→隐藏整个标记（没有"技能激活"概念）。
+	var skill_lack : int = SoulFireManager.get_skill_lack(self)
+	var has_skill : bool = skill_lack >= 0
+	var skill_ready : bool = has_skill and skill_lack == 0
+	var show_mark : bool = has_skill and _burst_icon_visible
 
 	if is_instance_valid(burst_icon_node):
-		burst_icon_node.modulate = BURST_ICON_ORANGE if bursting else Color.WHITE
+		burst_icon_node.modulate = BURST_ICON_ORANGE if skill_ready else Color.WHITE
 		# 无数字时图标单独居中（数字存在时图标靠左、数字接右侧）
-		burst_icon_node.position = Vector2(6.0, 3.0) if bursting else Vector2(3.0, 3.0)
-		burst_icon_node.visible = _burst_icon_visible
+		burst_icon_node.position = Vector2(6.0, 3.0) if skill_ready else Vector2(3.0, 3.0)
+		burst_icon_node.visible = show_mark
 	if is_instance_valid(burst_number_node):
-		burst_number_node.text = "" if bursting else str(fire_lack)
+		burst_number_node.text = "" if skill_ready else str(skill_lack)
 		burst_number_node.add_theme_color_override("font_color", Color.WHITE)
-		burst_number_node.visible = _burst_icon_visible
-	_burst_icon_should_show = true
+		burst_number_node.visible = show_mark and not skill_ready
+	_burst_icon_should_show = show_mark
 
 
 ## Tab 开关：与血条同步显示/隐藏头顶闪电标记
@@ -677,14 +678,40 @@ func mark_attacked():
 	has_attacked = true
 	has_acted = true
 	movement_after_attack = false
+	_try_burst_extra_action()
 
-func mark_non_attack_action(): has_acted = true
+## ★ v7.08：飞马爆发"每回合再动1次"——行动完成后自动重置，每回合限一次（meta 在 reset_turn 清除）。
+func mark_non_attack_action():
+	has_acted = true
+	_try_burst_extra_action()
+
+
+func _try_burst_extra_action() -> void:
+	if unit_stats == null or unit_stats.team_id != 0:
+		return
+	if not SoulFireManager.is_bursting(unit_stats.unit_name, unit_stats.advanced_class):
+		return
+	var bt : Dictionary = SoulFireIdentity.get_burst_trait(unit_stats.unit_name, unit_stats.advanced_class)
+	if int(bt.get("extra_action", 0)) <= 0:
+		return
+	if get_meta("burst_extra_used", false):
+		return
+	set_meta("burst_extra_used", true)
+	# 重置行动状态，给一次完整再动
+	has_acted = false
+	has_attacked = false
+	has_moved = false
+	remaining_move = get_total_move_range()
+	SignalBus.request_hint_override.emit("★ 爆发再动：%s" % unit_stats.display_name, 1.2)
 
 
 func reset_turn():
 	# ★ v6.72h-P0：清除燃烧态攻击后再移动的每回合标记
 	if has_meta("burn_move_after_used"):
 		set_meta("burn_move_after_used", false)
+	# ★ v7.08：清除爆发再动的每回合限次标记
+	if has_meta("burst_extra_used"):
+		set_meta("burst_extra_used", false)
 	can_act_this_turn = true
 	# ★ v6.67：撞墙眩晕——跳过本回合行动（灰显），不清除 stun_rounds（由 TurnManager 回合结束递减）
 	if stun_rounds > 0:

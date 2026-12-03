@@ -23,9 +23,14 @@ const BOSS_NODE_TYPE = MapNode.NodeType.BOSS
 @onready var camera_controller : CameraController = $Camera2D
 @onready var menu_blocker : ColorRect = $MenuBlocker
 @onready var info_panel : PanelContainer = $Info/InfoPanel
-@onready var info_text_label : Label = $Info/InfoPanel/VBox/InfoTextLabel
+@onready var info_text_label : RichTextLabel = $Info/InfoPanel/VBox/InfoTextLabel
 @onready var soul_fire_bar : ProgressBar = $HUD/SoulFireHUD/SoulFireBar
 @onready var soul_fire_label : Label = $HUD/SoulFireHUD/SoulFireLabel
+
+# ★ v7.00：魂火条按占 MAX 百分比着色的缓存样式（<50%白 / ≥50%橙 / 满红）
+var _sf_bar_style_normal : StyleBoxFlat = null
+var _sf_bar_style_burst : StyleBoxFlat = null
+var _sf_bar_style_full : StyleBoxFlat = null
 
 @onready var setting_panel : PanelContainer = $SettingBar/SettingPanel
 @onready var back_camp_btn : Button = $SettingBar/SettingPanel/SettingContainer/BackCampBtn
@@ -44,11 +49,19 @@ const BOSS_NODE_TYPE = MapNode.NodeType.BOSS
 @onready var relic_icon_container = $HUD/RelicIconContainer
 
 const PERFORMANCE_DURATION : float = 0.5
-const INFO_PANEL_WIDTH : float = 72.0
+# ★ v6.83：单位信息面板加宽 20px（信息换行太多）；地形面板保持 72（内容短，不必跟着宽）。
+const INFO_PANEL_WIDTH : float = 92.0
+const TERRAIN_PANEL_WIDTH : float = 92.0
 const INFO_PANEL_MARGIN : float = 8.0
+# ★ v6.86：单位面板分区——用空行留白代替横线，视觉更干净
+const _INFO_DIVIDER : String = ""
+# ★ v6.96：信息面板 BBCode 颜色——爆发/技能可用橙色，不可用灰色。
+const _INFO_COLOR_READY : String = "#e87d44"
+const _INFO_COLOR_COOLDOWN : String = "#888888"
 
 const AVATAR_SIZE : float = 54.0
-const AVATAR_GAP : float = 4.0
+# ★ v6.83：面板加宽后头像间距略增，避免紧贴面板边框
+const AVATAR_GAP : float = 6.0
 
 const POPUP_QUEUE_INTERVAL : float = 0.15
 const POPUP_STACK_HEIGHT : float = 14.0
@@ -656,6 +669,7 @@ func _process(_delta):
 		Globals.is_dialogue_active or
 		Globals.is_item_get_popup_active or
 		Globals.is_attack_menu_active or # ★ 新增：弹窗时暂停镜头
+		InputManager.is_focus_lock() or # ★ v7.09：聚焦过渡期暂停相机，避免边缘滚动跳动
 		camera_controller.is_smooth_moving()
 	)
 	camera_controller.set_paused(should_pause)
@@ -793,12 +807,24 @@ func _input(event: InputEvent):
 	if Globals.is_item_get_popup_active:
 		return
 
-	# ---- 面板打开时：只处理右键关闭，其他全部放行 ----
+	# ---- 面板打开时：右键逐级回撤 / 左键点战场空白关闭全部 ----
 	if team_view_panel.visible or setting_panel.visible or setting_menu_panel.visible:
-		if event is InputEventMouseButton and event.pressed \
-				and event.button_index == MOUSE_BUTTON_RIGHT:
-			_on_request_setting_right_click()
-			get_viewport().set_input_as_handled()
+		if event is InputEventMouseButton and event.pressed:
+			if event.button_index == MOUSE_BUTTON_RIGHT:
+				_on_request_setting_right_click()
+				get_viewport().set_input_as_handled()
+			elif event.button_index == MOUSE_BUTTON_LEFT:
+				var hovered = get_viewport().gui_get_hovered_control()
+				# 点在面板外的战场空白（MenuBlocker/Cursor/无控件）→ 关闭全部设置面板。
+				# 点在面板内按钮/滑块上 → hovered 是那些控件，不触发关闭。
+				if hovered == null or hovered.name in ["MenuBlocker", "Cursor"]:
+					_on_request_hide_setting()
+					# ★ 修复：必须同步重置 InputManager 状态机，否则 interaction_phase 卡在
+					#   Phase.SETTING，后续 handle_click 第49行直接 return，再也打不开设置面板。
+					InputManager.interaction_phase = InputManager.Phase.IDLE
+					InputManager.current_empty_cell = Vector2i(-1, -1)
+					SoundManager.play_cancel_sound()
+					get_viewport().set_input_as_handled()
 		return
 
 	# ★ 自动战斗期间：只拦「直接操纵战场」的鼠标事件
@@ -1074,14 +1100,22 @@ func _display_name_of(unit_data) -> String:
 
 ## ★ v6.59：阵型系统已移除——阵型连线层及相关函数一并删除
 
-func _active_cd_tag(inst: TalentInstance) -> String:
+## ★ v6.96：技能是否可用——供信息面板着色，与旧 _active_cd_tag 的判定同口径。
+## 技能行/头顶的"可用"着色判定——只看【冷却 + 魂火】，不看单位待机(is_ready)。
+## ★ v7.14：单位待机(has_acted/is_ready=false)不应让魂火技能和爆发的文字颜色变灰；
+##   颜色只反映魂火是否够放、是否在冷却。
+func _skill_is_ready(inst: TalentInstance) -> bool:
 	if inst == null:
-		return ""
+		return false
 	if inst.cooldown_remaining > 0:
-		return "（冷却 %d 回合）" % inst.cooldown_remaining
-	if inst.is_ready:
-		return "（可用）"
-	return "（本回合已用）"
+		return false
+	# ★ v7.13：魂火不足也算不可用（之前只看冷却，导致消耗3/库内2仍显示橙色）
+	var tdata = TalentManager.get_talent_data(inst.talent_id)
+	if tdata and tdata.is_active_skill:
+		var cost : int = CombatManager._get_active_skill_cost(tdata)
+		if not SoulFireManager.can_spend(cost):
+			return false
+	return true
 
 
 func _on_request_show_info(unit: Unit):
@@ -1099,9 +1133,10 @@ func _on_request_show_info(unit: Unit):
 
 	var is_dragging := _drag_move_controller != null and _drag_move_controller.is_dragging()
 
-	# 缓存判断
+	# 缓存判断（★ v6.82：地形面板也要稳定，避免同一单位反复悬停时地形面板没跟上）
 	if unit != null:
-		if unit == _cached_info_unit and _is_panel_stable(info_panel):
+		if unit == _cached_info_unit and _is_panel_stable(info_panel) \
+				and _is_panel_stable(_terrain_info_panel):
 			return
 	else:
 		var mouse_pos = get_global_mouse_position()
@@ -1172,7 +1207,19 @@ func _on_request_show_info(unit: Unit):
 		return
 
 	# ---- 单位 ----
-	_hide_terrain_info_panel()
+	# ★ v6.82：单位所在地形走独立地形面板，与单位面板同时显示；
+	#   位置放到单位面板的对侧（由 _adjust_info_panel 的 align_left_side 决定）。
+	if _terrain_info_label != null:
+		var unit_cell : Vector2i = unit.grid_cell
+		var t_type = TerrainManager.get_terrain(unit_cell)
+		var t_name = TerrainManager.get_terrain_name(t_type)
+		var td : Dictionary = TerrainManager.TERRAIN_DATA.get(t_type, {})
+		var t_phys : float = float(td.get("physical_reduction", 0.0))
+		var t_mag : float = float(td.get("magic_reduction", 0.0))
+		_terrain_info_label.text = "地形: " + t_name \
+			+ "\n物减 +%d%%" % int(t_phys * 100) \
+			+ "  魔减 +%d%%" % int(t_mag * 100)
+		_adjust_terrain_info_panel(force_replay, _terrain_opposite_of(unit))
 
 	# ★ 头像：我方走存档逻辑，敌方只有 Boss 才显示
 	var show_avatar : bool = false
@@ -1248,12 +1295,85 @@ func _on_request_show_info(unit: Unit):
 	else: status_str = "【可行动】"
 	lines.append("状态: " + status_str)
 
-	# ★ 基础属性：每项独占一行，显示当前 LV 的最终结论值（含等级成长 + 防具词条加成）
-	lines.append("力量 " + str(us.get_effective_attr("strength")))
-	lines.append("灵巧 " + str(us.get_effective_attr("dexterity")))
-	lines.append("智力 " + str(us.get_effective_attr("intelligence")))
-	lines.append("信仰 " + str(us.get_effective_attr("faith")))
-	lines.append("移动 " + str(unit.get_total_move_range()))
+	# ★ v6.89：魂火是我方机制——敌方不吃魂火，相关加成/标签一律按未激活处理。
+	var is_player_team : bool = (us.team_id == 0)
+	# ★ v6.81：魂火特性变量（提前到状态下方，供物减/魂火/属性共用）。
+	# ★ v7.09：burning 与 bursting 已统一为同一状态，只保留 bursting。
+	var bursting : bool = is_player_team and SoulFireManager.is_bursting(us.unit_name, us.advanced_class)
+	# ★ v7.07：burn_trait 已合并进 burst_trait，流派标签 burst_label 已删。
+	var burst_t : Dictionary = SoulFireIdentity.get_burst_trait(us.unit_name, us.advanced_class)
+
+	# ★ v6.91：物减、魔减统一取 CombatManager 的唯一减伤计算——
+	#   不再自己拼装防具/词条/buff/地形，避免与伤害链口径漂移。
+	#   爆发护盾减伤已写入 buff_damage_reduction、燃烧减伤已进 soulfire 项，均已含在 total 内，不再单列。
+	var phys_red : float = CombatManager.calculate_reduction(unit, false)["total"]
+	var mag_red : float = CombatManager.calculate_reduction(unit, true)["total"]
+	lines.append("物减 %d%% | 魔减 %d%%" % [int(phys_red*100), int(mag_red*100)])
+	lines.append(_INFO_DIVIDER)   # ★ v6.86：分区留白（减伤 ⇄ 魂火）
+
+	# ★ v7.07：单一爆发状态、无流派标签——面板只显示一行"爆发：效果"。
+	#   burn_trait 已并入 burst_trait，效果只读一份；生效=橙色，未生效=灰色。
+	if is_player_team:
+		var effect_desc : String = _condense_trait(burst_t)
+		var state_color : String = _INFO_COLOR_READY if bursting else _INFO_COLOR_COOLDOWN
+		var burst_line : String = "爆发：" + (effect_desc if effect_desc != "" else "无特效")
+		lines.append("[color=%s]%s[/color]" % [state_color, burst_line])
+
+	# ★ v6.97：技能行魂火消耗写"魂火N"；整行统一颜色（含"技能:"前缀），
+	#   任一技能可用即整行橙色、全部冷却才灰色，避免前缀白/内容橙的割裂感。
+	var active_skill_parts : Array = []
+	var passive_parts : Array = []
+	var any_skill_ready : bool = false
+	if unit.talent_slots != null:
+		for inst in unit.talent_slots:
+			if inst and inst.is_active:
+				var tdata = TalentManager.get_talent_data(inst.talent_id)
+				if tdata:
+					if tdata.is_active_skill:
+						var cost : int = CombatManager._get_active_skill_cost(tdata)
+						active_skill_parts.append("%s 魂火%d" % [tdata.display_name, cost])
+						if _skill_is_ready(inst): any_skill_ready = true
+					else:
+						passive_parts.append(tdata.display_name)
+	if unit.advanced_talent_inst and unit.advanced_talent_inst.is_active:
+		var adv_tdata = TalentManager.get_talent_data(unit.advanced_talent_inst.talent_id)
+		if adv_tdata:
+			if adv_tdata.is_active_skill:
+				var adv_cost : int = CombatManager._get_active_skill_cost(adv_tdata)
+				active_skill_parts.append("★%s 魂火%d" % [adv_tdata.display_name, adv_cost])
+				if _skill_is_ready(unit.advanced_talent_inst): any_skill_ready = true
+			else:
+				passive_parts.append("★" + adv_tdata.display_name)
+	# ★ v6.89：魂火技能只属我方——敌方不显示"技能:"行；词条（被动）仍保留。
+	if is_player_team and active_skill_parts.size() > 0:
+		var skill_color : String = _INFO_COLOR_READY if any_skill_ready else _INFO_COLOR_COOLDOWN
+		lines.append("[color=%s]技能: %s[/color]" % [skill_color, ", ".join(active_skill_parts)])
+	if passive_parts.size() > 0:
+		lines.append("词条: " + ", ".join(passive_parts))
+
+	# ★ v6.83：攻击范围——放在力量上方；与拖拽判定同口径（min ~ max + 装备/技能射程加成）
+	var min_r : int = int(us.min_attack_range)
+	var burst_range : int = CombatManager.get_burst_range_bonus(unit)
+	var max_r : int = int(us.attack_range) + unit.bonus_attack_range \
+		+ CombatManager.get_active_skill_range_bonus(unit) + burst_range
+	var range_line : String = "攻击范围: %d-%d" % [min_r, max_r]
+	if bursting and burst_range > 0:
+		range_line += " [color=%s]+%d[/color]" % [_INFO_COLOR_READY, burst_range]
+	lines.append(range_line)
+
+	# ★ 基础属性：每项独占一行，显示当前 LV 的最终结论值（含等级成长 + 防具词条加成）。
+	#   ★ v7.09：爆发态时在数值后用橙色 +N 标出爆发加成；非爆发态不显示。
+	lines.append(_attr_line_with_burst(us, "strength", "力量", us.get_effective_attr("strength"), bursting, burst_t))
+	lines.append(_attr_line_with_burst(us, "dexterity", "敏捷", us.get_effective_attr("dexterity"), bursting, burst_t))
+	lines.append(_attr_line_with_burst(us, "intelligence", "智力", us.get_effective_attr("intelligence"), bursting, burst_t))
+	lines.append(_attr_line_with_burst(us, "faith", "信仰", us.get_effective_attr("faith"), bursting, burst_t))
+	# 移动：数值里已含爆发加成，这里单独用橙色标注
+	var move_line : String = "移动 " + str(unit.get_total_move_range())
+	if bursting:
+		var move_bonus : int = int(burst_t.get("move_bonus_override", 0))
+		if move_bonus > 0:
+			move_line += " [color=%s]+%d[/color]" % [_INFO_COLOR_READY, move_bonus]
+	lines.append(move_line)
 
 	# ★ 武器信息（仅显示名字，去掉冗余参数）
 	var s = unit.unit_stats
@@ -1277,56 +1397,9 @@ func _on_request_show_info(unit: Unit):
 			lines.append("防具:")
 			lines.append_array(armor_lines)
 
-	# 减伤
-	# ★ v6.75：单位固有减伤已移除，起始为 0，只累计防具 + buff
-	var phys_red : float = 0.0
-	var mag_red : float = 0.0
-	for slot in unit.armor_slots:
-		if slot:
-			var d : ItemData = ItemManager.get_item_data(slot.item_id)
-			if d:
-				var qm2 : float = CombatManager.QUALITY_MULT.get(d.quality, 1.0)
-				phys_red += d.get_defense_points(false) * 0.01 * qm2
-				mag_red += d.get_defense_points(true) * 0.01 * qm2
-	phys_red += unit.buff_physical_reduction + unit.buff_damage_reduction
-	mag_red += unit.buff_magic_reduction + unit.buff_damage_reduction
-	phys_red = clampf(phys_red, 0.0, 0.75)
-	mag_red = clampf(mag_red, 0.0, 0.75)
-	lines.append("物减 %d%% | 魔减 %d%%" % [int(phys_red*100), int(mag_red*100)])
+	# ★ v6.84：阵型系统已移除，不再显示阵型配合
 
-	# ★ v6.31：主动技能单独一行并标注 CD 回合数（战场 hover/选中单位即可看到）。
-	#   之前只把技能名塞进"词条"行、没有任何 CD 信息，玩家在战场上无法判断技能何时可用。
-	var active_skill_parts : Array = []
-	var passive_parts : Array = []
-	if unit.talent_slots != null:
-		for inst in unit.talent_slots:
-			if inst and inst.is_active:
-				var tdata = TalentManager.get_talent_data(inst.talent_id)
-				if tdata:
-					if tdata.is_active_skill:
-						active_skill_parts.append(tdata.display_name + _active_cd_tag(inst))
-					else:
-						passive_parts.append(tdata.display_name)
-	if unit.advanced_talent_inst and unit.advanced_talent_inst.is_active:
-		var adv_tdata = TalentManager.get_talent_data(unit.advanced_talent_inst.talent_id)
-		if adv_tdata:
-			if adv_tdata.is_active_skill:
-				active_skill_parts.append("★" + adv_tdata.display_name + _active_cd_tag(unit.advanced_talent_inst))
-			else:
-				passive_parts.append("★" + adv_tdata.display_name)
-	if active_skill_parts.size() > 0:
-		lines.append("技能: " + ", ".join(active_skill_parts))
-	if passive_parts.size() > 0:
-		lines.append("词条: " + ", ".join(passive_parts))
-	# ★ v6.59：阵型系统已移除，不再显示阵型配合
-
-	var unit_cell = unit.grid_cell
-	var terrain_type = TerrainManager.get_terrain(unit_cell)
-	var terrain_name = TerrainManager.get_terrain_name(terrain_type)
-	var td_u : Dictionary = TerrainManager.TERRAIN_DATA.get(terrain_type, {})
-	var t_phys : float = float(td_u.get("physical_reduction", 0.0))
-	var t_mag  : float = float(td_u.get("magic_reduction", 0.0))
-	lines.append("地形: " + terrain_name + "（物减+%d%% 魔减+%d%%）" % [int(t_phys * 100), int(t_mag * 100)])
+	# ★ v6.82：地形信息不再塞进单位面板，改由独立地形面板与单位面板同时显示（见 _on_request_show_info 单位分支）。
 
 	info_text_label.text = "\n".join(lines)
 	_adjust_info_panel(info_text_label, info_panel, unit, show_avatar, force_replay)
@@ -1338,7 +1411,19 @@ func _on_request_show_info(unit: Unit):
 			_show_unit_ranges(unit)
 
 
-func _adjust_info_panel(label: Label, panel: PanelContainer,
+## ★ v6.82：地形面板应放的一侧——与单位面板相反。
+##   单位面板在屏幕右半 → 地形面板放左；单位面板在左半 → 地形面板放右。
+func _terrain_opposite_of(ref_unit: Unit) -> bool:
+	if ref_unit == null or not is_instance_valid(ref_unit):
+		return false   # 无参照时固定右（地形悬停的原行为）
+	var vp_size := get_viewport().get_visible_rect().size
+	var xform := get_viewport().get_canvas_transform()
+	var screen_x : float = (xform * ref_unit.global_position).x
+	# 单位面板：screen_x >= 半屏 → 面板放左；否则放右。地形取反。
+	return screen_x < vp_size.x * 0.5
+
+
+func _adjust_info_panel(label: Control, panel: PanelContainer,
 		ref_unit: Unit = null, show_avatar: bool = false, force_replay: bool = false):
 	var vp_size := get_viewport().get_visible_rect().size
 	var avatar_rect := get_node_or_null("Info/AvatarRect") as TextureRect
@@ -1367,10 +1452,19 @@ func _adjust_info_panel(label: Label, panel: PanelContainer,
 
 	panel.offset_top = INFO_PANEL_MARGIN
 
-	label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	# ★ v6.96：信息面板改 RichTextLabel（支持 BBCode 局部着色），Label 专有属性按类型分别设置。
+	if label is RichTextLabel:
+		var rtl := label as RichTextLabel
+		rtl.fit_content = true
+		rtl.scroll_active = false
+		rtl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		rtl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	else:
+		label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		if label is Label:
+			(label as Label).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 
 	var panel_style = panel.get_theme_stylebox("panel")
 	var margin_top = panel_style.get_margin(SIDE_TOP) if panel_style else 0.0
@@ -1456,6 +1550,32 @@ func _hide_avatar(avatar_rect: TextureRect, bg_rect: Panel):
 # ============================================================
 #  设置栏
 # ============================================================
+## ★ v6.99：设置类面板贴屏幕左右边沿显示，与触发时鼠标同侧（与单位信息面板的对侧逻辑相反）。
+##   鼠标在屏幕右半 → 面板贴右边；在左半 → 贴左边。留边用 INFO_PANEL_MARGIN。
+##   这样面板出现在鼠标就近一侧，减少鼠标移动距离。
+func _place_setting_panel_at_mouse_side(panel: Control) -> void:
+	if panel == null or not is_instance_valid(panel):
+		return
+	var vp_size := get_viewport().get_visible_rect().size
+	var mouse_x : float = get_viewport().get_mouse_position().x
+	# 先取宽高再改锚点；隐藏中的面板 size 一般仍有效，为首次打开加 offset 兜底。
+	var panel_w : float = panel.size.x
+	var panel_h : float = panel.size.y
+	if panel_w <= 0.0:
+		panel_w = panel.offset_right - panel.offset_left
+	if panel_h <= 0.0:
+		panel_h = panel.offset_bottom - panel.offset_top
+	panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	if mouse_x >= vp_size.x * 0.5:
+		panel.offset_right = vp_size.x - INFO_PANEL_MARGIN
+		panel.offset_left = panel.offset_right - panel_w
+	else:
+		panel.offset_left = INFO_PANEL_MARGIN
+		panel.offset_right = panel.offset_left + panel_w
+	panel.offset_top = INFO_PANEL_MARGIN
+	panel.offset_bottom = panel.offset_top + panel_h
+
+
 func _on_request_show_setting():
 	if _is_panel_stable(setting_panel):
 		return
@@ -1480,6 +1600,8 @@ func _on_request_show_setting():
 	if _is_panel_stable(setting_menu_panel):
 		PanelRevealer.hide_panel(setting_menu_panel)
 
+	# ★ v6.99：按点击地面的鼠标位置同侧贴边显示
+	_place_setting_panel_at_mouse_side(setting_panel)
 	PanelRevealer.show_panel(setting_panel)
 
 
@@ -1496,6 +1618,22 @@ func _on_soul_fire_changed(current: int, max_carried: int):
 	if soul_fire_bar and is_instance_valid(soul_fire_bar):
 		soul_fire_bar.max_value = max_carried
 		soul_fire_bar.value = current
+		# ★ v7.00：魂火条按占 MAX 百分比着色——<50% 白 / ≥50% 橙 / 满红。
+		#   纯团队魂火池的显示口径，与单位爆发阈值、技能魂火消耗无关。
+		var bar_style : StyleBoxFlat
+		if current >= max_carried and max_carried > 0:
+			if _sf_bar_style_full == null:
+				_sf_bar_style_full = _make_soul_fire_bar_style(Color(0.95, 0.25, 0.25, 1.0))
+			bar_style = _sf_bar_style_full
+		elif SoulFireManager.is_bursting():
+			if _sf_bar_style_burst == null:
+				_sf_bar_style_burst = _make_soul_fire_bar_style(Color(0.91, 0.49, 0.27, 1.0))
+			bar_style = _sf_bar_style_burst
+		else:
+			if _sf_bar_style_normal == null:
+				_sf_bar_style_normal = _make_soul_fire_bar_style(Color.WHITE)
+			bar_style = _sf_bar_style_normal
+		soul_fire_bar.add_theme_stylebox_override("fill", bar_style)
 	if soul_fire_label and is_instance_valid(soul_fire_label):
 		soul_fire_label.text = "%d/%d" % [current, max_carried]
 		# ★ v5.17：归零不再单独成态，改为 HUD「熄」标记 + 醒目色
@@ -1508,6 +1646,21 @@ func _on_soul_fire_changed(current: int, max_carried: int):
 			soul_fire_label.modulate = Color(1.0, 0.302, 0.302, 1.0)
 		else:
 			soul_fire_label.modulate = Color.WHITE
+
+	# ★ v7.14：魂火数量一变化就刷新当前单位信息面板——
+	#   爆发行颜色(橙/灰)、技能行可用性(魂火够不够)、属性爆发+N 都依赖魂火，必须实时更新。
+	#   清缓存绕过 _on_request_show_info 的稳定判断，强制重扫当前单位。
+	if is_instance_valid(_cached_info_unit) and info_panel != null and info_panel.visible:
+		var cached_unit : Unit = _cached_info_unit
+		_cached_info_unit = null
+		_on_request_show_info(cached_unit)
+
+
+## ★ v7.00：生成魂火条 fill 用的纯色样式（无圆角、无边距，贴合 HUD 6px 高的细条）。
+func _make_soul_fire_bar_style(color: Color) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = color
+	return sb
 
 
 func _on_speed_changed(new_speed: int):
@@ -2035,7 +2188,7 @@ func _create_terrain_info_panel():
 	vbox.add_child(_terrain_info_label)
 
 
-func _adjust_terrain_info_panel(force_replay: bool = false):
+func _adjust_terrain_info_panel(force_replay: bool = false, align_left_side: bool = false):
 	if _terrain_info_panel == null or not is_instance_valid(_terrain_info_panel):
 		return
 	if _terrain_info_label == null or not is_instance_valid(_terrain_info_label):
@@ -2044,9 +2197,14 @@ func _adjust_terrain_info_panel(force_replay: bool = false):
 	var vp_size := get_viewport().get_visible_rect().size
 
 	_terrain_info_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	# 地形面板固定在右侧（地形无 "位置焦点"，固定一侧避免与单位面板扫动画重叠）
-	_terrain_info_panel.offset_right = vp_size.x - INFO_PANEL_MARGIN
-	_terrain_info_panel.offset_left = _terrain_info_panel.offset_right - INFO_PANEL_WIDTH
+	# ★ v6.82：默认仍固定右（纯地形悬停）；单位悬停时传对侧，避免与单位面板重叠。
+	# ★ v6.83：地形面板用自己的窄宽度，避免跟着单位面板一起变宽占屏。
+	if align_left_side:
+		_terrain_info_panel.offset_left = INFO_PANEL_MARGIN
+		_terrain_info_panel.offset_right = _terrain_info_panel.offset_left + TERRAIN_PANEL_WIDTH
+	else:
+		_terrain_info_panel.offset_right = vp_size.x - INFO_PANEL_MARGIN
+		_terrain_info_panel.offset_left = _terrain_info_panel.offset_right - TERRAIN_PANEL_WIDTH
 	_terrain_info_panel.offset_top = INFO_PANEL_MARGIN
 
 	_terrain_info_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
@@ -2122,53 +2280,104 @@ func _create_damage_preview_panel():
 	margin.add_child(_damage_preview_label)
 
 
+## ★ v6.81：爆发态普攻特性的短标签（无实际爆发效果时返回空串）。
+##   用于预览/菜单里把"特性名"贴在攻击/回复数值前，不单列冗长说明。
+## ★ v7.07：流派标签 burst_label 已删除——伤害预览不再贴"坚守/秘法"等前缀，恒返回空串。
+##   保留函数与调用点，避免改动伤害预览的大量拼接逻辑。
+func _burst_preview_tag(_unit: Unit) -> String:
+	return ""
+
+
+## ★ v7.09：属性行文本——爆发态时在数值后用橙色标出该属性的爆发加成 +N。
+##   非爆发态或该属性无爆发加成时，只返回纯数值文本。
+func _attr_line_with_burst(_us, attr_name: String, cn: String, value: int, bursting: bool, burst_t: Dictionary) -> String:
+	var line : String = cn + " " + str(value)
+	if not bursting:
+		return line
+	var key : String = attr_name + "_bonus"
+	var bonus : int = int(burst_t.get(key, 0))
+	if bonus > 0:
+		line += " [color=%s]+%d[/color]" % [_INFO_COLOR_READY, bonus]
+	return line
+
+
+## ★ v6.81：把特性字典压成一行短标签（已挂到属性行的字段跳过，避免重复）。
+func _condense_trait(cfg: Dictionary) -> String:
+	if cfg.is_empty():
+		return ""
+	var parts : Array = []
+	if int(cfg.get("knockback", 0)) > 0: parts.append("击退%d" % int(cfg["knockback"]))
+	if int(cfg.get("burn_stacks", 0)) > 0: parts.append("灼烧%d" % int(cfg["burn_stacks"]))
+	if int(cfg.get("stun_rounds", 0)) > 0: parts.append("眩晕%d回合" % int(cfg["stun_rounds"]))
+	if int(cfg.get("cleanse", 0)) > 0: parts.append("净化%d" % int(cfg["cleanse"]))
+	if float(cfg.get("team_heal_ratio", 0.0)) > 0.0: parts.append("全队+%d%%HP" % int(float(cfg["team_heal_ratio"]) * 100.0))
+	if int(cfg.get("soulfire_gain", 0)) > 0: parts.append("回%d魂火" % int(cfg["soulfire_gain"]))
+	if int(cfg.get("soulfire_on_heal", 0)) > 0: parts.append("治疗回%d魂火" % int(cfg["soulfire_on_heal"]))
+	if int(cfg.get("soulfire_gain_on_kill", 0)) > 0: parts.append("击杀回%d魂火" % int(cfg["soulfire_gain_on_kill"]))
+	if bool(cfg.get("reset_action_on_kill", false)): parts.append("击杀再动")
+	if bool(cfg.get("counter_boost", false)): parts.append("反击强化")
+	if float(cfg.get("reflect", 0.0)) > 0.0: parts.append("反弹%d%%" % int(float(cfg["reflect"]) * 100.0))
+	if float(cfg.get("defense_shred", 0.0)) > 0.0: parts.append("破甲%d%%" % int(float(cfg["defense_shred"]) * 100.0))
+	# ★ v7.04：补燃烧常驻效果——之前面板漏显示这三项。
+	if float(cfg.get("damage_reduction", 0.0)) > 0.0: parts.append("减伤%d%%" % int(float(cfg["damage_reduction"]) * 100.0))
+	if float(cfg.get("heal_bonus", 0.0)) > 0.0: parts.append("治疗+%d%%" % int(float(cfg["heal_bonus"]) * 100.0))
+	if int(cfg.get("move_bonus_override", 0)) > 0: parts.append("移动+%d" % int(cfg["move_bonus_override"]))
+	# ★ v7.08：新爆发增益字段的面板显示。
+	for attr_key in ["strength", "dexterity", "intelligence", "faith"]:
+		var bv : int = int(cfg.get(attr_key + "_bonus", 0))
+		if bv > 0:
+			var cn : String = {"strength":"力量","dexterity":"敏捷","intelligence":"智力","faith":"信仰"}[attr_key]
+			parts.append("%s+%d" % [cn, bv])
+	if int(cfg.get("attack_range_bonus", 0)) > 0: parts.append("射程+%d" % int(cfg["attack_range_bonus"]))
+	if float(cfg.get("shield_hp_ratio", 0.0)) > 0.0: parts.append("减伤%d%%" % int(float(cfg["shield_hp_ratio"]) * 100.0))
+	if int(cfg.get("extra_action", 0)) > 0: parts.append("每回合再动")
+	if float(cfg.get("damage_mult", 1.0)) > 1.0: parts.append("伤害×%.2f" % float(cfg["damage_mult"]))
+	return " ".join(parts)
+
+
 func show_damage_preview(attacker: Unit, defender: Unit):
 	if _damage_preview_panel == null or not is_instance_valid(attacker) or not is_instance_valid(defender):
 		return
 
-	var text = ""
+	var text : String = ""
+	var tag : String = _burst_preview_tag(attacker)
+	var tag_prefix : String = (tag + " ") if tag != "" else ""
 
 	if attacker.unit_stats.team_id == defender.unit_stats.team_id:
-		# ★ 友军分支
+		# ★ 友军分支（v6.81：统一"回复/急救 +XHP 魂火-N"口径）
 		var is_healer : bool = (attacker.get_weapon_type() == "staff")
 		var is_full_hp : bool = defender.hit_points >= defender.unit_stats.max_hp
 		var emergency_cost : int = SoulFireManager.get_emergency_heal_cost()
 		var emergency_ready : bool = SoulFireManager.can_spend(emergency_cost) and not is_full_hp
 
 		if is_healer:
-			# ---- 普通治疗（原有逻辑，公式本身正确无需改）----
 			if is_full_hp:
 				text = "目标满血"
 			else:
-				var heal_amt : int = CombatManager.get_expected_heal_amount(attacker, defender)
-				var actual_heal : int = mini(defender.hit_points + heal_amt, defender.unit_stats.max_hp) - defender.hit_points
-				text = "预计治疗: +%d" % actual_heal
+				var actual_heal : int = CombatManager.get_expected_heal_preview(attacker, defender)
+				text = "回复 %s+%dHP" % [tag_prefix, actual_heal]
 
-			# ---- 急救选项（★ 改用统一函数）----
 			if emergency_ready:
 				var em_amt : int = CombatManager.get_expected_emergency_heal(attacker, defender)
 				var actual_em : int = mini(defender.hit_points + em_amt, defender.unit_stats.max_hp) - defender.hit_points
-				if text == "":
-					text = "急救(耗%d魂火): +%d" % [emergency_cost, actual_em]
-				else:
-					text += "\n急救(耗%d魂火): +%d" % [emergency_cost, actual_em]
+				var em_line : String = "急救 +%dHP 魂火-%d" % [actual_em, emergency_cost]
+				text = em_line if text == "目标满血" else (text + "\n" + em_line)
 		else:
-			# ---- 非修女：只能急救 ----
 			if is_full_hp:
 				text = "目标满血"
 			elif emergency_ready:
 				var heal_amt : int = CombatManager.get_expected_emergency_heal(attacker, defender)
 				var actual_heal : int = mini(defender.hit_points + heal_amt, defender.unit_stats.max_hp) - defender.hit_points
-				text = "预计急救: +%d\n(消耗 %d 魂火)" % [actual_heal, emergency_cost]
+				text = "急救 +%dHP 魂火-%d" % [actual_heal, emergency_cost]
 			else:
 				text = "魂火不足"
 	else:
-		# ★ 敌军分支：计算伤害
+		# ★ 敌军分支（v6.81：普攻只写"攻击 -XHP"，爆发态带特性名）
 		var dmg = CombatManager.calculate_damage(attacker, defender)
-		text = "预计伤害: %d" % dmg
+		text = "攻击 %s-%dHP" % [tag_prefix, dmg]
 		if defender.can_counter() and defender.get_weapon_type() != "staff":
 			var counter_dmg = CombatManager.calculate_damage(defender, attacker)
-			text += "\n反击受伤: %d" % counter_dmg
+			text += "\n反击 -%dHP" % counter_dmg
 
 	# 更新文本和界面
 	_damage_preview_label.text = text
@@ -2246,7 +2455,7 @@ func _calc_enemy_danger_zones() -> Dictionary:
 		if stats.weapon_name == "":
 			continue
 			
-		var max_r = stats.attack_range + u.bonus_attack_range
+		var max_r = stats.attack_range + u.bonus_attack_range + CombatManager.get_burst_range_bonus(u)
 		var min_r = stats.min_attack_range
 		
 		for r_cell in reach.keys():
@@ -2310,7 +2519,7 @@ func _show_unit_ranges(unit: Unit):
 		highlight_manager.show_move_highlight(reachable, MapConst.HIGHLIGHT_MOVE, -1, true, unit.grid_cell)
 		return
 
-	var max_range : int = s.attack_range + unit.bonus_attack_range
+	var max_range : int = s.attack_range + unit.bonus_attack_range + CombatManager.get_burst_range_bonus(unit)
 	var min_range : int = s.min_attack_range
 
 	var threat_cells : Dictionary = {}

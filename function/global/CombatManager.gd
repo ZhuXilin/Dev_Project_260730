@@ -9,7 +9,7 @@ var CRIT_DAMAGE_CAP : float = 2.0
 var REDUCTION_CAP : float = 0.75
 var MIN_DAMAGE_FLOOR : float = 0.10
 var FOLLOW_UP_DEX_GAP : int = 4
-var FOLLOW_UP_DAMAGE_MULT : float = 0.6
+# ★ v7.11：FOLLOW_UP_DAMAGE_MULT(0.6) 已废弃——追加攻击伤害完全等同主攻击，不打折。
 
 var DOUBLE_ATTACK_MULT : Array = [0.8, 0.9, 1.0]
 var BLEED_DAMAGE_PERCENT : Array = [0.15, 0.20, 0.25]
@@ -54,7 +54,6 @@ func reload_config():
 	REDUCTION_CAP = float(cfg.get("reduction_cap", REDUCTION_CAP))
 	MIN_DAMAGE_FLOOR = float(cfg.get("min_damage_floor", MIN_DAMAGE_FLOOR))
 	FOLLOW_UP_DEX_GAP = int(cfg.get("follow_up_dex_gap", FOLLOW_UP_DEX_GAP))
-	FOLLOW_UP_DAMAGE_MULT = float(cfg.get("follow_up_damage_mult", FOLLOW_UP_DAMAGE_MULT))
 
 	var tp : Dictionary = cfg.get("talent_params", {})
 	DOUBLE_ATTACK_MULT = tp.get("double_attack_mult", DOUBLE_ATTACK_MULT).duplicate()
@@ -70,6 +69,19 @@ func reload_config():
 	ZEAL_MAX_STACKS = int(tp.get("zeal_max_stacks", ZEAL_MAX_STACKS))
 
 	print("[CombatManager] 已加载")
+
+
+## ★ v7.08：爆发态的射程加成（弓手 +2）——与攻击判定/预览/面板共用同一口径。
+func get_burst_range_bonus(unit: Unit) -> int:
+	if unit == null or not is_instance_valid(unit) or unit.unit_stats == null:
+		return 0
+	if unit.unit_stats.team_id != 0:
+		return 0
+	if not SoulFireManager.is_bursting(unit.unit_stats.unit_name, unit.unit_stats.advanced_class):
+		return 0
+	var bt : Dictionary = SoulFireIdentity.get_burst_trait(
+		unit.unit_stats.unit_name, unit.unit_stats.advanced_class)
+	return int(bt.get("attack_range_bonus", 0))
 
 
 func get_active_skill_range_bonus(unit: Unit) -> int:
@@ -98,6 +110,7 @@ func get_attackable_targets(unit: Unit) -> Array:
 	var max_range : int = s.attack_range + unit.bonus_attack_range
 	var min_range : int = s.min_attack_range
 	max_range += get_active_skill_range_bonus(unit)
+	max_range += get_burst_range_bonus(unit)  # ★ v7.08：弓手爆发射程+2
 	var is_healer = (s.weapon_category == "staff" or s.attack_style == "heal")
 
 	var heal_targets : Array = []
@@ -154,50 +167,91 @@ func _is_magic_attack(s: UnitData) -> bool:
 	return false
 
 
-func _calc_reduction(defender: Unit, is_magic: bool) -> float:
-	var s = defender.unit_stats
-	# ★ v6.75：单位固有减伤已移除，base 恒为 0；减伤来自防具 + 词条 + buff + 地形 + 遗物
-	var base : float = 0.0
+## ★ v6.91：全工程【唯一】减伤计算入口。
+## 战场伤害、竞技场、模拟器、信息面板全部取这里的结果，不再各写一份。
+## defender 可为 Unit（战场）或 UnitData（竞技场/模拟器）——同名字段鸭子类型读取，缺失按 0。
+## current_hp：外部血量覆盖（模拟器用引擎维护的 _php/_ehp）；<0 时用 defender.hit_points。
+## opts：
+##   soulfire=false  关掉魂火燃烧态减伤（竞技场/模拟器无此系统）
+##   terrain=false   关掉地形减伤（竞技场/模拟器无格子）
+##   guard_team=false关掉守护团队减伤（UnitData 本就没有该字段，默认会按 0 处理）
+## 返回字典：各分项 + total（已 clamp 到 REDUCTION_CAP）。
+func calculate_reduction(defender, is_magic: bool, current_hp: int = -1, opts: Dictionary = {}) -> Dictionary:
+	var use_soulfire : bool = bool(opts.get("soulfire", true))
+	var use_terrain : bool = bool(opts.get("terrain", true))
+	var use_guard_team : bool = bool(opts.get("guard_team", true))
+
 	var armor_bonus : float = 0.0
-	for slot in defender.armor_slots:
-		if slot:
+	var affix_bonus : float = 0.0
+	var slots = defender.get("armor_slots")
+	if slots != null:
+		for slot in slots:
+			if slot == null:
+				continue
 			var d : ItemData = ItemManager.get_item_data(slot.item_id)
 			if d:
-				var qm : float = QUALITY_MULT.get(d.quality, 1.0)
-				armor_bonus += d.get_defense_points(is_magic) * 0.01 * qm
-
-	var affix_bonus : float = 0.0
-	for slot in defender.armor_slots:
-		if slot:
+				armor_bonus += d.get_defense_points(is_magic) * 0.01 * QUALITY_MULT.get(d.quality, 1.0)
 			affix_bonus += float(slot.get_affix_value("defense_flat")) * 0.01
 
 	var low_hp_bonus : float = 0.0
-	if defender.relic_low_hp_damage_reduce > 0.0:
-		var hp_ratio = float(defender.hit_points) / float(max(1, s.max_hp))
-		if hp_ratio < defender.relic_low_hp_threshold:
-			low_hp_bonus = defender.relic_low_hp_damage_reduce
+	var relic_reduce : float = _num(defender.get("relic_low_hp_damage_reduce"))
+	if relic_reduce > 0.0:
+		var hp : int = current_hp if current_hp >= 0 else _numi(defender.get("hit_points"))
+		var hp_max : int = max(1, _numi(defender.get("max_hp")))
+		if float(hp) / float(hp_max) < _num(defender.get("relic_low_hp_threshold")):
+			low_hp_bonus = relic_reduce
 
-	var buff_bonus : float = (defender.buff_magic_reduction if is_magic else defender.buff_physical_reduction)
-	buff_bonus += defender.buff_damage_reduction
-	# ★ v6.66：守护团队减伤（全队共享，1 回合）
-	buff_bonus += defender.guard_team_dr
-	# ★ v6.64：重甲燃烧态身份增益——受击减伤（数据项 damage_reduction）
-	if SoulFireManager.get_state() == SoulFireManager.State.BURNING:
-		var bt : Dictionary = SoulFireIdentity.get_burn_trait(defender.unit_stats.unit_name, defender.unit_stats.advanced_class)
-		buff_bonus += float(bt.get("damage_reduction", 0.0))
+	var buff_bonus : float = _num(defender.get("buff_magic_reduction" if is_magic else "buff_physical_reduction"))
+	buff_bonus += _num(defender.get("buff_damage_reduction"))
+	var guard_team_bonus : float = 0.0
+	if use_guard_team:
+		guard_team_bonus = _num(defender.get("guard_team_dr"))
+
+	var soulfire_bonus : float = 0.0
+	if use_soulfire and SoulFireManager.get_state() == SoulFireManager.State.BURNING:
+		var uname : String = ""
+		var aclass : String = ""
+		var us = defender.get("unit_stats")
+		if us != null:
+			uname = str(us.unit_name)
+			aclass = str(us.advanced_class)
+		else:
+			uname = str(defender.get("unit_name"))
+			aclass = str(defender.get("advanced_class"))
+		var bt : Dictionary = SoulFireIdentity.get_burn_trait(uname, aclass)
+		soulfire_bonus = float(bt.get("damage_reduction", 0.0))
 
 	var terrain_bonus : float = 0.0
-	if defender != null and defender.grid_cell.x >= 0 and defender.grid_cell.y >= 0:
-		var t : int = TerrainManager.get_terrain(defender.grid_cell)
-		var td : Dictionary = TerrainManager.TERRAIN_DATA.get(t, {})
-		terrain_bonus = float(td.get("magic_reduction" if is_magic else "physical_reduction", 0.0))
+	if use_terrain:
+		var cell = defender.get("grid_cell")
+		if cell != null and cell.x >= 0 and cell.y >= 0:
+			var td : Dictionary = TerrainManager.TERRAIN_DATA.get(TerrainManager.get_terrain(cell), {})
+			terrain_bonus = float(td.get("magic_reduction" if is_magic else "physical_reduction", 0.0))
 
 	var shred : float = 0.0
 	if not is_magic:
-		shred = defender.buff_defense_shred
+		shred = _num(defender.get("buff_defense_shred"))
 
-	var total : float = base + armor_bonus + affix_bonus + low_hp_bonus + buff_bonus + terrain_bonus - shred
-	return clampf(total, 0.0, REDUCTION_CAP)
+	var total : float = clampf(armor_bonus + affix_bonus + low_hp_bonus + buff_bonus \
+		+ guard_team_bonus + soulfire_bonus + terrain_bonus - shred, 0.0, REDUCTION_CAP)
+	return {
+		"armor": armor_bonus, "affix": affix_bonus, "low_hp": low_hp_bonus,
+		"buff": buff_bonus, "guard_team": guard_team_bonus, "soulfire": soulfire_bonus,
+		"terrain": terrain_bonus, "shred": shred, "total": total
+	}
+
+
+static func _num(v) -> float:
+	return float(v) if v != null else 0.0
+
+
+static func _numi(v) -> int:
+	return int(v) if v != null else 0
+
+
+## 战场伤害链的薄包装——行为与旧 _calc_reduction 完全一致。
+func _calc_reduction(defender: Unit, is_magic: bool) -> float:
+	return calculate_reduction(defender, is_magic)["total"]
 
 
 func _calc_penetration(attacker: Unit, is_magic: bool) -> float:
@@ -215,7 +269,7 @@ func _calc_penetration(attacker: Unit, is_magic: bool) -> float:
 	return affix_pen + temp_pen
 
 
-func calculate_damage(attacker: Unit, defender: Unit, apply_heavy: bool = true) -> int:
+func calculate_damage(attacker: Unit, defender: Unit, _apply_heavy: bool = true) -> int:
 	var s = attacker.unit_stats
 	if s.weapon_name == "": return 0
 
@@ -226,17 +280,18 @@ func calculate_damage(attacker: Unit, defender: Unit, apply_heavy: bool = true) 
 	var atk_bonus = 0.0
 	for attr in modifier:
 		atk_bonus += s.get_effective_attr(attr) * modifier[attr]
-	var total_attack = base_attack + atk_bonus + attacker.buff_attack_flat
-	if is_magic: total_attack += attacker.buff_magic_attack_flat
-	total_attack *= (1.0 + attacker.buff_attack_percent + attacker.school_sacrifice_attack_bonus)
-	# ★ v6.74：燃烧态单位专属攻击加成——输出型 burn_trait.attack_bonus，防守/机动/辅助型无此字段。
-	#   替代原「燃烧通用溅射 50%」，攻击加成简单直观、且做出单位差异化。
-	if attacker.unit_stats.team_id == 0 and SoulFireManager.get_state() == SoulFireManager.State.BURNING:
-		var atk_bt : Dictionary = SoulFireIdentity.get_burn_trait(s.unit_name, s.advanced_class)
-		total_attack *= (1.0 + float(atk_bt.get("attack_bonus", 0.0)))
-	if attacker.relic_strength_scale_damage > 0.0:
-		var str_val = s.get_effective_attr("strength")
-		total_attack *= (1.0 + str_val * attacker.relic_strength_scale_damage)
+	# ★ v6.80：极简伤害链——伤害 = 面板攻击力 × (1 - 有效减伤)，保底 10%。
+	#   已移除：buff 攻击加成、燃烧/遗物攻击加成、易伤层、献祭异常加成、蓄力重击、
+	#   装备 attack_flat 词条后乘、敌方燃烧易伤。玩家看到的数字只由面板与减伤决定。
+	var total_attack : float = base_attack + atk_bonus
+	for slot in attacker.armor_slots:
+		if slot: total_attack += float(slot.get_affix_value("attack_flat"))
+	# ★ v7.08：爆发态单位专属伤害倍率（斧手 ×1.25）——只作用于普攻。
+	if SoulFireManager.is_bursting(s.unit_name, s.advanced_class):
+		var bt : Dictionary = SoulFireIdentity.get_burst_trait(s.unit_name, s.advanced_class)
+		var dm : float = float(bt.get("damage_mult", 1.0))
+		if dm > 1.0:
+			total_attack *= dm
 
 	var ignore_def : bool = s.magic_attack.get("ignore_defense", false)
 	var effective_reduction : float = 0.0
@@ -246,88 +301,29 @@ func calculate_damage(attacker: Unit, defender: Unit, apply_heavy: bool = true) 
 		effective_reduction = clampf(reduction - penetration, 0.0, 1.0)
 
 	var damage_raw : float = total_attack * (1.0 - effective_reduction)
-	# ★ v6.62y：易伤层（全队通用）——灼烧/冻寒每层 +3%、灰烬附着每层 +2%，上限 3 层。
-	#   任何伤害来源都吃：普攻/技能/DOT/反击/溅射/灰烬地块都走这条公式。
-	var abnormal_vuln : float = AbnormalManager.get_damage_taken_bonus(defender)
-	if abnormal_vuln > 0.0:
-		damage_raw *= (1.0 + abnormal_vuln)
-	# ★ v6.62y：献祭收益者——对带异常目标额外 +5% 攻击
-	var sacrifice_abn_bonus : float = AbnormalManager.get_sacrifice_abnormal_bonus(attacker, defender)
-	if sacrifice_abn_bonus > 0.0:
-		damage_raw *= (1.0 + sacrifice_abn_bonus)
 	var floor_raw : float = total_attack * MIN_DAMAGE_FLOOR
 	var damage : int = max(1, int(max(damage_raw, floor_raw)))
-
-	if apply_heavy and not s.heavy_attack.is_empty():
-		var mult : float = 1.0
-		if attacker.has_core_trait("charge"):
-			var per_stack : float = 0.2
-			var max_mult : float = float(s.heavy_attack.get("charge_multiplier", 2.0))
-			mult = minf(1.0 + per_stack * float(attacker.charge_stacks), max_mult)
-		else:
-			mult = float(s.heavy_attack.get("damage_multiplier", 1.0))
-		damage = int(damage * mult)
-
-	var atk_affix_bonus : int = 0
-	for slot in attacker.armor_slots:
-		if slot: atk_affix_bonus += slot.get_affix_value("attack_flat")
-	damage += atk_affix_bonus
-
-	if defender.unit_stats.team_id == 0:
-		var taken_mult : float = SoulFireManager.get_damage_taken_mult()
-		if taken_mult > 1.0: damage = int(damage * taken_mult)
-	return max(1, damage)
+	return damage
 
 
-func _calculate_damage_ignore_defense(attacker: Unit, defender: Unit, apply_heavy: bool = true) -> int:
+func _calculate_damage_ignore_defense(attacker: Unit, defender: Unit, _apply_heavy: bool = true) -> int:
 	if attacker == null or defender == null:
 		return 0
 	var s = attacker.unit_stats
 	if s.weapon_name == "": return 1
 
-	var is_magic : bool = _is_magic_attack(s)
+	var _is_magic : bool = _is_magic_attack(s)
 	var quality_mult : float = QUALITY_MULT.get(s.weapon_quality, 1.0)
 	var base_attack : float = s.attack * quality_mult
 	var modifier = s.modifier
 	var atk_bonus : float = 0.0
 	for attr in modifier:
 		atk_bonus += s.get_effective_attr(attr) * modifier[attr]
-	var total_attack : float = base_attack + atk_bonus + attacker.buff_attack_flat
-	if is_magic:
-		total_attack += attacker.buff_magic_attack_flat
-	total_attack *= (1.0 + attacker.buff_attack_percent + attacker.school_sacrifice_attack_bonus)
-	# ★ v6.74：燃烧态单位专属攻击加成（无视防御路径同步）。
-	if attacker.unit_stats.team_id == 0 and SoulFireManager.get_state() == SoulFireManager.State.BURNING:
-		var atk_bt2 : Dictionary = SoulFireIdentity.get_burn_trait(s.unit_name, s.advanced_class)
-		total_attack *= (1.0 + float(atk_bt2.get("attack_bonus", 0.0)))
-	if attacker.relic_strength_scale_damage > 0.0:
-		var str_val : int = s.get_effective_attr("strength")
-		total_attack *= (1.0 + str_val * attacker.relic_strength_scale_damage)
-
-	var damage : int = max(1, int(total_attack))
-
-	if apply_heavy and not s.heavy_attack.is_empty():
-		var mult : float = 1.0
-		if attacker.has_core_trait("charge"):
-			var per_stack : float = 0.2
-			var max_mult : float = float(s.heavy_attack.get("charge_multiplier", 2.0))
-			mult = minf(1.0 + per_stack * float(attacker.charge_stacks), max_mult)
-		else:
-			mult = float(s.heavy_attack.get("damage_multiplier", 1.0))
-		damage = int(damage * mult)
-
-	var atk_affix_bonus : int = 0
+	# ★ v6.80：极简伤害链（无视防御路径同步）——面板攻击力，不再叠加任何动态修正。
+	var total_attack : float = base_attack + atk_bonus
 	for slot in attacker.armor_slots:
-		if slot:
-			atk_affix_bonus += slot.get_affix_value("attack_flat")
-	damage += atk_affix_bonus
-
-	if defender.unit_stats.team_id == 0:
-		var taken_mult : float = SoulFireManager.get_damage_taken_mult()
-		if taken_mult > 1.0:
-			damage = int(damage * taken_mult)
-
-	return max(1, damage)
+		if slot: total_attack += float(slot.get_affix_value("attack_flat"))
+	return max(1, int(total_attack))
 
 
 func _roll_crit(attacker: Unit) -> bool:
@@ -472,42 +468,16 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 
 	await _play_lunge_attack(attacker, defender)
 
-	var s = attacker.unit_stats
-	var heavy_mult : float = 1.0
-	if not s.heavy_attack.is_empty():
-		if attacker.has_core_trait("charge"):
-			heavy_mult = minf(1.0 + 0.2 * float(attacker.charge_stacks), float(s.heavy_attack.get("charge_multiplier", 2.0)))
-		else:
-			heavy_mult = float(s.heavy_attack.get("damage_multiplier", 1.0))
-
-	var force_crit : bool = false
-	var splash_percent : float = 0.0
-	var aoe_percent : float = 0.0
 	var hp_cost_percent : float = 0.0
 	var taunt_rounds : int = 0
 	if active_skill_data:
 		var ep0 : Dictionary = active_skill_data.effect_params
 		attacker.temp_physical_penetration = float(ep0.get("physical_penetration", 0.0))
 		attacker.temp_magic_penetration = float(ep0.get("magic_penetration", 0.0))
-		force_crit = bool(ep0.get("force_crit", false))
-		splash_percent = float(ep0.get("splash_percent", 0.0))
-		aoe_percent = float(ep0.get("aoe_percent", 0.0))
 		hp_cost_percent = float(ep0.get("hp_cost_percent", 0.0))
 		taunt_rounds = int(ep0.get("taunt_rounds", 0))
 
 	var damage = calculate_damage(attacker, defender, not has_skill)
-
-	# ★ v6.71：初始 roll 的普攻强化模板（anchor=basic_attack/both）——被动结算，不占按钮。
-	#   只吃 damage_mult（倍率），不额外消耗魂火、不进冷却、不触发异常。
-	#   穿透/必暴类效果沿用技能按钮路径（anchor=soul_skill），避免与临时穿透清零时序冲突。
-	var basic_enh : Array = attacker.unit_stats.basic_enhancements if attacker.unit_stats else []
-	for enh_id in basic_enh:
-		var edata := TalentManager.get_talent_data(str(enh_id))
-		if edata == null: continue
-		var eep : Dictionary = edata.effect_params if edata.effect_params is Dictionary else {}
-		var emult : float = float(eep.get("damage_mult", 1.0))
-		if emult > 1.0:
-			damage = int(damage * emult)
 
 	if active_skill_data:
 		var ep : Dictionary = active_skill_data.effect_params
@@ -527,143 +497,18 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 					or not attacker.get_meta("burst_reset_used", false)
 			attacker.set_meta("burst_reset_pending", once_ok)
 
-	# ★ v6.72h-P0：弓手爆发穿甲（身份 ignore_reduction）——按配置比例无视目标减伤重算主伤害。
-	#   is_soul_fire_burst 为爆发态；已走完全无视的技能不重复处理。
-	if is_soul_fire_burst and not burst_trait.is_empty():
-		var ignore_ratio : float = float(burst_trait.get("ignore_reduction", 0.0))
-		if ignore_ratio > 0.0 and is_instance_valid(defender):
-			var was_magic : bool = _is_magic_attack(attacker.unit_stats)
-			var eff_reduction : float = clampf(_calc_reduction(defender, was_magic) * (1.0 - ignore_ratio), 0.0, 1.0)
-			var atk_raw : float = attacker.unit_stats.attack * QUALITY_MULT.get(attacker.unit_stats.weapon_quality, 1.0)
-			damage = maxi(1, int(atk_raw * (1.0 - eff_reduction)))
-			SignalBus.request_hint_override.emit("穿甲 · 无视 %d%% 减伤" % int(ignore_ratio * 100.0), 0.9)
-
 	attacker.temp_physical_penetration = 0.0
 	attacker.temp_magic_penetration = 0.0
 
+	# ★ v6.80：技能倍率——玩家主动选技能、数字变化在预期内，保留技能本体 damage_mult。
+	#   燃烧额外伤害加成（damage_bonus）、爆发穿甲重算、蓄力重击已移除。
 	if active_skill_data:
 		var ep2 : Dictionary = active_skill_data.effect_params
 		var skill_mult : float = float(ep2.get("damage_mult", 1.0))
-		# ★ v6.64：法师燃烧态身份增益——技能伤害 +20%
-		if SoulFireManager.get_state() == SoulFireManager.State.BURNING:
-			var bt : Dictionary = SoulFireIdentity.get_burn_trait(attacker.unit_stats.unit_name, attacker.unit_stats.advanced_class)
-			skill_mult *= (1.0 + float(bt.get("damage_bonus", 0.0)))
-		damage = int(damage * maxf(skill_mult, heavy_mult))
+		damage = int(damage * maxf(skill_mult, 1.0))
 
-	if attacker.has_core_trait("charge") and attacker.charge_stacks > 0:
-		attacker.charge_stacks = 0
-
-	var target_key = "%s_%d_%d" % [defender.unit_stats.unit_name, defender.grid_cell.x, defender.grid_cell.y]
-	if attacker.zeal_target == target_key:
-		attacker.zeal_stacks = mini(attacker.zeal_stacks + 1, ZEAL_MAX_STACKS)
-	else:
-		attacker.zeal_target = target_key
-		attacker.zeal_stacks = 1
-	if has_skill and attacker.zeal_stacks > 1 and TalentManager.is_talent_ready(attacker, "zeal"):
-		var lv_zeal = _get_effective_talent_level(attacker, "zeal")
-		var per = ZEAL_PER_STACK[clampi(lv_zeal - 1, 0, ZEAL_PER_STACK.size() - 1)]
-		damage = int(damage * (1.0 + (attacker.zeal_stacks - 1) * per))
-		TalentManager.reset_talent(attacker, "zeal")
-
-	if attacker.combo_last_target == target_key:
-		attacker.combo_count += 1
-	else:
-		attacker.combo_last_target = target_key
-		attacker.combo_count = 1
-	if has_skill and attacker.combo_count > 1 and TalentManager.is_talent_ready(attacker, "combo"):
-		var lv_combo = _get_effective_talent_level(attacker, "combo")
-		var per_hit = COMBO_MULT_PER_HIT[clampi(lv_combo - 1, 0, COMBO_MULT_PER_HIT.size() - 1)]
-		damage = int(damage * (1.0 + (attacker.combo_count - 1) * per_hit))
-		TalentManager.reset_talent(attacker, "combo")
-
-	if is_soul_fire_burst:
-		var bc : Dictionary = SoulFireIdentity.get_burst_config()
-		# ★ v6.73：爆发态固定倍率增益（与魂火数量无关，不清空魂火）。
-		var burst_mult : float = float(bc.get("burst_damage_mult", 1.3))
-		# 单位特有爆发附加：damage_multiplier（如斧手斩击）；词条已在上方提前取好
-		var trait_mult : float = float(burst_trait.get("damage_multiplier", 1.0))
-		damage = int(damage * maxf(burst_mult, 1.0) * maxf(trait_mult, 1.0))
-
-		# 强制暴击（爆发倍率的一部分）
-		if bool(bc.get("force_crit", true)):
-			force_crit = true
-
-	# ★ v6.68：夹击——目标四周≥2 名攻击方阵营单位时主伤害加成；
-	#   仅修正本次主伤害，不施加异常，也不影响溅射/AOE（位置后果口径）。
-	var flank_bonus : float = PositionManager.flanking_bonus(attacker, defender)
-	if flank_bonus > 0.0:
-		damage = int(float(damage) * (1.0 + flank_bonus))
-		SignalBus.request_hint_override.emit(PositionManager.flanking_hint(), 0.9)
-
-	# ★ v6.2 余烬：魂火恢复后重新装填「下一次必暴」
-	if attacker.unit_stats.team_id == 0 and not SoulFireManager.is_exhausted():
-		attacker.ember_crit_consumed = false
-
-	var is_crit := false
-	# ★ v6.62z：删除通用枯竭暴伤——低魂火/归零不提供暴伤增益。
-	#   余烬「魂火耗尽下击必暴」在下方独立分支保留（流派机制）。
-	var crit_mult : float = CRIT_DAMAGE_MULT
-	crit_mult += attacker.get_total_affix_value_float("crit_damage")
-	crit_mult += attacker.static_crit_damage_bonus
-
-	var crit_talent_triggered : bool = false
-	if force_crit:
-		# v5.1：魂火爆发也走统一暴伤通道（烈焰 tier2 质变 crit_damage 写入 buff_crit_damage_bonus）
-		# 之前只有普通/遗物/天赋暴击读该字段，爆发时烈焰 4 件套暴伤不生效
-		crit_mult += attacker.buff_crit_damage_bonus
-		is_crit = true
-	elif TalentManager.is_talent_ready(attacker, "crit"):
-		var lv_crit = _get_effective_talent_level(attacker, "crit")
-		var cdata = TalentManager.get_talent_data("crit")
-		var base_mult : float = 1.5
-		if cdata:
-			base_mult = float(cdata.effect_params.get("damage_multiplier", 1.5))
-		crit_mult = base_mult + (lv_crit - 1) * 0.25 + attacker.buff_crit_damage_bonus
-		crit_mult += attacker.get_total_affix_value_float("crit_damage")
-		crit_mult += attacker.static_crit_damage_bonus
-		is_crit = true
-		crit_talent_triggered = true
-		TalentManager.reset_talent(attacker, "crit")
-	elif attacker.relic_first_attack_crit_remaining > 0:
-		crit_mult += attacker.buff_crit_damage_bonus
-		is_crit = true
-		attacker.relic_first_attack_crit_remaining -= 1
-		if attacker.relic_first_attack_crit_remaining <= 0:
-			attacker.relic_first_attack_crit_available = false
-	elif attacker.unit_stats.team_id == 0 and SoulFireManager.is_exhausted() \
-			and not attacker.ember_crit_consumed \
-			and BuildManager.get_effective_school_level(attacker, "余烬") > 0:
-		# ★ v6.2 余烬：魂火耗尽后下一次攻击必暴（含共鸣有效 Lv）
-		var ember_lv := BuildManager.get_effective_school_level(attacker, "余烬")
-		crit_mult += BuildManager.get_ember_crit_bonus(ember_lv)
-		is_crit = true
-		attacker.ember_crit_consumed = true
-		SignalBus.request_hint_override.emit("余烬 · 魂火耗尽，本次必暴", 1.0)
-	elif _roll_crit(attacker):
-		crit_mult += attacker.buff_crit_damage_bonus
-		is_crit = true
-
-	crit_mult = minf(crit_mult, CRIT_DAMAGE_CAP)
-
-	if is_crit:
-		var anti_crit : float = clampf(defender.get_total_affix_value_float("anti_crit"), 0.0, 0.8)
-		var effective_crit_mult : float = 1.0 + (crit_mult - 1.0) * (1.0 - anti_crit)
-		damage = int(damage * effective_crit_mult)
-
-		if crit_talent_triggered:
-			var cdata2 = TalentManager.get_talent_data("crit")
-			var shred : float = 0.20
-			var shred_cap : float = 0.50
-			if cdata2:
-				shred = float(cdata2.effect_params.get("defense_shred", 0.20))
-				shred_cap = float(cdata2.effect_params.get("shred_cap", 0.50))
-			defender.buff_defense_shred = minf(defender.buff_defense_shred + shred, shred_cap)
-			SignalBus.request_hint_override.emit(
-				"★ %s 物减 -%d%%（累积 -%d%%）" % [
-					defender.unit_stats.unit_name,
-					int(shred * 100),
-					int(defender.buff_defense_shred * 100)
-				], 1.0)
+	# ★ v6.80：zeal/combo/爆发倍率/夹击/暴击整块已移除——伤害只由面板+技能倍率决定。
+	var is_crit : bool = false
 
 	if hp_cost_percent > 0.0:
 		var hp_cost = int(attacker.unit_stats.max_hp * hp_cost_percent)
@@ -672,10 +517,9 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 		SignalBus.request_damage_popup.emit(attacker.global_position, hp_cost, false, false, false)
 
 	if DEBUG_DAMAGE_LOG:
-		print("[伤害链] %s → %s | heavy=%.2f | crit=%s(%.2f) | skill=%s | 最终=%d" % [
+		print("[伤害链] %s → %s | 技能=%s | 最终=%d" % [
 			attacker.unit_stats.unit_name, defender.unit_stats.unit_name,
-			heavy_mult, is_crit, crit_mult, active_skill_id if active_skill_id != "" else "-",
-			damage
+			active_skill_id if active_skill_id != "" else "-", damage
 		])
 
 	await get_tree().create_timer(PRE_DAMAGE_DELAY, true, false, true).timeout
@@ -687,33 +531,6 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 	#   击杀由下方 defeated 分支的 _on_kill(1) 统一处理（互斥）
 	if attacker.unit_stats.team_id == 0 and not defeated:
 		SoulFireManager.on_hit(1)
-
-	# 被动火焰伤害（flame_damage 词条）——被动效果，不计入 on_hit
-	var flame_bonus : int = 0
-	for slot in attacker.armor_slots:
-		if slot: flame_bonus += slot.get_affix_value("flame_damage")
-	if flame_bonus > 0 and defender.hit_points > 0:
-		var extra_flame_dead : bool = defender.apply_damage(flame_bonus)
-		SignalBus.request_damage_popup.emit(defender.global_position, flame_bonus, false, false, false)
-		if extra_flame_dead: defeated = true
-
-	# ★ v6.74：燃烧通用溅射 50% 已移除——改为各单位 burn_trait 差异化强化（输出型 attack_bonus 等）。
-	#   _apply_burning_splash 保留供旧调用/编辑器兼容，不再由燃烧底盘自动触发。
-
-	# ★ v6.72h-P0：燃烧态直线贯穿（弓手 pierce_targets / 枪兵 second_target_multiplier）
-	if is_soul_fire_burst == false and SoulFireManager.get_state() == SoulFireManager.State.BURNING \
-			and attacker.unit_stats.team_id == 0 and is_instance_valid(defender):
-		await _apply_burning_pierce(attacker, defender, damage)
-
-	# ★ v6.72h-P0：龙裔燃烧态锥形龙息（breath_multiplier）——对目标相邻敌人追加伤害
-	if is_soul_fire_burst == false and SoulFireManager.get_state() == SoulFireManager.State.BURNING \
-			and attacker.unit_stats.team_id == 0 and is_instance_valid(defender) and defender.hit_points > 0:
-		var bt_breath : Dictionary = SoulFireIdentity.get_burn_trait(
-			attacker.unit_stats.unit_name, attacker.unit_stats.advanced_class)
-		var breath_mult : float = float(bt_breath.get("breath_multiplier", 0.0))
-		if breath_mult > 0.0:
-			await _apply_aoe(attacker, defender, damage, breath_mult, false)
-			SignalBus.request_hint_override.emit("龙息 · 锥形 %d%% 追加" % int(breath_mult * 100.0), 0.8)
 
 	await get_tree().create_timer(POST_DAMAGE_DELAY, true, false, true).timeout
 	await _wait_dialogue()
@@ -749,8 +566,6 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 		return true
 
 	if active_skill_data:
-		if splash_percent > 0.0: await _apply_splash(attacker, defender, damage, splash_percent, is_crit)
-		if aoe_percent > 0.0: await _apply_aoe(attacker, defender, damage, aoe_percent, is_crit)
 		if taunt_rounds > 0:
 			attacker.taunt_rounds = taunt_rounds
 			for d in [Vector2i(1,0), Vector2i(-1,0), Vector2i(0,1), Vector2i(0,-1)]:
@@ -760,11 +575,6 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 					e.taunt_by = attacker
 					e.taunt_rounds_left = taunt_rounds
 		_settle_active_skill(attacker, active_skill_id, active_skill_data)
-
-	# ★ v6.73：爆发态特效（横扫/AOE灼烧/团队治疗/嘲讽/眩晕/破甲/引爆/多段等）
-	#   独立于技能块——普攻爆发同样触发。击退已在攻击开头记入 pending_kb，统一延后结算。
-	if is_soul_fire_burst and not burst_trait.is_empty():
-		await _apply_burst_trait_effects(attacker, defender, damage, is_crit, burst_trait)
 
 	if has_skill and TalentManager.is_talent_ready(attacker, "lifesteal"):
 		var lv_ls = _get_effective_talent_level(attacker, "lifesteal")
@@ -779,132 +589,69 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 			SignalBus.request_damage_popup.emit(attacker.global_position, actual, false, false, true)
 		TalentManager.reset_talent(attacker, "lifesteal")
 
-	if has_skill and TalentManager.is_talent_ready(attacker, "double_attack"):
-		var level = _get_effective_talent_level(attacker, "double_attack")
-		var mult = DOUBLE_ATTACK_MULT[level - 1]
-		var extra_damage = int(damage * mult)
-		TalentManager.reset_talent(attacker, "double_attack")
+	# ★ v7.11：多段攻击系统（火纹基础 + 可扩展 build）
+	# ★ v7.12：技能与普攻的次数口径分离——
+	#   · 魂火技能（has_skill）：默认单次释放，不吃敏捷追击/double_attack/爆发加成；
+	#     只有技能 effect_params.multi_hits 显式配置才追加（特殊多次释放技能）。
+	#   · 普攻：火纹追击(敏捷差≥4) +1、double_attack 天赋 +1、burst_trait.extra_hits +N。
+	#   每次追加攻击伤害【完全等同主攻击 damage】，不打折。
+	var extra_hits : int = 0
+	if has_skill:
+		# 技能：只认显式多次配置
+		if active_skill_data != null:
+			var sep : Dictionary = active_skill_data.effect_params
+			extra_hits = maxi(0, int(sep.get("multi_hits", 0)))
+	else:
+		# 普攻：敏捷追击 + 天赋 + 爆发扩展
+		if _is_alive(attacker) and _is_alive(defender) and _can_follow_up(attacker, defender):
+			extra_hits += 1  # 火纹速度差追击
+		if TalentManager.is_talent_ready(attacker, "double_attack"):
+			extra_hits += 1  # 二次攻击天赋
+			TalentManager.reset_talent(attacker, "double_attack")
+		if SoulFireManager.is_bursting(attacker.unit_stats.unit_name, attacker.unit_stats.advanced_class):
+			var bt_extra : Dictionary = SoulFireIdentity.get_burst_trait(
+				attacker.unit_stats.unit_name, attacker.unit_stats.advanced_class)
+			extra_hits += maxi(0, int(bt_extra.get("extra_hits", 0)))
+
+	var _cleaved := false
+	for _hit_i in range(extra_hits):
+		if not _is_alive(attacker) or not is_instance_valid(defender) or not _is_alive(defender):
+			break
 		await get_tree().create_timer(EXTRA_HIT_DELAY, true, false, true).timeout
 		await _wait_dialogue()
-		if not _is_alive(attacker) or not _is_alive(defender):
-			Globals.is_performing_action = false
-			return true
-		await _play_lunge_attack(attacker, defender)
-		await get_tree().create_timer(PRE_DAMAGE_DELAY, true, false, true).timeout
-		var extra_dead = defender.apply_damage(extra_damage)
-		_play_hurt_effect(defender, attacker)
-		SignalBus.request_damage_popup.emit(defender.global_position, extra_damage, false, false, false)
-		await get_tree().create_timer(POST_DAMAGE_DELAY, true, false, true).timeout
-		if extra_dead:
-			if _try_boss_revive(defender, attacker):
-				# ★ v5.0：boss 变形复活 → 算命中
-				if attacker.unit_stats.team_id == 0:
-					SoulFireManager.on_hit(1)
-				_finish_attack(attacker, defender)
-				Globals.is_performing_action = false
-				return true
-			var cleave_triggered: bool = await _on_kill(attacker, defender)
-			await _play_death_animation(defender)
-			UnitManager.unregister_unit(defender)
-			defender.queue_free()
-			if cleave_triggered:
-				_show_menu_after_action(attacker)
-				Globals.is_performing_action = false
-				return true
-			_finish_attack(attacker, defender)
-			Globals.is_performing_action = false
-			return true
-		else:
-			# ★ v5.0：额外攻击命中但未击杀
-			if attacker.unit_stats.team_id == 0:
-				SoulFireManager.on_hit(1)
-
-	if not _is_alive(attacker) or not _is_alive(defender):
-		Globals.is_performing_action = false
-		return true
-
-	if has_skill and TalentManager.is_talent_ready(attacker, "spell_chain"):
-		if attacker.get_weapon_type() == "spellbook":
-			var level = _get_effective_talent_level(attacker, "spell_chain")
-			var mult = SPELL_CHAIN_MULT[level - 1]
-			var extra_damage = int(damage * mult)
-			TalentManager.reset_talent(attacker, "spell_chain")
-			await get_tree().create_timer(EXTRA_HIT_DELAY, true, false, true).timeout
-			await _wait_dialogue()
-			if not _is_alive(attacker) or not _is_alive(defender):
-				Globals.is_performing_action = false
-				return true
-			await _play_lunge_attack(attacker, defender)
-			await get_tree().create_timer(PRE_DAMAGE_DELAY, true, false, true).timeout
-			var extra_dead = defender.apply_damage(extra_damage)
-			_play_hurt_effect(defender, attacker)
-			SignalBus.request_damage_popup.emit(defender.global_position, extra_damage, false, false, false)
-			await get_tree().create_timer(POST_DAMAGE_DELAY, true, false, true).timeout
-			if extra_dead:
-				if _try_boss_revive(defender, attacker):
-					# ★ v5.0：boss 变形复活 → 算命中
-					if attacker.unit_stats.team_id == 0:
-						SoulFireManager.on_hit(1)
-					_finish_attack(attacker, defender)
-					Globals.is_performing_action = false
-					return true
-				var cleave_triggered: bool = await _on_kill(attacker, defender)
-				await _play_death_animation(defender)
-				UnitManager.unregister_unit(defender)
-				defender.queue_free()
-				if cleave_triggered:
-					_show_menu_after_action(attacker)
-					Globals.is_performing_action = false
-					return true
-				_finish_attack(attacker, defender)
-				Globals.is_performing_action = false
-				return true
-			else:
-				# ★ v5.0：法术连击命中但未击杀
-				if attacker.unit_stats.team_id == 0:
-					SoulFireManager.on_hit(1)
-
-	if not _is_alive(attacker) or not _is_alive(defender):
-		Globals.is_performing_action = false
-		return true
-
-	if _is_alive(attacker) and _is_alive(defender) and _can_follow_up(attacker, defender):
-		var follow_dmg : int = int(calculate_damage(attacker, defender) * FOLLOW_UP_DAMAGE_MULT)
-		await get_tree().create_timer(EXTRA_HIT_DELAY, true, false, true).timeout
-		await _wait_dialogue()
-		if _is_alive(attacker) and _is_alive(defender):
+		if is_instance_valid(attacker) and is_instance_valid(defender) \
+				and _is_alive(attacker) and _is_alive(defender):
 			await _play_lunge_attack(attacker, defender)
 			await get_tree().create_timer(PRE_DAMAGE_DELAY, true, false, true).timeout
 			if not is_instance_valid(defender):
 				Globals.is_performing_action = false
 				return true
-			var follow_dead = defender.apply_damage(follow_dmg)
+			# ★ 每次追加攻击伤害完全等同主攻击（不打折、不重算，避免魂火时序导致波动）
+			var follow_dead = defender.apply_damage(damage)
 			_play_hurt_effect(defender, attacker)
-			SignalBus.request_damage_popup.emit(defender.global_position, follow_dmg, false, false, false)
+			SignalBus.request_damage_popup.emit(defender.global_position, damage, false, false, false)
 			await get_tree().create_timer(POST_DAMAGE_DELAY, true, false, true).timeout
 			if follow_dead:
 				if not _try_boss_revive(defender, attacker):
-					_on_kill(attacker, defender)
+					_cleaved = await _on_kill(attacker, defender)
 					await _play_death_animation(defender)
 					UnitManager.unregister_unit(defender)
 					defender.queue_free()
+					break
 				else:
-					# ★ v5.0：boss 变形复活 → 算命中
+					# boss 变形复活 → 算命中不算击杀
 					if attacker.unit_stats.team_id == 0:
 						SoulFireManager.on_hit(1)
 			else:
-				# ★ v5.0：追击命中但未击杀
+				# 追加攻击命中但未击杀 → on_hit(1)
 				if attacker.unit_stats.team_id == 0:
 					SoulFireManager.on_hit(1)
-
-	# ★ 反击 / 收尾前确认双方对象仍有效（追击击杀会 queue_free defender，
-	#   跨 await 后成为 freed 对象，传给类型化 Unit 参数会在调用处直接报错）
-	if not is_instance_valid(attacker) or not is_instance_valid(defender):
+	if _cleaved:
+		_show_menu_after_action(attacker)
 		Globals.is_performing_action = false
 		return true
-	if _can_counter_attack(attacker, defender):
-		await _execute_counter(attacker, defender)
-	if not _is_alive(attacker) or not _is_alive(defender):
+
+	if not _is_alive(attacker) or not is_instance_valid(defender) or not _is_alive(defender):
 		Globals.is_performing_action = false
 		return true
 
@@ -960,22 +707,14 @@ func _execute_heal(attacker: Unit, defender: Unit, forced_skill_id: String = "")
 	SignalBus.request_damage_popup.emit(defender.global_position, actual_heal, false, false, true)
 	SoundManager.play_heal_sound()
 
-	# ★ v6.73：爆发态普攻治疗（无主动技能）叠加治疗倍率 + 牧师 burst_trait（团队治疗/净化/回魂火）。
+	# ★ v7.07：爆发态普攻治疗——全局 ×1.3 倍率已删除，只保留 burst_trait 特效（团队治疗/净化/回魂火）。
 	#   主动技能治疗照常释放，不触发爆发。
 	if forced_skill_id == "" and SoulFireManager.is_bursting(
 			attacker.unit_stats.unit_name, attacker.unit_stats.advanced_class):
-		var bc : Dictionary = SoulFireIdentity.get_burst_config()
-		var burst_mult : float = float(bc.get("burst_damage_mult", 1.3))
-		var boosted : int = int(float(actual_heal) * maxf(burst_mult, 1.0))
-		var diff : int = mini(boosted, defender.unit_stats.max_hp - defender.hit_points)
-		if diff > 0:
-			defender.hit_points += diff
-			defender.update_hp_label()
-			SignalBus.request_damage_popup.emit(defender.global_position, diff, false, false, true)
 		var heal_bt : Dictionary = SoulFireIdentity.get_burst_trait(
 			attacker.unit_stats.unit_name, attacker.unit_stats.advanced_class)
 		if not heal_bt.is_empty():
-			await _apply_burst_trait_effects(attacker, defender, actual_heal, false, heal_bt)
+			_apply_burst_trait_effects(attacker, defender, actual_heal, false, heal_bt)
 
 	if forced_skill_id != "":
 		var skill_data = TalentManager.get_talent_data(forced_skill_id)
@@ -1362,7 +1101,7 @@ func _apply_splash(attacker: Unit, defender: Unit, base_damage: int, percent: fl
 ## ★ v6.64：单位/转职特有的爆发附加效果。
 ##   只处理有现成接口的字段；击退/眩晕/护盾/再行动/破甲等字段在数据里保留为设计口径，
 ##   待对应系统接入后再消费，此处安全忽略，不影响爆发主流程。
-func _apply_burst_trait_effects(attacker: Unit, defender: Unit, base_damage: int, is_crit: bool, cfg: Dictionary) -> void:
+func _apply_burst_trait_effects(attacker: Unit, defender: Unit, _base_damage: int, _is_crit: bool, cfg: Dictionary) -> void:
 	if not is_instance_valid(attacker) or cfg.is_empty():
 		return
 	# ★ v6.72h-P0：身份表此前配了但无消费的字段，逐项补实现。
@@ -1388,25 +1127,6 @@ func _apply_burst_trait_effects(attacker: Unit, defender: Unit, base_damage: int
 					u.abnormal_slow_rounds = maxi(0, u.abnormal_slow_rounds - 1)
 					break
 		SignalBus.request_hint_override.emit("净化 · 全队清除 %d 层负面" % cleanse, 1.0)
-	# 1) 相邻横扫（剑士：对目标相邻敌人追加伤害）
-	var adj : float = float(cfg.get("adjacent_multiplier", 0.0))
-	if adj > 0.0 and is_instance_valid(defender):
-		for d in [Vector2i(1,0), Vector2i(-1,0), Vector2i(0,1), Vector2i(0,-1)]:
-			var t : Unit = UnitManager.get_unit_at_cell(defender.grid_cell + d)
-			if t == null or t.hit_points <= 0: continue
-			if t.unit_stats.team_id == attacker.unit_stats.team_id: continue
-			var dmg : int = maxi(1, int(base_damage * adj))
-			var dead : bool = _apply_damage_with_effects(t, dmg, attacker, is_crit, false)
-			await _wait_dialogue()
-			if dead:
-				_on_kill(attacker, t)
-				await _play_death_animation(t)
-				UnitManager.unregister_unit(t)
-				t.queue_free()
-	# 2) 范围爆炸 + 灼烧层数（法师/龙裔）
-	var aoe : float = float(cfg.get("aoe_multiplier", 0.0))
-	if aoe > 0.0 and is_instance_valid(defender):
-		await _apply_aoe(attacker, defender, base_damage, aoe, is_crit)
 	var burn_stacks : int = int(cfg.get("burn_stacks", 0))
 	if burn_stacks > 0 and is_instance_valid(defender) and defender.hit_points > 0:
 		AbnormalManager.apply_burn_stacks(attacker, defender, burn_stacks)
@@ -1437,9 +1157,11 @@ func _apply_burst_trait_effects(attacker: Unit, defender: Unit, base_damage: int
 				e.taunt_rounds_left = taunt
 	# 5) 减伤强化（重甲燃烧/爆发近似"护盾"，用现有 buff_damage_reduction）
 	var dr : float = float(cfg.get("shield_damage_reduction", 0.0))
+	# ★ v7.08：重甲"20%HP护盾"——沿用现有减伤型护盾机制，按 shield_hp_ratio 折算减伤。
+	dr += float(cfg.get("shield_hp_ratio", 0.0))
 	if dr > 0.0:
-		var cap : float = float(SoulFireIdentity.get_burst_config().get("shield_reduction_cap", 0.75))
-		attacker.buff_damage_reduction = minf(attacker.buff_damage_reduction + dr, cap)
+		# ★ v7.07：爆发专属 shield_reduction_cap 已删，统一用 CombatManager.REDUCTION_CAP。
+		attacker.buff_damage_reduction = minf(attacker.buff_damage_reduction + dr, REDUCTION_CAP)
 	# 6) 击退已在 execute_attack 开头记入 pending_kb，统一在所有攻击段打完后执行（见收尾段）。
 	# 7) ★ v6.72h-P0：飞马爆发眩晕（stun_rounds）
 	var bstun : int = int(cfg.get("stun_rounds", 0))
@@ -1451,47 +1173,8 @@ func _apply_burst_trait_effects(attacker: Unit, defender: Unit, base_damage: int
 		var shred_cap : float = 0.5
 		defender.buff_defense_shred = minf(defender.buff_defense_shred + 0.3, shred_cap)
 		SignalBus.request_hint_override.emit("破甲 · %s 减防 30%%" % defender.unit_stats.unit_name, 0.9)
-	# 9) ★ v6.72h-P0：灰烬剑圣爆发引爆灼烧（detonate_burn）——消费目标灼烧层造成追加伤害
-	if bool(cfg.get("detonate_burn", false)) and is_instance_valid(defender) and defender.hit_points > 0:
-		var burn_n : int = AbnormalManager.get_stacks(defender, AbnormalManager.TYPE_BURN)
-		if burn_n > 0:
-			var det_dmg : int = maxi(1, int(base_damage * 0.25 * burn_n))
-			AbnormalManager.clear_stacks(defender, AbnormalManager.TYPE_BURN)
-			var det_dead : bool = _apply_damage_with_effects(defender, det_dmg, attacker, false, false)
-			SignalBus.request_hint_override.emit("引爆 · %d 层灼烧 → %d 伤害" % [burn_n, det_dmg], 0.9)
-			if det_dead:
-				_on_kill(attacker, defender)
-				await _play_death_animation(defender)
-				UnitManager.unregister_unit(defender)
-				defender.queue_free()
-				return
-	# 10) ★ v6.72h-P0：龙裔爆发留灰烬地块（leave_ash_tile）——目标格留下燃烧地块
-	if bool(cfg.get("leave_ash_tile", false)) and is_instance_valid(defender):
-		var lv : int = BuildManager.get_effective_school_level(attacker, "灰烬")
-		var dmg : int = BuildManager.get_ash_tile_damage(maxi(1, lv))
-		ash_tiles[defender.grid_cell] = {
-			"damage": dmg, "team": attacker.unit_stats.team_id,
-			"owner": attacker, "expire_clock": ash_turn_clock + 2,
-		}
-		while ash_tiles.size() > ASH_TILE_MAX:
-			ash_tiles.erase(ash_tiles.keys()[0])
-		SignalBus.request_hint_override.emit("龙息 · 留下燃烧地块（%d 伤害）" % dmg, 0.9)
-	# 11) ★ v6.72h-P0：狂战士爆发多段突进（hit_count/hit_multiplier）——追加 N-1 段
-	var hit_count : int = maxi(1, int(cfg.get("hit_count", 1)))
-	var hit_mult : float = float(cfg.get("hit_multiplier", 1.0))
-	if hit_count > 1 and hit_mult > 0.0 and is_instance_valid(defender) and defender.hit_points > 0:
-		for _i in range(hit_count - 1):
-			if not is_instance_valid(defender) or defender.hit_points <= 0:
-				break
-			var seg_dmg : int = maxi(1, int(base_damage * hit_mult))
-			var seg_dead : bool = _apply_damage_with_effects(defender, seg_dmg, attacker, false, false)
-			await _wait_dialogue()
-			if seg_dead:
-				_on_kill(attacker, defender)
-				await _play_death_animation(defender)
-				UnitManager.unregister_unit(defender)
-				defender.queue_free()
-				return
+	# ★ v6.80：爆发身份的伤害型特效（引爆/灰烬地块/多段突进）已移除，仅保留非伤害特效。
+
 	# 12) 击杀再动已在 execute_attack 击杀结算前预置（见 burst_trait 读取处），此处不再写 meta。
 
 
@@ -2052,7 +1735,7 @@ func get_unit_attack_stats(unit: Unit) -> Dictionary:
 	var quality_mult : float = QUALITY_MULT.get(s.weapon_quality, 1.0)
 	var stats = {
 		"attack": int(s.attack * quality_mult),
-		"attack_range": s.attack_range + unit.bonus_attack_range,
+		"attack_range": s.attack_range + unit.bonus_attack_range + get_burst_range_bonus(unit),
 		"min_attack_range": s.min_attack_range,
 		"attack_style": s.attack_style,
 	}
@@ -2077,6 +1760,21 @@ func _calc_staff_heal(attacker: Unit, defender: Unit) -> int:
 	var base_heal : int = int(s.heal_effect.get("base_heal", 0))
 	var faith_bonus : float = s.faith * float(s.heal_effect.get("faith_multiplier", 1.0))
 	return maxi(1, int(base_heal + faith_bonus))
+
+
+## ★ v6.81：预览/菜单统一口径的预计治疗量——含燃烧治疗加成与爆发态倍率。
+##   与 _execute_heal 的最终落血一致，避免"菜单写 +11、实际跳 +25"的困惑。
+func get_expected_heal_preview(attacker: Unit, defender: Unit) -> int:
+	if not is_instance_valid(attacker) or not is_instance_valid(defender):
+		return 0
+	var total : int = get_expected_heal_amount(attacker, defender)
+	if SoulFireManager.get_state() == SoulFireManager.State.BURNING:
+		var bt : Dictionary = SoulFireIdentity.get_burn_trait(
+			attacker.unit_stats.unit_name, attacker.unit_stats.advanced_class)
+		total = int(total * (1.0 + float(bt.get("heal_bonus", 0.0))))
+	var actual : int = mini(defender.hit_points + total, defender.unit_stats.max_hp) - defender.hit_points
+	# ★ v7.07：爆发治疗全局倍率已删，只保留上方 burst_trait 的治疗加成与 _execute_heal 一致。
+	return actual
 
 
 func get_expected_heal_amount(attacker: Unit, defender: Unit) -> int:

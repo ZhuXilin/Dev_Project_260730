@@ -476,14 +476,12 @@ func _make_picker_panel(unit : UnitData, branches : Array) -> Control:
 		stats_lb.modulate = Color(0.7, 0.9, 0.7)
 		col.add_child(stats_lb)
 
-		# ★ v6.64：转职爽点预告——让玩家在选之前就看到"魂火玩法怎么变"
+		# ★ v7.07：转职爽点预告——燃烧已并入爆发，只显示一行"爆发：desc"
 		var ident_lb := Label.new()
 		var ident : Dictionary = SoulFireIdentity.resolve(unit.unit_name, adv.id)
-		var burn_d : Dictionary = ident.get("burn_trait", {})
 		var burst_d : Dictionary = ident.get("burst_trait", {})
-		var burn_desc : String = str(burn_d.get("desc", "")) if burn_d is Dictionary else ""
 		var burst_desc : String = str(burst_d.get("desc", "")) if burst_d is Dictionary else ""
-		ident_lb.text = "燃烧：%s\n爆发：%s" % [burn_desc if burn_desc != "" else "—", burst_desc if burst_desc != "" else "—"]
+		ident_lb.text = "爆发：%s" % (burst_desc if burst_desc != "" else "—")
 		ident_lb.add_theme_font_size_override("font_size", 6)
 		ident_lb.add_theme_color_override("font_color", Color(1.0, 0.72, 0.35))
 		ident_lb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

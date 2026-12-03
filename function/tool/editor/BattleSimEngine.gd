@@ -108,7 +108,7 @@ func run(p : UnitData, e : UnitData) -> Array:
 	var p_dex : int = p.get_effective_attr("dexterity")
 	var e_dex : int = e.get_effective_attr("dexterity")
 	var p_first : bool = p_dex >= e_dex
-	_add("先手: %s（灵巧 %d vs %d）" % [
+	_add("先手: %s（敏捷 %d vs %d）" % [
 		_display(p) if p_first else _display(e), p_dex, e_dex])
 	_add("")
 
@@ -471,30 +471,12 @@ func _is_magic_attack(s : UnitData) -> bool:
 
 
 func _calc_reduction(dfd : UnitData, is_magic : bool) -> float:
-	# ★ v6.76：与 CombatManager._calc_reduction 对齐——防具防御点 + 词条 + buff + 低血遗物 - 破甲。
-	#   模拟器无格子/地形、无魂火燃烧态与守护团队减伤，这几项按 0 计（仅影响预览数值，不影响实战）。
-	var armor_bonus : float = 0.0
-	var affix_bonus : float = 0.0
-	for slot in dfd.armor_slots:
-		if slot == null:
-			continue
-		var d : ItemData = ItemManager.get_item_data(slot.item_id)
-		if d:
-			armor_bonus += d.get_defense_points(is_magic) * 0.01 * QUALITY_MULT.get(d.quality, 1.0)
-		affix_bonus += float(slot.get_affix_value("defense_flat")) * 0.01
-
-	var low_hp_bonus : float = 0.0
-	if dfd.relic_low_hp_damage_reduce > 0.0:
-		var dfd_hp : int = _ehp if dfd == _e else _php
-		var dfd_max : int = max(1, dfd.max_hp)
-		if float(dfd_hp) / float(dfd_max) < dfd.relic_low_hp_threshold:
-			low_hp_bonus = dfd.relic_low_hp_damage_reduce
-
-	var buff_bonus : float = (dfd.buff_magic_reduction if is_magic else dfd.buff_physical_reduction)
-	buff_bonus += dfd.buff_damage_reduction
-	var shred : float = 0.0 if is_magic else dfd.buff_defense_shred
-
-	return clampf(armor_bonus + affix_bonus + low_hp_bonus + buff_bonus - shred, 0.0, REDUCTION_CAP)
+	# ★ v6.91：改取 CombatManager 唯一减伤入口，不再自拼一套。
+	#   模拟器无格子/地形、无魂火燃烧态与守护团队减伤，这三项关掉。
+	#   模拟器血量由引擎维护（_php/_ehp），通过 current_hp 覆盖，否则低血遗物判定会用错血量。
+	var dfd_hp : int = _ehp if dfd == _e else _php
+	return CombatManager.calculate_reduction(
+		dfd, is_magic, dfd_hp, {"soulfire": false, "terrain": false, "guard_team": false})["total"]
 
 
 func _calc_penetration(atk : UnitData, is_magic : bool) -> float:
