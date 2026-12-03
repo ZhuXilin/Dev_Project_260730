@@ -168,6 +168,21 @@ static func get_talent_instance(unit, talent_id: String):
 	else:
 		return unit.get_talent_instance(talent_id)
 
+## ★ v7.22：持续型被动判定——只看单位是否装备该词条，不看充能/就绪状态。
+##   用于斩杀(暴击率)/披甲(物减)/狙击(距离伤害)/反击/击溃/圣伤等常驻被动。
+static func has_passive(unit, talent_id: String) -> bool:
+	var inst = get_talent_instance(unit, talent_id)
+	return inst != null and inst.is_active
+
+
+## 取被动词条的 effect_params（未装备返回空字典）
+static func get_passive_params(unit, talent_id: String) -> Dictionary:
+	if not has_passive(unit, talent_id):
+		return {}
+	var data = get_talent_data(talent_id)
+	return data.effect_params if data else {}
+
+
 static func is_talent_ready(unit, talent_id: String) -> bool:
 	var inst = get_talent_instance(unit, talent_id)
 	return inst != null and inst.is_ready and inst.is_active

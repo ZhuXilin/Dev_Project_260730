@@ -153,29 +153,36 @@ static func create_unit_data(unit_name: String, _for_boss: bool = false) -> Unit
 				data.armor_slots[i] = armor_inst
 				break
 
-	# 词条
+	# ★ v7.19：基础魂火技能作为【技能词条】默认装备在 slot0；默认被动天赋放 slot1。
+	data.base_soul_skill = str(dict.get("base_soul_skill", ""))
 	data.talent_slots.clear()
+	# slot0：固定魂火技能词条（单位自带，默认装备）
+	if data.base_soul_skill != "" and TalentManager.get_talent_data(data.base_soul_skill) != null:
+		var base_inst := TalentInstance.new()
+		base_inst.talent_id = data.base_soul_skill
+		base_inst.current_stack = 0
+		base_inst.is_active = true
+		base_inst.is_ready = true
+		base_inst.cooldown_remaining = 0
+		base_inst.is_base = true
+		data.talent_slots.append(base_inst)
+	else:
+		data.talent_slots.append(null)
+	# slot1：默认被动天赋（crit/block/parry 等）
 	var default_talents = dict.get("default_talents", [])
-	var talent_cap: int = int(dict.get("max_talent_slots", 1))
 	for talent_id in default_talents:
-		if data.talent_slots.size() >= talent_cap: break
+		if talent_id == data.base_soul_skill: continue
 		var talent_inst = TalentInstance.new()
 		talent_inst.talent_id = talent_id
 		talent_inst.current_stack = 0
 		talent_inst.is_active = true
-		var tdata = TalentManager.get_talent_data(talent_id)
-		if tdata and tdata.is_active_skill:
-			talent_inst.is_ready = true
-			talent_inst.cooldown_remaining = 0
-		else:
-			talent_inst.is_ready = false
+		talent_inst.is_ready = false  # 被动靠 accumulate 充能
 		data.talent_slots.append(talent_inst)
-	while data.talent_slots.size() < talent_cap:
+		break  # 目前只留 1 个被动位
+	# 固定 2 槽：技能 + 被动
+	while data.talent_slots.size() < 2:
 		data.talent_slots.append(null)
-
-	data.max_talent_slots = talent_cap
-	# ★ v6.71：单位固定基础魂火技能（开局常驻 slot0，roll 可强化/替换）
-	data.base_soul_skill = str(dict.get("base_soul_skill", ""))
+	data.max_talent_slots = 2
 	return data
 
 static func get_sacrifice_buff(unit_name: String) -> Dictionary:

@@ -1258,36 +1258,8 @@ func _sk_show_units(tid: String) -> void:
 		name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.add_child(name_lbl)
 
-		# ★ v6.21 / v6.72：头像下方的流派方向文字，颜色与流派一致。
-		#   ① 本次 roll 技能的流派倾向（纯方向提示，共鸣已删除、不加 Lv）；
-		#   ② 该单位已觉醒的流派（开局通常为空）。都用各自流派色，方便对应。
-		var school_row := HBoxContainer.new()
-		school_row.alignment = BoxContainer.ALIGNMENT_CENTER
-		school_row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		school_row.add_theme_constant_override("separation", 3)
-
-		var affinity := BuildManager.get_school_of_skill(tid)
-		var mechs := BuildManager.get_unit_mechanisms(ud)
-		if affinity == "" and mechs.is_empty():
-			var none_lbl := Label.new()
-			none_lbl.text = "无流派"
-			none_lbl.add_theme_font_size_override("font_size", FS_SMALL)
-			none_lbl.add_theme_color_override("font_color", _dim_color)
-			school_row.add_child(none_lbl)
-		else:
-			if affinity != "":
-				var rl := Label.new()
-				rl.text = "倾向·%s" % affinity
-				rl.add_theme_font_size_override("font_size", FS_SMALL)
-				rl.add_theme_color_override("font_color", BuildManager.get_school_color(affinity))
-				school_row.add_child(rl)
-			for m in mechs:
-				var ml := Label.new()
-				ml.text = "%s Lv%d" % [str(m.get("school", "")), int(m.get("level", 1))]
-				ml.add_theme_font_size_override("font_size", FS_SMALL)
-				ml.add_theme_color_override("font_color", m.get("color", Color.WHITE))
-				school_row.add_child(ml)
-		card.add_child(school_row)
+		# ★ v7.18：头像下方的流派方向文字（"倾向·烈焰" / "无流派" / 觉醒流派）已删除——
+		#   当前体系已无单位 build 倾向展示，卡片只保留头像 + 名字。
 		_unit_row.add_child(card)
 
 	_skip_btn.visible = not any_ok

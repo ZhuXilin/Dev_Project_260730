@@ -155,9 +155,10 @@ func start_turn(team: Team):
 				u.guard_team_dr_rounds -= 1
 				if u.guard_team_dr_rounds <= 0:
 					u.guard_team_dr = 0.0
-			# ★ v6.67：撞墙眩晕递减（在目标所属队伍回合结束时）
-			if u.stun_rounds > 0:
-				u.stun_rounds -= 1
+			# ★ v7.24：状态递减统一走 CombatStatus（眩晕/圣伤/隐藏/蓄力）
+			CombatStatus.tick_stun(u)
+			CombatStatus.tick_holy_wound(u)
+			CombatStatus.refresh_idle_states(u)
 
 	if team == Team.ENEMY and current_turn_team == Team.PLAYER:
 		if ObjectiveManager: ObjectiveManager.on_player_turn_end()
@@ -179,6 +180,7 @@ func start_turn(team: Team):
 
 	if team == Team.PLAYER:
 		AnalyticsLogger.record_soul_fire_sample()
+		CombatManager.tick_ash_tile_damage()  # ★ v7.22：延迟型灰烬地块——站在上面的敌方下回合开始受伤
 		CombatManager.tick_ash_tiles()   # ★ v6.2 灰烬地块只活到下一次我方回合
 
 	for unit in UnitManager.unit_list:

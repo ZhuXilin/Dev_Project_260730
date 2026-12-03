@@ -269,6 +269,7 @@ func register(cmd: String, handler: Callable, help_text: String, aliases: Array 
 
 func _register_commands():
 	register("help", _cmd_help, "help  显示所有命令", ["?"])
+	register("reload_talent", _cmd_reload_talent, "reload_talent  重载技能/词条数据（改 JSON 后即时生效）", ["rt"])
 	register("gold", _cmd_gold, "gold <数量>  修改金币（局内/竞技场）", ["g"])
 	register("soul", _cmd_soul, "soul <数量>  修改魂", ["s"])
 	register("sf", _cmd_soul_fire, "sf <数量>  修改当前魂火（上限内）", ["soul_fire"])
@@ -540,6 +541,13 @@ func _cmd_aura_unlock(args: Array):
 	GameState.unlocked_auras.append(aid)
 	SaveManager.auto_save()
 	_out("解锁光环: " + aid, "green")
+
+
+## ★ v7.16：重载技能/词条数据——改 talents.json 后不用重启编辑器，面板技能名即时刷新。
+func _cmd_reload_talent(_args: Array):
+	TalentManager.reload_all()
+	Globals.reload_talent_unlock()
+	_out("★ 技能/词条数据已重载（TalentManager + 解锁表）", "green")
 
 
 func _cmd_tutorial(args: Array):

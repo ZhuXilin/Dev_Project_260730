@@ -3,9 +3,7 @@ extends CanvasLayer
 signal closed(result: Dictionary)
 
 
-var CRIT_BASE_CHANCE : float = 0.05
-var CRIT_PER_DEXTERITY : float = 0.005
-var CRIT_CHANCE_BY_QUALITY : Dictionary = {"common":0.0,"rare":0.03,"epic":0.05,"legendary":0.08}
+# ★ v7.17：裸暴击常量已删——与正式战场统一，暴击率只来自词条/天赋/遗物。
 var CRIT_DAMAGE_MULT : float = 1.5
 var CRIT_DAMAGE_CAP : float = 2.0  # ★ v5.10 对齐正式战场：暴伤倍率上限
 var QUALITY_MULT : Dictionary = {"common":1.0,"rare":1.25,"epic":1.5,"legendary":1.8}
@@ -95,9 +93,6 @@ func _ready():
 
 func _apply_config():
 	var cfg : Dictionary = GameConfigManager.get_value("combat_config.json", "arena_battle", {})
-	CRIT_BASE_CHANCE = float(cfg.get("crit_base_chance", CRIT_BASE_CHANCE))
-	CRIT_PER_DEXTERITY = float(cfg.get("crit_per_dexterity", CRIT_PER_DEXTERITY))
-	CRIT_CHANCE_BY_QUALITY = cfg.get("crit_chance_by_quality", CRIT_CHANCE_BY_QUALITY).duplicate()
 	CRIT_DAMAGE_MULT = float(cfg.get("crit_damage_mult", CRIT_DAMAGE_MULT))
 	# ★ v5.10 对齐正式战场：竞技场配置段若无该键，回退到 combat_config 顶层值
 	CRIT_DAMAGE_CAP = float(cfg.get("crit_damage_cap",
@@ -865,14 +860,9 @@ func _total_affix(data: UnitData, affix_type: String) -> float:
 	return total
 
 
+## ★ v7.17：暴击率只来自装备词条 crit_chance——裸暴击(基础5%+敏捷+品质)已移除，与正式战场统一。
 func _roll_crit(attacker: UnitData) -> bool:
-	var chance : float = CRIT_BASE_CHANCE
-	chance += attacker.get_effective_attr("dexterity") * CRIT_PER_DEXTERITY
-	# ★ v5.1：品质从内联字段读
-	if attacker.weapon_name != "":
-		chance += CRIT_CHANCE_BY_QUALITY.get(attacker.weapon_quality, 0.0)
-	# ★ v5.10 对齐正式战场：暴击率词条
-	chance += _total_affix(attacker, "crit_chance")
+	var chance : float = _total_affix(attacker, "crit_chance")
 	return randf() < chance
 
 

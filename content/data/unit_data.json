@@ -4,7 +4,7 @@
 	  {
 		"description": "一击必中，二次攻击",
 		"flavor": "风，停了。",
-		"granted_talent": "active_snipe",
+		"granted_talent": "pass_snipe",
 		"id": "archer_sniper",
 		"name": "神射手",
 		"sprite_frames_path": "res://content/images/characters/unit_sniper_frames.tres",
@@ -16,7 +16,7 @@
 	  {
 		"description": "追击残敌，连续击杀",
 		"flavor": "猎人与猎物，只有一步之差。",
-		"granted_talent": "double_attack",
+		"granted_talent": "pass_hide",
 		"id": "archer_hunter",
 		"name": "猎杀者",
 		"sprite_frames_path": "res://content/images/characters/unit_shooter_frames.tres",
@@ -56,9 +56,7 @@
 	"avatar": "avatar_013",
 	"base_soul_skill": "active_snipe",
 	"default_armors": [],
-	"default_talents": [
-      "crit"
-	],
+	"default_talents": [],
 	"description": "远程物理单位，可攻击远处敌人。",
 	"dexterity": 5,
 	"display_name": "莉安娜",
@@ -109,7 +107,7 @@
 	  {
 		"description": "神盾铁壁，反弹一切",
 		"flavor": "我的盾，就是神的旨意。",
-		"granted_talent": "active_taunt",
+		"granted_talent": "pass_armor",
 		"id": "armored_paladin",
 		"name": "圣骑士",
 		"sprite_frames_path": "res://content/images/characters/unit_general_frames.tres",
@@ -122,7 +120,7 @@
 	  {
 		"description": "烈焰附身，攻守兼备",
 		"flavor": "熔炉之中，我成为火。",
-		"granted_talent": "active_heavy_slash",
+		"granted_talent": "pass_counter",
 		"id": "armored_flamebearer",
 		"name": "焚身者",
 		"sprite_frames_path": "res://content/images/characters/unit_flamebearer_frames.tres",
@@ -163,9 +161,7 @@
 	"base_soul_skill": "active_taunt",
 	"core_trait": "bulwark",
 	"default_armors": [],
-	"default_talents": [
-      "block"
-	],
+	"default_talents": [],
 	"description": "重装步兵，高物理防御和生命值，移动力较低。",
 	"dexterity": 3,
 	"display_name": "巴尔",
@@ -217,7 +213,7 @@
 	  {
 		"description": "血战不休，攻击吸血",
 		"flavor": "血已沸腾，唯有杀戮能平。",
-		"granted_talent": "lifesteal",
+		"granted_talent": "pass_crush",
 		"id": "axeman_berserker",
 		"name": "狂战士",
 		"sprite_frames_path": "res://content/images/characters/unit_pirate_frames.tres",
@@ -229,7 +225,7 @@
 	  {
 		"description": "灰烬形态，暴击即回魂火",
 		"flavor": "斧过之处，只剩灰烬。",
-		"granted_talent": "active_heavy_slash",
+		"granted_talent": "pass_stockpile",
 		"id": "axeman_ashcleaver",
 		"name": "灰烬劈砍者",
 		"sprite_frames_path": "res://content/images/characters/unit_ashcleaver_frames.tres",
@@ -269,9 +265,7 @@
 	"base_soul_skill": "active_heavy_slash",
 	"core_trait": "charge",
 	"default_armors": [],
-	"default_talents": [
-      "block"
-	],
+	"default_talents": [],
 	"description": "狂战士，高攻击力但命中率低，适合破甲。",
 	"dexterity": 4,
 	"display_name": "格伦",
@@ -629,7 +623,7 @@
 	  {
 		"description": "神恩眷顾，治疗强化",
 		"flavor": "以我血肉，换你重生。",
-		"granted_talent": "active_mass_heal",
+		"granted_talent": "pass_holy_wound",
 		"id": "cleric_saint",
 		"name": "圣者",
 		"sprite_frames_path": "res://content/images/characters/unit_saint_frames.tres",
@@ -642,7 +636,7 @@
 	  {
 		"description": "护盾加身，队友减伤",
 		"flavor": "我不能拯救所有人，但我可以守护你。",
-		"granted_talent": "block",
+		"granted_talent": "pass_holy_shield",
 		"id": "cleric_guardian",
 		"name": "守护者",
 		"sprite_frames_path": "res://content/images/characters/unit_thief_frames.tres",
@@ -683,9 +677,7 @@
 	"avatar": "avatar_007",
 	"base_soul_skill": "active_mass_heal",
 	"default_armors": [],
-	"default_talents": [
-      "heal_boost"
-	],
+	"default_talents": [],
 	"description": "治疗单位，可恢复队友生命值，魔法防御高。",
 	"dexterity": 4,
 	"display_name": "菲奥娜",
@@ -744,7 +736,7 @@
 	  {
 		"description": "龙威降临，铁壁坚守",
 		"flavor": "吾乃龙之血脉，不灭之躯。",
-		"granted_talent": "active_dragon_breath",
+		"granted_talent": "pass_ash_land",
 		"id": "dragonborn_dragonlord",
 		"name": "龙领主",
 		"sprite_frames_path": "res://content/images/characters/unit_dragonlord_frames.tres",
@@ -756,7 +748,7 @@
 	  {
 		"description": "焚尽一切，代价自受",
 		"flavor": "以灰烬为食，以烈火为语。",
-		"granted_talent": "active_fireball",
+		"granted_talent": "pass_ash_flame",
 		"id": "dragonborn_ashtongue",
 		"name": "灰烬吐息者",
 		"sprite_frames_path": "res://content/images/characters/unit_dragonlord_frames.tres",
@@ -799,9 +791,7 @@
 	"base_soul_skill": "active_dragon_breath",
 	"core_trait": "dragon_might",
 	"default_armors": [],
-	"default_talents": [
-      "parry"
-	],
+	"default_talents": [],
 	"description": "龙族后裔，拥有极高防御和魔法防御，移动缓慢但顽强。",
 	"dexterity": 4.0,
 	"display_name": "拉兹",
@@ -858,7 +848,7 @@
 	  {
 		"description": "奥术极致，法术连击",
 		"flavor": "元素皆是我意志的延伸。",
-		"granted_talent": "active_fireball",
+		"granted_talent": "pass_execute",
 		"id": "mage_archmage",
 		"name": "大魔导",
 		"sprite_frames_path": "res://content/images/characters/unit_priest_frames.tres",
@@ -871,7 +861,7 @@
 	  {
 		"description": "诅咒敌人，击杀回魂火",
 		"flavor": "命运从不仁慈，我只是替它开口。",
-		"granted_talent": "spell_chain",
+		"granted_talent": "pass_execute",
 		"id": "mage_curser",
 		"name": "咒术师",
 		"sprite_frames_path": "res://content/images/characters/unit_curser_frames.tres",
@@ -911,9 +901,7 @@
 	"avatar": "avatar_009",
 	"base_soul_skill": "active_fireball",
 	"default_armors": [],
-	"default_talents": [
-      "spell_chain"
-	],
+	"default_talents": [],
 	"description": "魔法攻击单位，拥有魔法防御力，攻击力较高。",
 	"dexterity": 6.0,
 	"display_name": "梅林",
@@ -969,7 +957,7 @@
 	  {
 		"description": "天空之主，暴击猎手",
 		"flavor": "天马嘶鸣，是死者的战歌。",
-		"granted_talent": "active_dive",
+		"granted_talent": "pass_execute",
 		"id": "pegasus_valkyrie",
 		"name": "女武神",
 		"sprite_frames_path": "res://content/images/characters/unit_flyingdragon_frames.tres",
@@ -982,7 +970,7 @@
 	  {
 		"description": "驰风掠影，移动如风",
 		"flavor": "你只看到风的痕迹。",
-		"granted_talent": "double_attack",
+		"granted_talent": "pass_execute",
 		"id": "pegasus_windrider",
 		"name": "疾风骑士",
 		"sprite_frames_path": "res://content/images/characters/unit_flyingdragon_frames.tres",
@@ -1022,9 +1010,7 @@
 	"avatar": "avatar_005",
 	"base_soul_skill": "active_dive",
 	"default_armors": [],
-	"default_talents": [
-      "crit"
-	],
+	"default_talents": [],
 	"description": "飞行骑兵，无视地形移动，机动性极强。",
 	"dexterity": 6,
 	"display_name": "塞拉",
@@ -1076,7 +1062,7 @@
 	  {
 		"description": "跃击破空，反击强化",
 		"flavor": "长枪所指，便是雷光落处。",
-		"granted_talent": "active_pierce",
+		"granted_talent": "pass_execute",
 		"id": "spearman_dragoon",
 		"name": "龙骑将",
 		"sprite_frames_path": "res://content/images/characters/unit_spearmandragoon_frames.tres",
@@ -1089,7 +1075,7 @@
 	  {
 		"description": "防御态势，受击回魂火",
 		"flavor": "枪如林，盾如墙。",
-		"granted_talent": "parry",
+		"granted_talent": "pass_execute",
 		"id": "spearman_ironshield",
 		"name": "铁壁枪兵",
 		"sprite_frames_path": "res://content/images/characters/unit_heavyknight_frames.tres",
@@ -1131,9 +1117,7 @@
 	"avatar": "avatar_008",
 	"base_soul_skill": "active_pierce",
 	"default_armors": [],
-	"default_talents": [
-      "crit"
-	],
+	"default_talents": [],
 	"description": "长枪兵，攻击力高，移动距离远。",
 	"dexterity": 5,
 	"display_name": "罗兰",
@@ -1185,7 +1169,7 @@
 	  {
 		"description": "烈焰形态，攻击 +50%，每次攻击消耗 1 魂火",
 		"flavor": "血已沸腾，唯有杀戮能平。",
-		"granted_talent": "active_charge",
+		"granted_talent": "pass_execute",
 		"id": "swordsman_berserker",
 		"name": "狂战士",
 		"sprite_frames_path": "res://content/images/characters/unit_berserker_frames.tres",
@@ -1198,7 +1182,7 @@
 	  {
 		"description": "守护形态，嘲讽 + 护盾，受击 30% 回 1 魂火",
 		"flavor": "我的盾，就是同伴的墙。",
-		"granted_talent": "active_taunt",
+		"granted_talent": "pass_shield",
 		"id": "swordsman_guardian",
 		"name": "盾卫",
 		"sprite_frames_path": "res://content/images/characters/unit_guardian_frames.tres",
@@ -1211,7 +1195,7 @@
 	  {
 		"description": "隐藏质变：角斗士传承。全属性强化，攻击附加吸血",
 		"flavor": "唯有在斗技场见证过千场血战的人，才能走上这条路。",
-		"granted_talent": "lifesteal",
+		"granted_talent": "pass_execute",
 		"id": "swordsman_hidden_branch",
 		"name": "灰烬剑圣",
 		"sprite_frames_path": "res://content/images/characters/unit_swordsmen_frames.tres",
@@ -1255,9 +1239,7 @@
 	"avatar": "avatar_003",
 	"base_soul_skill": "active_charge",
 	"default_armors": [],
-	"default_talents": [
-      "crit"
-	],
+	"default_talents": [],
 	"description": "平衡型近战单位，擅长剑术，攻守兼备。",
 	"dexterity": 9,
 	"display_name": "艾琳",

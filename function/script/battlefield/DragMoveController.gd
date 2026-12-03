@@ -913,6 +913,35 @@ func _show_attack_menu(attacker: Unit, target: Unit, _is_after_move: bool) -> vo
 	var next_id : int = 0
 	var meta_by_id : Dictionary = {}
 
+	# ★ v7.16/v7.30：菜单里悬停技能项时，地图高亮该技能的实际影响格；移开/取消恢复原攻击范围。
+	#   Godot 4.7 的 PopupMenu 用 id_focused(id) 信号表示当前聚焦/悬停项（旧 hover 信号与 get_item_at_position 均已不存在）。
+	var original_attack_cells : Dictionary = InputManager.current_move_attack_targets.duplicate() if InputManager.current_move_attack_targets != null else {}
+	popup.id_focused.connect(func(item_id: int):
+		var meta : Dictionary = meta_by_id.get(item_id, {})
+		var sid : String = str(meta.get("skill_id", ""))
+		if sid == "":
+			# 普攻/回复项或移出菜单 → 恢复原攻击格
+			_bf.highlight_manager.show_enemy_preview({}, original_attack_cells, Color(0.7, 0.1, 0.2, 0.7), attacker.grid_cell, true)
+			return
+		var sdata = TalentManager.get_talent_data(sid)
+		if sdata == null: return
+		var ep : Dictionary = sdata.effect_params
+		var cells : Array[Vector2i] = []
+		var area : int = int(ep.get("aoe_area", 0))
+		if area > 0:
+			cells = CombatManager.get_area_cells(target.grid_cell, area)
+		elif int(ep.get("line_attack", 0)) > 1:
+			cells = CombatManager.get_area_cells(target.grid_cell, 3, attacker.grid_cell)
+		elif int(ep.get("heal_area", 0)) == 9:
+			cells = CombatManager.get_area_cells(target.grid_cell, 9)
+		else:
+			cells = [target.grid_cell]
+		var preview : Dictionary = {}
+		for c in cells: preview[c] = true
+		# 范围技能用醒目的橙色高亮，区别于普通攻击格红色
+		_bf.highlight_manager.show_enemy_preview({}, preview, Color(0.95, 0.5, 0.15, 0.75), attacker.grid_cell, true)
+	)
+
 	# ★ v6.81：爆发态特性短名（贴在普攻/回复数值前；无实际爆发效果时为空）。
 	var tag : String = ""
 	if will_burst and attacker.unit_stats.team_id == 0 and _bf.has_method("_burst_preview_tag"):

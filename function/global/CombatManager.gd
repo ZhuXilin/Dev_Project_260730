@@ -1,15 +1,39 @@
 extends Node
 
 var QUALITY_MULT : Dictionary = {"common":1.0,"rare":1.25,"epic":1.5,"legendary":1.8}
-var CRIT_BASE_CHANCE : float = 0.05
-var CRIT_PER_DEXTERITY : float = 0.005
-var CRIT_CHANCE_BY_QUALITY : Dictionary = {"common":0.0,"rare":0.03,"epic":0.05,"legendary":0.08}
+# ★ v7.17：裸暴击常量已删——暴击率只来自遗物/防具词条 crit_chance + crit天赋 + 首攻必暴击。
 var CRIT_DAMAGE_MULT : float = 1.5
 var CRIT_DAMAGE_CAP : float = 2.0
 var REDUCTION_CAP : float = 0.75
 var MIN_DAMAGE_FLOOR : float = 0.10
 var FOLLOW_UP_DEX_GAP : int = 4
 # ★ v7.11：FOLLOW_UP_DAMAGE_MULT(0.6) 已废弃——追加攻击伤害完全等同主攻击，不打折。
+
+## ★ v7.16：技能范围格工具——十字5格 / 九宫格9格 / 直线3格（含目标格）。
+func get_area_cells(center: Vector2i, area: int, from_cell: Vector2i = Vector2i(-999,-999)) -> Array[Vector2i]:
+	var out : Array[Vector2i] = []
+	if area == 5:
+		out = [center, center + Vector2i(1,0), center + Vector2i(-1,0),
+			center + Vector2i(0,1), center + Vector2i(0,-1)]
+	elif area == 9:
+		for dx in range(-1, 2):
+			for dy in range(-1, 2):
+				out.append(center + Vector2i(dx, dy))
+	elif area == 3:
+		# 直线：从攻击者指向目标的方向，目标格 + 沿线后2格
+		var dir : Vector2i = center - from_cell
+		if absi(dir.x) >= absi(dir.y):
+			dir = Vector2i(signi(dir.x), 0)
+		else:
+			dir = Vector2i(0, signi(dir.y))
+		if dir == Vector2i.ZERO:
+			return [center]
+		for i in range(3):
+			out.append(center + dir * i)
+	else:
+		out = [center]
+	return out
+
 
 var DOUBLE_ATTACK_MULT : Array = [0.8, 0.9, 1.0]
 var BLEED_DAMAGE_PERCENT : Array = [0.15, 0.20, 0.25]
@@ -35,20 +59,28 @@ const POSITION_POPUP_GAP : float = 0.15     # 多个位置后果跳字之间的�
 
 const DEBUG_DAMAGE_LOG : bool = true
 
-# ★ v6.2 灰烬：本场战斗的燃烧地块（cell -> {damage, team, owner, expire_clock}）
-const ASH_TILE_MAX : int = 12
-var ash_tiles : Dictionary = {}
-var ash_turn_clock : int = 0
+# ★ v7.24：灰烬地块已抽离到 AshTileSystem；此引用保持外部调用兼容（同一 Dictionary 实例）
+var ash_tiles : Dictionary = AshTileSystem.tiles
 
 func _ready():
 	reload_config()
+	# ★ v7.24：确保 ash_tiles 与 AshTileSystem 是同一 Dictionary 实例（不依赖 autoload 初始化顺序）
+	ash_tiles = AshTileSystem.tiles
+	# ★ v7.24：灰烬地块击杀由 AshTileSystem 发信号，统一走这里结算（复用 _on_kill + 注销）
+	if not AshTileSystem.tile_kill_requested.is_connected(_on_ash_tile_kill):
+		AshTileSystem.tile_kill_requested.connect(_on_ash_tile_kill)
+
+
+func _on_ash_tile_kill(killer, victim) -> void:
+	if not is_instance_valid(victim): return
+	if killer is Unit and is_instance_valid(killer as Unit) and not _try_boss_revive(victim, killer as Unit):
+		_on_kill(killer as Unit, victim)
+	UnitManager.unregister_unit(victim)
+	victim.queue_free()
 
 func reload_config():
 	var cfg := GameConfigManager.get_file("combat_config.json")
 	QUALITY_MULT = cfg.get("quality_mult", QUALITY_MULT).duplicate()
-	CRIT_BASE_CHANCE = float(cfg.get("crit_base_chance", CRIT_BASE_CHANCE))
-	CRIT_PER_DEXTERITY = float(cfg.get("crit_per_dexterity", CRIT_PER_DEXTERITY))
-	CRIT_CHANCE_BY_QUALITY = cfg.get("crit_chance_by_quality", CRIT_CHANCE_BY_QUALITY).duplicate()
 	CRIT_DAMAGE_MULT = float(cfg.get("crit_damage_mult", CRIT_DAMAGE_MULT))
 	CRIT_DAMAGE_CAP = float(cfg.get("crit_damage_cap", CRIT_DAMAGE_CAP))
 	REDUCTION_CAP = float(cfg.get("reduction_cap", REDUCTION_CAP))
@@ -123,6 +155,10 @@ func get_attackable_targets(unit: Unit) -> Array:
 			if cell.x < 0 or cell.x >= TerrainManager.grid_size.x or cell.y < 0 or cell.y >= TerrainManager.grid_size.y: continue
 			var target = UnitManager.get_unit_at_cell(cell)
 			if not target or target.hit_points <= 0: continue
+			# ★ v7.22：猎杀者【隐藏】——上回合未攻击的单位本回合不可被单体发现/攻击
+			#   （AOE 范围伤害走独立循环，不经过这里，仍能击中隐藏单位）
+			if target.hide_ready and target.unit_stats.team_id != unit.unit_stats.team_id:
+				continue
 			if is_healer:
 				if target.unit_stats.team_id == unit.unit_stats.team_id:
 					heal_targets.append(target)
@@ -203,6 +239,9 @@ func calculate_reduction(defender, is_magic: bool, current_hp: int = -1, opts: D
 
 	var buff_bonus : float = _num(defender.get("buff_magic_reduction" if is_magic else "buff_physical_reduction"))
 	buff_bonus += _num(defender.get("buff_damage_reduction"))
+	# ★ v7.22：圣骑士【披甲】——物理减伤 +25%（常驻被动）
+	if not is_magic and TalentManager.has_passive(defender, "pass_armor"):
+		buff_bonus += float(TalentManager.get_passive_params(defender, "pass_armor").get("physical_reduction", 0.25))
 	var guard_team_bonus : float = 0.0
 	if use_guard_team:
 		guard_team_bonus = _num(defender.get("guard_team_dr"))
@@ -234,6 +273,9 @@ func calculate_reduction(defender, is_magic: bool, current_hp: int = -1, opts: D
 
 	var total : float = clampf(armor_bonus + affix_bonus + low_hp_bonus + buff_bonus \
 		+ guard_team_bonus + soulfire_bonus + terrain_bonus - shred, 0.0, REDUCTION_CAP)
+	# ★ v7.22：圣者【圣伤】——目标下回合所有减伤失效（物理/魔法都归零）
+	if _numi(defender.get("holy_wound_rounds")) > 0:
+		total = 0.0
 	return {
 		"armor": armor_bonus, "affix": affix_bonus, "low_hp": low_hp_bonus,
 		"buff": buff_bonus, "guard_team": guard_team_bonus, "soulfire": soulfire_bonus,
@@ -300,6 +342,18 @@ func calculate_damage(attacker: Unit, defender: Unit, _apply_heavy: bool = true)
 		var penetration : float = _calc_penetration(attacker, is_magic)
 		effective_reduction = clampf(reduction - penetration, 0.0, 1.0)
 
+	# ★ v7.22：普攻专属被动倍率（技能攻击不吃）——神射手【狙击】距离越远伤害越高；
+	#   灰烬劈砍者【蓄力斩】上回合未攻击则本回合×1.5。
+	var is_skill_atk : bool = bool(attacker.get_meta("skill_attack_active")) if attacker.has_meta("skill_attack_active") else false
+	if not is_skill_atk:
+		if TalentManager.has_passive(attacker, "pass_snipe"):
+			var step : float = float(TalentManager.get_passive_params(attacker, "pass_snipe").get("range_damage_step", 0.1))
+			var dist : int = absi(attacker.grid_cell.x - defender.grid_cell.x) + absi(attacker.grid_cell.y - defender.grid_cell.y)
+			total_attack *= maxf(1.0, 1.0 + float(maxi(0, dist - 1)) * step)
+		if TalentManager.has_passive(attacker, "pass_stockpile") and attacker.stockpile_ready:
+			var sm : float = float(TalentManager.get_passive_params(attacker, "pass_stockpile").get("stockpile_multiplier", 1.5))
+			total_attack *= sm
+
 	var damage_raw : float = total_attack * (1.0 - effective_reduction)
 	var floor_raw : float = total_attack * MIN_DAMAGE_FLOOR
 	var damage : int = max(1, int(max(damage_raw, floor_raw)))
@@ -326,13 +380,13 @@ func _calculate_damage_ignore_defense(attacker: Unit, defender: Unit, _apply_hea
 	return max(1, int(total_attack))
 
 
+## ★ v7.17：暴击率只来自【遗物/防具词条 crit_chance】——
+##   已移除裸暴击(基础5%+敏捷×0.5%+武器品质)，crit天赋走充能触发、首攻必暴击走遗物。
 func _roll_crit(attacker: Unit) -> bool:
-	var chance : float = CRIT_BASE_CHANCE
-	var s = attacker.unit_stats
-	chance += s.get_effective_attr("dexterity") * CRIT_PER_DEXTERITY
-	if s.weapon_name != "":
-		chance += CRIT_CHANCE_BY_QUALITY.get(s.weapon_quality, 0.0)
-	chance += attacker.get_total_affix_value_float("crit_chance")
+	var chance : float = attacker.get_total_affix_value_float("crit_chance")
+	# ★ v7.22：转职被动【斩杀】——暴击率 +25%（7个转职复用同一词条）
+	if TalentManager.has_passive(attacker, "pass_execute"):
+		chance += float(TalentManager.get_passive_params(attacker, "pass_execute").get("crit_chance", 0.25))
 	return randf() < chance
 
 func _can_follow_up(attacker: Unit, defender: Unit) -> bool:
@@ -374,6 +428,9 @@ func _try_boss_revive(defender : Unit, _attacker : Unit) -> bool:
 
 
 func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = "") -> bool:
+	# ★ v7.24：本回合已攻击标记（供蓄力斩/隐藏的"上回合未攻击"判定）
+	if is_instance_valid(attacker):
+		CombatStatus.on_attack(attacker)
 	if attacker.get_equipped_weapon_id() == "":
 		Globals.is_performing_action = false
 		return false
@@ -426,10 +483,6 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 	if forced_skill_id != "":
 		is_soul_fire_burst = false
 
-	# ★ 攻击上下文：标记本次是否为主动技能攻击，供 _on_kill 等子流程判定
-	#   蓄力型攻击词条（血怒/连斩等）是否生效——它们只在技能攻击时触发，普攻不消耗。
-	attacker.set_meta("skill_attack_active", has_skill)
-
 	if forced_skill_id != "":
 		var sdata = TalentManager.get_talent_data(forced_skill_id)
 		if sdata:
@@ -445,15 +498,18 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 					SignalBus.request_hint_override.emit(
 						"%s 消耗 %d 魂火" % [sdata.display_name, cost], 1.2)
 				else:
-					print("[主动技能] %s 魂火不足" % attacker.unit_stats.unit_name)
+					# 魂火不足 → 回退普攻：清理技能状态、恢复爆发态判定
 					SignalBus.request_hint_override.emit(
 						"魂火不足（需 %d），本次改为普通攻击" % cost, 1.2)
-					# 魂火不足回退普攻：恢复爆发态判定（此时没有真实技能生效）
 					active_skill_id = ""
 					active_skill_data = null
 					has_skill = false
 					is_soul_fire_burst = SoulFireManager.is_bursting(
 						attacker.unit_stats.unit_name, attacker.unit_stats.advanced_class)
+
+	# ★ 攻击上下文：标记本次是否为主动技能攻击，供 _on_kill 等子流程判定
+	#   ★ v7.16：修正——必须在 has_skill 赋值之后设置（之前放在前面导致永远是 false）。
+	attacker.set_meta("skill_attack_active", has_skill)
 
 	# ★ 击退只在「主动技能攻击」时触发（技能自带击退），普攻不推人。
 	#   has_skill 在 skill 分支里才置 true；治疗技能被回退为普攻时不会置位。
@@ -505,10 +561,43 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 	if active_skill_data:
 		var ep2 : Dictionary = active_skill_data.effect_params
 		var skill_mult : float = float(ep2.get("damage_mult", 1.0))
-		damage = int(damage * maxf(skill_mult, 1.0))
+		# ★ v7.16：允许 <1 倍（剑舞 ×0.5 三段），不再 clamp 到 1.0
+		damage = int(damage * maxf(skill_mult, 0.01))
 
-	# ★ v6.80：zeal/combo/爆发倍率/夹击/暴击整块已移除——伤害只由面板+技能倍率决定。
+	# ★ v7.17：暴击恢复——来源只有【遗物(首攻必暴击) + 技能(crit天赋充能) + 防具/遗物词条(crit_chance)】。
+	#   已移除裸暴击(基础5%+敏捷+武器品质)，与竞技场/模拟器统一口径。
 	var is_crit : bool = false
+	var crit_mult : float = CRIT_DAMAGE_MULT
+	crit_mult += attacker.get_total_affix_value_float("crit_damage")
+	crit_mult += attacker.static_crit_damage_bonus
+	crit_mult += attacker.buff_crit_damage_bonus
+	var crit_talent_triggered : bool = false
+	if attacker.relic_first_attack_crit_remaining > 0:
+		# 遗物"首攻必暴击"——消耗一次
+		is_crit = true
+		attacker.relic_first_attack_crit_remaining -= 1
+	elif TalentManager.is_talent_ready(attacker, "crit"):
+		# crit天赋（充能触发）——按天赋等级提高倍率，触发后破甲
+		var lv_crit : int = _get_effective_talent_level(attacker, "crit")
+		var cdata = TalentManager.get_talent_data("crit")
+		var base_mult : float = float(cdata.effect_params.get("damage_multiplier", 1.5)) if cdata else 1.5
+		crit_mult = base_mult + float(lv_crit - 1) * 0.25 \
+			+ attacker.get_total_affix_value_float("crit_damage") \
+			+ attacker.static_crit_damage_bonus + attacker.buff_crit_damage_bonus
+		is_crit = true
+		crit_talent_triggered = true
+		TalentManager.reset_talent(attacker, "crit")
+	elif _roll_crit(attacker):
+		is_crit = true
+	if is_crit:
+		crit_mult = minf(crit_mult, CRIT_DAMAGE_CAP)
+		# 抗暴词条（defender 的 anti_crit 减免暴伤）
+		var anti_crit : float = clampf(defender.get_total_affix_value_float("anti_crit"), 0.0, 0.8)
+		var effective_crit_mult : float = 1.0 + (crit_mult - 1.0) * (1.0 - anti_crit)
+		damage = int(float(damage) * effective_crit_mult)
+		if crit_talent_triggered:
+			# crit天赋破甲20%（写防守方下次受击生效）
+			defender.buff_defense_shred = minf(defender.buff_defense_shred + 0.2, 0.5)
 
 	if hp_cost_percent > 0.0:
 		var hp_cost = int(attacker.unit_stats.max_hp * hp_cost_percent)
@@ -574,6 +663,14 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 				if e and e.unit_stats.team_id != attacker.unit_stats.team_id and e.hit_points > 0:
 					e.taunt_by = attacker
 					e.taunt_rounds_left = taunt_rounds
+		# ★ v7.24：技能状态效果——眩晕(俯冲)、护甲(砥石)，统一走 CombatStatus
+		var sep : Dictionary = active_skill_data.effect_params
+		var stun : int = int(sep.get("stun_rounds", 0))
+		if stun > 0 and _is_alive(defender):
+			CombatStatus.apply_stun(defender, stun, false)
+			SignalBus.request_hint_override.emit("眩晕 · %s 跳过 %d 回合" % [defender.unit_stats.display_name, stun], 0.9)
+		if bool(sep.get("grant_shell", false)):
+			CombatStatus.grant_shield(attacker, true)
 		_settle_active_skill(attacker, active_skill_id, active_skill_data)
 
 	if has_skill and TalentManager.is_talent_ready(attacker, "lifesteal"):
@@ -589,6 +686,27 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 			SignalBus.request_damage_popup.emit(attacker.global_position, actual, false, false, true)
 		TalentManager.reset_talent(attacker, "lifesteal")
 
+	# ★ v7.22：狂战士【击溃】——普攻25%几率使敌方受击单位眩晕一回合（仅普攻）
+	if not has_skill and _is_alive(defender) and TalentManager.has_passive(attacker, "pass_crush"):
+		var cp : Dictionary = TalentManager.get_passive_params(attacker, "pass_crush")
+		if randf() < float(cp.get("crush_chance", 0.25)):
+			var cst : int = int(cp.get("stun_rounds", 1))
+			CombatStatus.apply_stun(defender, cst, false)
+			SignalBus.request_hint_override.emit("击溃 · %s 眩晕 %d 回合" % [defender.unit_stats.display_name, cst], 0.9)
+
+	# ★ v7.24：圣者【圣伤】——被攻击的敌方下回合所有减伤失效（头顶剑图标）
+	if _is_alive(defender) and TalentManager.has_passive(attacker, "pass_holy_wound"):
+		var hw : int = int(TalentManager.get_passive_params(attacker, "pass_holy_wound").get("holy_wound_rounds", 1))
+		CombatStatus.apply_holy_wound(defender, hw, false)
+
+	# ★ v7.22：灰烬吐息者【灰烬火焰】——攻击过的格子下回合还有伤害（内部检查被动）
+	drop_ash_flame_tile(attacker, defender)
+
+	# ★ v7.16：技能范围/双伤效果——AOE(震地十字5格/龙息九宫9格)、直线(冲击)、物法双伤(陨石球)。
+	#   只在技能攻击且目标仍存活时结算；伤害与本次主伤害 damage 同源（含技能倍率）。
+	if has_skill and active_skill_data != null and _is_alive(defender):
+		await _apply_skill_special_effects(attacker, defender, damage, active_skill_data.effect_params)
+
 	# ★ v7.11：多段攻击系统（火纹基础 + 可扩展 build）
 	# ★ v7.12：技能与普攻的次数口径分离——
 	#   · 魂火技能（has_skill）：默认单次释放，不吃敏捷追击/double_attack/爆发加成；
@@ -600,7 +718,12 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 		# 技能：只认显式多次配置
 		if active_skill_data != null:
 			var sep : Dictionary = active_skill_data.effect_params
-			extra_hits = maxi(0, int(sep.get("multi_hits", 0)))
+			# ★ v7.16：剑舞 multi_attack=3 独立三段（主击已结算，追加2次；每段伤害=主伤害=×0.5）
+			var multi_atk : int = int(sep.get("multi_attack", 0))
+			if multi_atk > 1:
+				extra_hits = multi_atk - 1
+			else:
+				extra_hits = maxi(0, int(sep.get("multi_hits", 0)))
 	else:
 		# 普攻：敏捷追击 + 天赋 + 爆发扩展
 		if _is_alive(attacker) and _is_alive(defender) and _can_follow_up(attacker, defender):
@@ -703,6 +826,9 @@ func _execute_heal(attacker: Unit, defender: Unit, forced_skill_id: String = "")
 	var 	old_hp = defender.hit_points
 	defender.hit_points = mini(defender.hit_points + total_heal, defender.unit_stats.max_hp)
 	var actual_heal = defender.hit_points - old_hp
+	# ★ v7.24：守护者【圣盾】——被普攻回复的我方单位产生一次护盾（技能治疗不算）
+	if forced_skill_id == "" and actual_heal > 0 and TalentManager.has_passive(attacker, "pass_holy_shield"):
+		CombatStatus.grant_shield(defender, false)
 	defender.update_hp_label()
 	SignalBus.request_damage_popup.emit(defender.global_position, actual_heal, false, false, true)
 	SoundManager.play_heal_sound()
@@ -730,9 +856,15 @@ func _execute_heal(attacker: Unit, defender: Unit, forced_skill_id: String = "")
 				if SoulFireManager.can_spend(cost):
 					TalentManager.consume_active_skill(attacker, forced_skill_id)
 					var mass_heal = int(actual_heal * mass_pct)
+					# ★ v7.16：群体治愈改为【目标所在九宫格9格】范围，非全队；
+					#   每格治疗值 = 单次治疗值（不额外打折）。
+					var heal_area : int = int(skill_data.effect_params.get("heal_area", 0))
+					var area_cells : Array[Vector2i] = get_area_cells(defender.grid_cell, heal_area) if heal_area == 9 else []
 					for u in UnitManager.unit_list:
 						if u.unit_stats.team_id != attacker.unit_stats.team_id: continue
-						if u == defender or u.hit_points <= 0: continue
+						if u == defender or u.hit_points <= 0 or not is_instance_valid(u): continue
+						if heal_area == 9 and not area_cells.has(u.grid_cell):
+							continue
 						var old = u.hit_points
 						u.hit_points = mini(u.hit_points + mass_heal, u.unit_stats.max_hp)
 						var real = u.hit_points - old
@@ -1166,7 +1298,7 @@ func _apply_burst_trait_effects(attacker: Unit, defender: Unit, _base_damage: in
 	# 7) ★ v6.72h-P0：飞马爆发眩晕（stun_rounds）
 	var bstun : int = int(cfg.get("stun_rounds", 0))
 	if bstun > 0 and is_instance_valid(defender) and defender.hit_points > 0:
-		defender.stun_rounds = maxi(defender.stun_rounds, bstun)
+		CombatStatus.apply_stun(defender, bstun, false)
 		SignalBus.request_hint_override.emit("眩晕 · %s 跳过 %d 回合" % [defender.unit_stats.unit_name, bstun], 0.9)
 	# 8) ★ v6.72h-P0：弓手爆发破甲（armor_break）——给目标挂破甲 debuff
 	if bool(cfg.get("armor_break", false)) and is_instance_valid(defender) and defender.hit_points > 0:
@@ -1176,6 +1308,75 @@ func _apply_burst_trait_effects(attacker: Unit, defender: Unit, _base_damage: in
 	# ★ v6.80：爆发身份的伤害型特效（引爆/灰烬地块/多段突进）已移除，仅保留非伤害特效。
 
 	# 12) 击杀再动已在 execute_attack 击杀结算前预置（见 burst_trait 读取处），此处不再写 meta。
+
+
+## ★ v7.16：技能特殊效果统一处理——AOE(十字5/九宫9)、直线三格、物法双伤。
+##   base_damage 是已含技能 damage_mult 的主伤害，范围内每格伤害一致。
+func _apply_skill_special_effects(attacker: Unit, target: Unit, base_damage: int, sep: Dictionary) -> void:
+	# ---- 物法双伤（陨石球）：物理主伤害已结算，这里追加一次魔法伤害 ----
+	if bool(sep.get("dual_damage", false)):
+		var mm : float = float(sep.get("magic_damage_mult", 1.5))
+		# 魔法伤害基于智力的独立攻击力，用 ignore_defense 走魔穿口径
+		var magic_atk : int = attacker.unit_stats.get_effective_attr("intelligence")
+		var magic_dmg : int = maxi(1, int(float(magic_atk) * mm))
+		await get_tree().create_timer(EXTRA_HIT_DELAY, true, false, true).timeout
+		if _is_alive(attacker) and _is_alive(target):
+			SignalBus.request_damage_popup.emit(target.global_position, magic_dmg, false, false, false)
+			var mdead = _apply_damage_with_effects(target, magic_dmg, attacker, false, false)
+			await _wait_dialogue()
+			if mdead:
+				await _handle_skill_kill(attacker, target)
+
+	# ---- AOE 范围伤害（震地十字5格 / 龙息九宫9格）----
+	var aoe_area : int = int(sep.get("aoe_area", 0))
+	if aoe_area > 0:
+		var cells : Array[Vector2i] = get_area_cells(target.grid_cell, aoe_area)
+		for c in cells:
+			if c == target.grid_cell:
+				continue  # 主目标已结算
+			var u = UnitManager.get_unit_at_cell(c)
+			if not _is_alive(u) or u.unit_stats.team_id == attacker.unit_stats.team_id:
+				continue
+			await get_tree().create_timer(EXTRA_HIT_DELAY, true, false, true).timeout
+			if not _is_alive(attacker): break
+			SignalBus.request_damage_popup.emit(u.global_position, base_damage, false, false, false)
+			var dead = _apply_damage_with_effects(u, base_damage, attacker, false, false)
+			await _wait_dialogue()
+			if attacker.unit_stats.team_id == 0 and not dead:
+				SoulFireManager.on_hit(1)
+			if dead:
+				await _handle_skill_kill(attacker, u)
+
+	# ---- 直线三格（冲击）：目标格 + 沿线后2格，但目标格已结算，这里打后2格 ----
+	var line_n : int = int(sep.get("line_attack", 0))
+	if line_n > 1:
+		var cells : Array[Vector2i] = get_area_cells(target.grid_cell, 3, attacker.grid_cell)
+		for i in range(1, line_n):
+			if i >= cells.size(): break
+			var u = UnitManager.get_unit_at_cell(cells[i])
+			if not _is_alive(u): continue
+			if u.unit_stats.team_id == attacker.unit_stats.team_id: continue
+			await get_tree().create_timer(EXTRA_HIT_DELAY, true, false, true).timeout
+			if not _is_alive(attacker): break
+			SignalBus.request_damage_popup.emit(u.global_position, base_damage, false, false, false)
+			var dead = _apply_damage_with_effects(u, base_damage, attacker, false, false)
+			await _wait_dialogue()
+			if attacker.unit_stats.team_id == 0 and not dead:
+				SoulFireManager.on_hit(1)
+			if dead:
+				await _handle_skill_kill(attacker, u)
+
+
+## ★ v7.16：技能范围伤害的击杀统一收尾（避免 AOE 多处重复写）。
+func _handle_skill_kill(attacker: Unit, target: Unit) -> void:
+	if not is_instance_valid(target): return
+	if _try_boss_revive(target, attacker):
+		return
+	await _on_kill(attacker, target)
+	await _play_death_animation(target)
+	if is_instance_valid(target):
+		UnitManager.unregister_unit(target)
+		target.queue_free()
 
 
 func _apply_aoe(attacker: Unit, center: Unit, base_damage: int, percent: float, is_crit: bool = false) -> void:
@@ -1203,6 +1404,10 @@ func _apply_aoe(attacker: Unit, center: Unit, base_damage: int, percent: float, 
 ## ★ v6.63：trigger_abnormal 控制异常施加/消费——只有普攻/技能主伤害触发；
 ##   溅射 / AOE / 追击 / 反击只算附加伤害，不触发异常（体系的统一出口约束）。
 func _apply_damage_with_effects(defender: Unit, damage: int, attacker: Unit, is_crit: bool = false, trigger_abnormal: bool = true, show_popup: bool = true) -> bool:
+	# ★ v7.24：护甲免疫一次物理受击（统一走 CombatStatus）
+	if attacker != null and not _is_magic_attack(attacker.unit_stats) and CombatStatus.consume_shield(defender):
+		SignalBus.request_damage_popup.emit(defender.global_position, 0, false, false, false)
+		return false
 	if defender.unit_stats.team_id == 0 and defender.get_meta("gm_god", false):
 		damage = 0
 
@@ -1216,6 +1421,15 @@ func _apply_damage_with_effects(defender: Unit, damage: int, attacker: Unit, is_
 		attacker.apply_damage(parry_damage)
 		SignalBus.request_damage_popup.emit(attacker.global_position, parry_damage, false, false, false)
 		TalentManager.reset_talent(defender, "parry")
+
+	# ★ v7.22：焚身者【反击】——受击对攻击方反击，伤害为自身普攻的50%（常驻被动）
+	if attacker != null and _is_alive(attacker) and TalentManager.has_passive(defender, "pass_counter"):
+		var cm : float = float(TalentManager.get_passive_params(defender, "pass_counter").get("counter_multiplier", 0.5))
+		var cbase : int = calculate_damage(defender, attacker)
+		var cdmg : int = max(1, int(float(cbase) * cm))
+		attacker.apply_damage(cdmg)
+		SignalBus.request_damage_popup.emit(attacker.global_position, cdmg, false, false, false)
+		SignalBus.request_hint_override.emit("反击 · %s" % defender.unit_stats.display_name, 0.8)
 
 	var blocked : bool = false
 	if TalentManager.is_talent_ready(defender, "block"):
@@ -1300,6 +1514,9 @@ func _apply_damage_with_effects(defender: Unit, damage: int, attacker: Unit, is_
 	var old_hp : int = defender.hit_points
 
 	var defeated = defender.apply_damage(damage)
+	# ★ v7.24：盾卫【护盾】——受击后产生一次护盾（只在真受伤且存活时）
+	if not defeated and TalentManager.has_passive(defender, "pass_shield"):
+		CombatStatus.grant_shield(defender, false)
 	if show_popup:
 		SignalBus.request_damage_popup.emit(defender.global_position, damage, is_crit, false, false)
 	_play_hurt_effect(defender, attacker)
@@ -1448,7 +1665,7 @@ func apply_knockback(attacker: Unit, defender: Unit, kb: int, main_damage: int, 
 			popup_idx += 1
 		var st: int = int(ev.get("stun", 0))
 		if st > 0 and is_instance_valid(victim) and victim.hit_points > 0:
-			victim.stun_rounds = maxi(victim.stun_rounds, st)
+			CombatStatus.apply_stun(victim, st, false)
 	if hints.size() > 0:
 		SignalBus.request_hint_override.emit(hints[hints.size() - 1], 0.9)
 
@@ -1490,73 +1707,52 @@ func _emit_delayed_damage_popup(world_pos: Vector2, damage: int, delay: float) -
 #  ★ v6.2 灰烬：移动留下燃烧地块
 # ============================================================
 
+# ★ v7.24：灰烬地块逻辑已抽离到 AshTileSystem；以下为兼容薄包装，外部调用不变。
 func reset_ash_tiles() -> void:
-	ash_tiles.clear()
-	ash_turn_clock = 0
+	AshTileSystem.reset()
 
 
 func tick_ash_tiles() -> void:
-	ash_turn_clock += 1
-	var expired: Array = []
-	for cell in ash_tiles:
-		var tile: Dictionary = ash_tiles[cell]
-		if int(tile.get("expire_clock", 0)) <= ash_turn_clock:
-			expired.append(cell)
-	for cell in expired:
-		ash_tiles.erase(cell)
+	AshTileSystem.tick()
 
 
-func drop_ash_tile(unit: Unit) -> void:
-	if not is_instance_valid(unit):
-		return
-	var lv := BuildManager.get_effective_school_level(unit, "灰烬")
-	if lv <= 0:
-		return
-	var origin: Vector2i = unit.previous_grid_cell
-	if origin == unit.grid_cell:
-		return
-	var dmg: int = BuildManager.get_ash_tile_damage(lv)
-	var expire : int = ash_turn_clock + 2
-	# ★ v6.59：F6 灰烬火墙阵型效果已移除（灰烬自身燃烧地块仍保留）
-	ash_tiles[origin] = {
-		"damage": dmg,
-		"team": unit.unit_stats.team_id,
-		"owner": unit,
-		"expire_clock": expire,
-	}
-	while ash_tiles.size() > ASH_TILE_MAX:
-		ash_tiles.erase(ash_tiles.keys()[0])
-	SignalBus.request_hint_override.emit(
-		"灰烬 · 起点留下燃烧地块（%d 伤害）" % dmg, 0.9)
+func tick_ash_tile_damage() -> void:
+	AshTileSystem.tick_delayed_damage()
+
+
+func place_ash_tile_at(cell: Vector2i, tile_owner: Unit, damage: int, duration: int = 1) -> void:
+	AshTileSystem.place_at(cell, tile_owner, damage, duration)
 
 
 func trigger_ash_tile(unit: Unit) -> void:
-	if not is_instance_valid(unit) or unit.hit_points <= 0:
-		return
-	var cell: Vector2i = unit.grid_cell
-	if not ash_tiles.has(cell):
-		return
-	var tile: Dictionary = ash_tiles[cell]
-	if int(tile.get("team", -1)) == unit.unit_stats.team_id:
-		# ★ v6.66：灰烬团队价值——友方踩自己的燃烧地块回 1 魂火（地块是团队资源）。
-		if unit.unit_stats.team_id == 0:
-			SoulFireManager.add(1)
-			SignalBus.request_hint_override.emit("灰烬 · 队友借火回 1 魂火", 0.8)
-		ash_tiles.erase(cell)
-		return
-	ash_tiles.erase(cell)
-	var dmg: int = int(tile.get("damage", 0))
-	if dmg <= 0:
-		return
-	var dead: bool = unit.apply_damage(dmg)
-	SignalBus.request_damage_popup.emit(unit.global_position, dmg, false, false, false)
-	# ★ v6.59：F6 灰烬火墙附加 DoT 已移除
-	if dead:
-		var owner_v: Variant = tile.get("owner", null)
-		if owner_v is Unit and is_instance_valid(owner_v as Unit):
-			_on_kill(owner_v as Unit, unit)
-		UnitManager.unregister_unit(unit)
-		unit.queue_free()
+	AshTileSystem.trigger_on_step(unit)
+
+
+func drop_ash_land_tile(unit: Unit) -> void:
+	if not is_instance_valid(unit) or not TalentManager.has_passive(unit, "pass_ash_land"): return
+	var origin : Vector2i = unit.previous_grid_cell
+	if origin == unit.grid_cell or origin == Vector2i(-1, -1): return
+	var p : Dictionary = TalentManager.get_passive_params(unit, "pass_ash_land")
+	var atk : int = maxi(1, int(unit.unit_stats.attack * QUALITY_MULT.get(unit.unit_stats.weapon_quality, 1.0)))
+	place_ash_tile_at(origin, unit, maxi(1, int(float(atk) * float(p.get("ash_damage_percent", 0.3)))), int(p.get("ash_duration", 1)))
+
+
+func drop_ash_flame_tile(attacker: Unit, target: Unit) -> void:
+	if not is_instance_valid(attacker) or not is_instance_valid(target): return
+	if not TalentManager.has_passive(attacker, "pass_ash_flame"): return
+	var p : Dictionary = TalentManager.get_passive_params(attacker, "pass_ash_flame")
+	var dmg : int = maxi(1, int(float(calculate_damage(attacker, target)) * float(p.get("ash_damage_percent", 0.3))))
+	place_ash_tile_at(target.grid_cell, attacker, dmg, int(p.get("ash_duration", 1)))
+
+
+func drop_ash_tile(unit: Unit) -> void:
+	if not is_instance_valid(unit): return
+	var lv := BuildManager.get_effective_school_level(unit, "灰烬")
+	if lv <= 0: return
+	var dmg : int = BuildManager.get_ash_tile_damage(lv)
+	AshTileSystem.drop_from_move(unit, dmg, 2)
+	SignalBus.request_hint_override.emit("灰烬 · 起点留下燃烧地块（%d 伤害）" % dmg, 0.9)
+
 
 
 func _consume_first_spell_free(attacker: Unit) -> bool:

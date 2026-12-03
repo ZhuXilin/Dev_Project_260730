@@ -29,6 +29,14 @@ var abnormal_slow_rounds : int = 0
 var abnormal_free_detonate_used : bool = false
 ## ★ v6.67：击退撞墙眩晕（只在本场战斗有效，跳过行动）
 var stun_rounds : int = 0
+## ★ v7.16：砥石护甲——免疫一次物理受击，击破后消失；头顶显示蓝色贝壳图标。
+var shell_guard : bool = false
+## ★ v7.22：转职被动状态——蓄力斩(上回合未攻击则本回合×1.5)、隐藏(上回合未攻击则本回合隐藏)
+var stockpile_ready : bool = false
+var hide_ready : bool = false
+var attacked_this_round : bool = false
+## ★ v7.22：圣伤——被修女圣者攻击的敌方，下回合所有减伤失效
+var holy_wound_rounds : int = 0
 var movement_after_attack : bool = false
 var previous_flip_h : bool = false
 
@@ -40,13 +48,10 @@ var facing_dir : Vector2i = Vector2i(1, 0)
 @onready var hp_bar_fill = $HPBar/Fill
 @onready var hp_bar_bg = $HPBar/Background
 @onready var abnormal_icons_root : Node2D = $AbnormalIcons
-@onready var burst_icon_node : TextureRect = $AbnormalIcons/BurstIcon   # 8bit_soulfire_icon.png（纯白，用 modulate 染白/橙）
-@onready var burst_number_node : Label = $AbnormalIcons/BurstNumber     # 差额数字
+@onready var status_icons : UnitStatusIcons = $AbnormalIcons/StatusIcons  # ★ v7.23：头顶图标统一管理器
 var _hp_bar_visible : bool = true
 var _abnormal_icon_nodes : Dictionary = {}   # type -> Label
-var _burst_icon_visible : bool = true           # ★ Tab 开关：闪电+差额数字是否显示（与血条同开关）
-var _burst_icon_should_show : bool = false      # 逻辑上是否该显示（存活且我方）
-const BURST_ICON_ORANGE : Color = Color(0.9098, 0.4902, 0.2667)  # #e87d44，纯白图标 modulate 用
+var _burst_icon_visible : bool = true           # ★ Tab 开关：头顶图标是否显示（与血条同开关）
 
 # ---- Buff（v4.6：减伤率） ----
 var buff_attack_percent : float = 0.0
@@ -233,46 +238,19 @@ func refresh_abnormal_icons() -> void:
 	refresh_burst_ready_icon()
 
 
-## ★ 我方单位头顶爆发态标记（8bit_soulfire_icon.png + 差额数字）：开局常显。
-##   v6.73：爆发是与技能无关的持续状态——魂火≥单位阈值即爆发态。
-##   爆发态 → 橙色闪电（无数字）；未达阈值 → 白色闪电 + 白色 N（N=还差多少魂火）。
-##   图标是纯白贴图，靠 modulate 染白/橙；数字走 Label 的 font_color。
+## ★ v7.23：头顶图标统一刷新——委托给 UnitStatusIcons 模块。
+##   魂火倒数、护甲/眩晕/隐藏/圣伤/蓄力图标的显隐、颜色、排列全由模块管理。
 func refresh_burst_ready_icon() -> void:
-	if not is_instance_valid(abnormal_icons_root):
-		return
-	var show_icon : bool = unit_stats != null and unit_stats.team_id == 0 and hit_points > 0
-	if not show_icon:
-		_burst_icon_should_show = false
-		if is_instance_valid(burst_icon_node): burst_icon_node.visible = false
-		if is_instance_valid(burst_number_node): burst_number_node.visible = false
-		return
-
-	# ★ v7.13：头顶 ↯N = 【该单位魂火技能激活差额】（技能消耗3/库内2 → 显示1），
-	#   与全队魂火爆发的阈值差额无关。已就绪(差额0)→橙闪电无数字；未就绪→白闪电+N；
-	#   无魂火技能的单位→隐藏整个标记（没有"技能激活"概念）。
-	var skill_lack : int = SoulFireManager.get_skill_lack(self)
-	var has_skill : bool = skill_lack >= 0
-	var skill_ready : bool = has_skill and skill_lack == 0
-	var show_mark : bool = has_skill and _burst_icon_visible
-
-	if is_instance_valid(burst_icon_node):
-		burst_icon_node.modulate = BURST_ICON_ORANGE if skill_ready else Color.WHITE
-		# 无数字时图标单独居中（数字存在时图标靠左、数字接右侧）
-		burst_icon_node.position = Vector2(6.0, 3.0) if skill_ready else Vector2(3.0, 3.0)
-		burst_icon_node.visible = show_mark
-	if is_instance_valid(burst_number_node):
-		burst_number_node.text = "" if skill_ready else str(skill_lack)
-		burst_number_node.add_theme_color_override("font_color", Color.WHITE)
-		burst_number_node.visible = show_mark and not skill_ready
-	_burst_icon_should_show = show_mark
+	if status_icons != null and is_instance_valid(status_icons):
+		status_icons.refresh(self, _burst_icon_visible)
 
 
-## Tab 开关：与血条同步显示/隐藏头顶闪电标记
+## Tab 开关：与血条同步显示/隐藏全部头顶图标
 func set_burst_icon_visible(v : bool) -> void:
 	_burst_icon_visible = v
-	var actual : bool = v and _burst_icon_should_show
-	if is_instance_valid(burst_icon_node): burst_icon_node.visible = actual
-	if is_instance_valid(burst_number_node): burst_number_node.visible = actual
+	if status_icons != null and is_instance_valid(status_icons):
+		status_icons.set_global_visible(v)
+
 
 
 func _resolve_sprite_path() -> String:

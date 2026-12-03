@@ -108,9 +108,8 @@ func _on_start_pressed():
 	SaveManager.auto_save()
 
 	_init_arena_state()
-	# ★ v6.13：选人后先像主线一样 roll 技能词条（单单位，1 次），
-	#   不再先进装备界面；装备只在战后防具 roll（ArmorRollUI）获取。
-	_show_opening_skill_roll()
+	# ★ v7.19：开局不再 roll 技能——单位魂火技能默认装备，选好单位直接进战斗。
+	_run_battle_loop()
 
 
 ## 开局单单位技能 roll：复用主线 SkillRollUI（注入 Arena 单位对象 + roll 1 次）

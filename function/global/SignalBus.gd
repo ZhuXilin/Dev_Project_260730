@@ -54,3 +54,6 @@ signal build_awakened(unit, school: String, new_level: int, color: Color)
 signal request_select_unit(unit)
 @warning_ignore("unused_signal")
 signal request_end_turn_confirm()
+@warning_ignore("unused_signal")
+## ★ v7.22：灰烬地块变化，通知战场同步 fire001.png 显示
+signal request_ash_tiles_changed()

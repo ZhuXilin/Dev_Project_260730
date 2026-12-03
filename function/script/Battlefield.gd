@@ -27,10 +27,12 @@ const BOSS_NODE_TYPE = MapNode.NodeType.BOSS
 @onready var soul_fire_bar : ProgressBar = $HUD/SoulFireHUD/SoulFireBar
 @onready var soul_fire_label : Label = $HUD/SoulFireHUD/SoulFireLabel
 
-# ★ v7.00：魂火条按占 MAX 百分比着色的缓存样式（<50%白 / ≥50%橙 / 满红）
+# ★ v7.28：魂火 HUD 两态配色——文字与 bar 共用同一口径，不写中文状态字，只用颜色表达。
+#   0 ~ <阈值 白（未爆发）/ ≥阈值 ~ max 橙（爆发）。
+const SF_COLOR_NORMAL : Color = Color.WHITE                   # 未爆发
+const SF_COLOR_BURST  : Color = Color(0.91, 0.49, 0.27, 1.0)  # 爆发橙
 var _sf_bar_style_normal : StyleBoxFlat = null
 var _sf_bar_style_burst : StyleBoxFlat = null
-var _sf_bar_style_full : StyleBoxFlat = null
 
 @onready var setting_panel : PanelContainer = $SettingBar/SettingPanel
 @onready var back_camp_btn : Button = $SettingBar/SettingPanel/SettingContainer/BackCampBtn
@@ -89,6 +91,7 @@ var _danger_indicators : Array[Node] = []
 var _cached_info_unit: Unit = null
 var _cached_info_cell: Vector2i = Vector2i(-999, -999)
 var _cached_info_has_orb: bool = false   ## 该格掉落物缓存，避免静止时 tooltip 不刷新
+var _ash_tile_layer : Node2D = null      ## ★ v7.22：灰烬地块图标层（fire001.png）
 
 var _terrain_info_panel : PanelContainer = null
 var _terrain_info_label : Label = null
@@ -152,6 +155,14 @@ func _ready():
 	if not SoulFireManager.soul_fire_changed.is_connected(_on_soul_fire_changed):
 		SoulFireManager.soul_fire_changed.connect(_on_soul_fire_changed)
 	_on_soul_fire_changed(SoulFireManager.current, SoulFireManager.get_max_carried())
+
+	# ★ v7.22：灰烬地块图标层（fire001.png 16×16，地形层z=-1与单位层z=1之间）
+	_ash_tile_layer = Node2D.new()
+	_ash_tile_layer.name = "AshTileLayer"
+	_ash_tile_layer.z_index = 0
+	add_child(_ash_tile_layer)
+	if not SignalBus.request_ash_tiles_changed.is_connected(_sync_ash_tile_visuals):
+		SignalBus.request_ash_tiles_changed.connect(_sync_ash_tile_visuals)
 
 	if victory_panel:
 		victory_panel.visible = false
@@ -927,6 +938,7 @@ func _on_player_movement_finished(unit: Unit):
 	_function_handler.clear_function_trigger(unit)
 	TurnManager.on_movement_finished(unit)
 	CombatManager.drop_ash_tile(unit)     # ★ v6.2 灰烬：离开的格子留下地块
+	CombatManager.drop_ash_land_tile(unit) # ★ v7.22 龙领主【灰烬之地】：占据过的格子留下延迟地块
 	CombatManager.trigger_ash_tile(unit)  # ★ v6.2 灰烬：踩中敌方地块受伤
 	if PositionManager.zoc_stop_on_enter() and PositionManager.is_zoc_cell(unit, unit.grid_cell):
 		SignalBus.request_hint_override.emit(PositionManager.zoc_hint(), 1.0)  # ★ v6.68 ZOC
@@ -939,6 +951,7 @@ func _on_ai_movement_finished(unit: Unit):
 	_function_handler.clear_function_trigger(unit)
 	TurnManager.on_ai_movement_finished(unit)
 	CombatManager.drop_ash_tile(unit)
+	CombatManager.drop_ash_land_tile(unit)  # ★ v7.22 龙领主【灰烬之地】
 	CombatManager.trigger_ash_tile(unit)
 	if PositionManager.zoc_stop_on_enter() and PositionManager.is_zoc_cell(unit, unit.grid_cell):
 		SignalBus.request_hint_override.emit(PositionManager.zoc_hint(), 1.0)  # ★ v6.68 ZOC
@@ -1614,38 +1627,41 @@ func _on_request_hide_setting():
 		PanelRevealer.hide_panel(setting_menu_panel)
 
 
+## ★ v7.22：同步灰烬地块图标——fire001.png(16×16)，地形层上方/单位层下方。
+func _sync_ash_tile_visuals() -> void:
+	if _ash_tile_layer == null or not is_instance_valid(_ash_tile_layer): return
+	for child in _ash_tile_layer.get_children():
+		child.queue_free()
+	var tex : Texture2D = load("res://content/images/effect/fire001.png")
+	if tex == null: return
+	for cell in CombatManager.ash_tiles.keys():
+		var sprite := Sprite2D.new()
+		sprite.texture = tex
+		sprite.centered = false
+		sprite.position = grid_to_world(cell)
+		_ash_tile_layer.add_child(sprite)
+
+
 func _on_soul_fire_changed(current: int, max_carried: int):
+	# ★ v7.28：文字与 bar 统一判定——纯粹按是否爆发分两态，0 也是未爆发白。
+	var is_burst : bool = SoulFireManager.is_bursting()
 	if soul_fire_bar and is_instance_valid(soul_fire_bar):
 		soul_fire_bar.max_value = max_carried
 		soul_fire_bar.value = current
-		# ★ v7.00：魂火条按占 MAX 百分比着色——<50% 白 / ≥50% 橙 / 满红。
-		#   纯团队魂火池的显示口径，与单位爆发阈值、技能魂火消耗无关。
 		var bar_style : StyleBoxFlat
-		if current >= max_carried and max_carried > 0:
-			if _sf_bar_style_full == null:
-				_sf_bar_style_full = _make_soul_fire_bar_style(Color(0.95, 0.25, 0.25, 1.0))
-			bar_style = _sf_bar_style_full
-		elif SoulFireManager.is_bursting():
+		if is_burst:
 			if _sf_bar_style_burst == null:
-				_sf_bar_style_burst = _make_soul_fire_bar_style(Color(0.91, 0.49, 0.27, 1.0))
+				_sf_bar_style_burst = _make_soul_fire_bar_style(SF_COLOR_BURST)
 			bar_style = _sf_bar_style_burst
 		else:
 			if _sf_bar_style_normal == null:
-				_sf_bar_style_normal = _make_soul_fire_bar_style(Color.WHITE)
+				_sf_bar_style_normal = _make_soul_fire_bar_style(SF_COLOR_NORMAL)
 			bar_style = _sf_bar_style_normal
 		soul_fire_bar.add_theme_stylebox_override("fill", bar_style)
 	if soul_fire_label and is_instance_valid(soul_fire_label):
 		soul_fire_label.text = "%d/%d" % [current, max_carried]
-		# ★ v5.17：归零不再单独成态，改为 HUD「熄」标记 + 醒目色
-		if SoulFireManager.is_exhausted():
-			soul_fire_label.text += " 熄"
-			soul_fire_label.modulate = Color(0.95, 0.45, 0.45, 1.0)
-			return
-		# ★ v6.62z：两态——燃烧红 / 正常白；归零已在上方标「熄」，不再有枯竭色
-		if SoulFireManager.get_state() == SoulFireManager.State.BURNING:
-			soul_fire_label.modulate = Color(1.0, 0.302, 0.302, 1.0)
-		else:
-			soul_fire_label.modulate = Color.WHITE
+		# 不叠加任何中文状态字；用 font_color override 而非 modulate——后者可能被 theme/父节点叠加成白色。
+		soul_fire_label.add_theme_color_override("font_color", SF_COLOR_BURST if is_burst else SF_COLOR_NORMAL)
 
 	# ★ v7.14：魂火数量一变化就刷新当前单位信息面板——
 	#   爆发行颜色(橙/灰)、技能行可用性(魂火够不够)、属性爆发+N 都依赖魂火，必须实时更新。

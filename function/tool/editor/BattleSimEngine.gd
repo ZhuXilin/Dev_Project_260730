@@ -2,9 +2,7 @@ class_name BattleSimEngine
 extends RefCounted
 
 const QUALITY_MULT : Dictionary = {"common":1.0,"rare":1.25,"epic":1.5,"legendary":1.8}
-const CRIT_QUALITY_BONUS : Dictionary = {"common":0.0,"rare":0.03,"epic":0.05,"legendary":0.08}
-const CRIT_BASE_CHANCE : float = 0.05
-const CRIT_PER_DEXTERITY : float = 0.005
+# ★ v7.17：裸暴击常量(CRIT_QUALITY_BONUS/CRIT_BASE_CHANCE/CRIT_PER_DEXTERITY)已删——暴击只来自 crit天赋/必暴技能。
 const CRIT_DAMAGE_MULT : float = 1.5
 # ★ v6.76：与 combat_config.json 对齐（减伤上限 / 保底比例），模拟器与实战同一口径
 const REDUCTION_CAP : float = 0.75
@@ -215,11 +213,9 @@ func _do_attack(atk : UnitData, dfd : UnitData, is_counter : bool):
 		is_crit = true
 		_add("  [color=yellow]暴击词条！倍率 %.1f[/color]" % crit_mult)
 	else:
-		var crit_chance : float = CRIT_BASE_CHANCE + atk.get_effective_attr("dexterity") * CRIT_PER_DEXTERITY
-		# ★ v5.1：武器品质从内联字段读
-		if atk.weapon_name != "": crit_chance += CRIT_QUALITY_BONUS.get(atk.weapon_quality, 0.0)
-		if randf() < crit_chance:
-			is_crit = true
+		# ★ v7.17：裸暴击(基础5%+敏捷+品质)已移除，与正式战场统一。
+		#   模拟器单位无 armor_slots，不支持 crit_chance 词条；暴击只来自 crit 天赋(上方分支)/必暴技能。
+		pass
 
 	if is_crit:
 		dmg = int(dmg * crit_mult)

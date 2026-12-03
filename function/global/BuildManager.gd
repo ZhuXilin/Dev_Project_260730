@@ -151,8 +151,8 @@ func reset_unit_build(unit: UnitData) -> void:
 	unit.mechanisms = {}
 	unit.max_armor_slots = get_mechanism_slots(unit.unit_name)
 	unit.basic_enhancements = []   # ★ v6.71：清空上一轮的普攻强化模板
-	# ★ v6.71：第 1 格常驻单位的「基础魂火技能」（特质层，不可被配装移除、可被 roll 强化/替换）。
-	#   第 2 格仍由转职（advanced_talent_inst）承载。基础技能来自 unit_data.json.base_soul_skill。
+	# ★ v7.19：第 1 格 = 单位固定魂火技能词条（默认装备）；第 2 格 = 默认被动天赋。
+	#   roll 已取消，技能槽不再被替换。
 	unit.talent_slots = []
 	if unit.base_soul_skill != "" and TalentManager.get_talent_data(unit.base_soul_skill) != null:
 		var base_inst := TalentInstance.new()
@@ -160,12 +160,24 @@ func reset_unit_build(unit: UnitData) -> void:
 		base_inst.is_active = true
 		base_inst.is_ready = true
 		base_inst.is_base = true
-		base_inst.locked = false   # 基础技能可被引擎/roll 替换，但配装 UI 不允许手改（is_base 拦截）
+		base_inst.locked = true   # 固定技能，配装 UI 也不允许手改
 		unit.talent_slots.append(base_inst)
 	else:
-		# 无基础技能配置（敌方/旧档）→ 留空，走旧的 roll 落位
 		unit.talent_slots.append(null)
-	unit.max_talent_slots = 1
+	# 第 2 格：单位默认被动天赋（crit/block/parry 等）
+	var udict := UnitDataManager.get_unit_data(unit.unit_name)
+	var defaults : Array = udict.get("default_talents", []) if udict else []
+	for tid in defaults:
+		if str(tid) == unit.base_soul_skill: continue
+		var p_inst := TalentInstance.new()
+		p_inst.talent_id = str(tid)
+		p_inst.is_active = true
+		p_inst.is_ready = false  # 被动靠 accumulate 充能
+		unit.talent_slots.append(p_inst)
+		break
+	while unit.talent_slots.size() < 2:
+		unit.talent_slots.append(null)
+	unit.max_talent_slots = 2
 
 
 func get_quality_cap(quality: String) -> int:
@@ -861,6 +873,8 @@ func _find_party_unit(unit_key: String) -> UnitData:
 ## ★ v6.71：该单位是否还能接受一次 roll 落位。
 ##   开局 slot0 是基础技能（可替换）；一旦落过 roll（soul_skill 替换 或 basic_attack 强化）
 ##   就不再接受第二次。basic_attack 不占 slot0，但用 basic_enhancements 标记"已 roll 过"。
+## ★ v7.19：名字沿用历史，实际语义 = "该单位本次 roll 机会是否未用"。
+##   roll 已不再替换技能位（只加普攻强化），故判断依据改为 basic_enhancements 是否为空。
 func is_skill_slot_replaceable(unit: UnitData) -> bool:
 	if unit == null:
 		return false
@@ -1068,36 +1082,15 @@ func can_place_skill(unit: UnitData, talent_id: String) -> bool:
 	return is_skill_slot_replaceable(unit)
 
 
-## 把 roll 到的技能按锚点落到单位：
-##   soul_skill   → 替换第 1 格基础魂火技能（技能按钮内容）
-##   basic_attack → 记入 basic_enhancements（普攻被动强化，不占按钮）
-##   both         → 两者都做
+## ★ v7.19：把 roll 到的技能落到单位——【只给普攻强化/被动，不再替换固定魂火技能】。
+##   单位魂火技能(base_soul_skill)现在是固定的（剑舞/陨石球/狙击…），
+##   开局 roll 出的技能无论原锚点是 soul_skill/basic_attack/both，一律只记入
+##   basic_enhancements（普攻被动强化），不写 talent_slots[0]。
 func place_skill(unit: UnitData, talent_id: String) -> bool:
 	if not can_place_skill(unit, talent_id):
 		return false
-	var tdata := TalentManager.get_talent_data(talent_id)
-	var anchor : String = tdata.get_anchor() if tdata else "soul_skill"
-	if anchor == "":
-		anchor = "soul_skill"
-	# 普攻强化：记入被动增强列表，不写技能位
-	if anchor == "basic_attack":
-		if not unit.basic_enhancements.has(talent_id):
-			unit.basic_enhancements.append(talent_id)
-		return true
-	# soul_skill / both：写第 1 格技能位（替换基础技能）
-	var inst := TalentInstance.new()
-	inst.talent_id = talent_id
-	inst.is_active = true
-	inst.locked = true   # ★ roll 技能选定离手
-	if tdata and tdata.is_active_skill:
-		inst.is_ready = true
-	inst.roll_anchor = anchor
-	inst.is_base = false
-	while unit.talent_slots.size() < 1:
-		unit.talent_slots.append(null)
-	unit.talent_slots[0] = inst
-	# both：额外再加一份普攻强化
-	if anchor == "both" and not unit.basic_enhancements.has(talent_id):
+	# 所有锚点统一：只记入被动增强列表，基础魂火技能槽保持固定不变
+	if not unit.basic_enhancements.has(talent_id):
 		unit.basic_enhancements.append(talent_id)
 	return true
 
