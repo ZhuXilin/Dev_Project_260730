@@ -211,18 +211,6 @@
   "axeman": {
 	"advanced_branches": [
 	  {
-		"description": "血战不休，攻击吸血",
-		"flavor": "血已沸腾，唯有杀戮能平。",
-		"granted_talent": "pass_crush",
-		"id": "axeman_berserker",
-		"name": "狂战士",
-		"sprite_frames_path": "res://content/images/characters/unit_pirate_frames.tres",
-		"stat_bonus": {
-		  "max_hp": 6,
-		  "strength": 3
-		}
-	  },
-	  {
 		"description": "灰烬形态，暴击即回魂火",
 		"flavor": "斧过之处，只剩灰烬。",
 		"granted_talent": "pass_stockpile",
@@ -266,7 +254,7 @@
 	"core_trait": "charge",
 	"default_armors": [],
 	"default_talents": [],
-	"description": "狂战士，高攻击力但命中率低，适合破甲。",
+	"description": "斧手，高攻击力但命中率低，适合破甲。",
 	"dexterity": 4,
 	"display_name": "格伦",
 	"exp": 25,
@@ -1166,19 +1154,6 @@
   },
   "swordsman": {
 	"advanced_branches": [
-	  {
-		"description": "烈焰形态，攻击 +50%，每次攻击消耗 1 魂火",
-		"flavor": "血已沸腾，唯有杀戮能平。",
-		"granted_talent": "pass_execute",
-		"id": "swordsman_berserker",
-		"name": "狂战士",
-		"sprite_frames_path": "res://content/images/characters/unit_berserker_frames.tres",
-		"stat_bonus": {
-		  "dexterity": 1,
-		  "max_hp": 5,
-		  "strength": 5
-		}
-	  },
 	  {
 		"description": "守护形态，嘲讽 + 护盾，受击 30% 回 1 魂火",
 		"flavor": "我的盾，就是同伴的墙。",

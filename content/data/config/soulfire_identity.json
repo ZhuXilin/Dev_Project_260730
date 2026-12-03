@@ -111,12 +111,6 @@
       "tint": "#D4AC0D",
       "burst_trait": {},
       "zoc": true
-    },
-    "swordsman_berserker": {
-      "name": "狂战士",
-      "hud_icon": "风",
-      "tint": "#1ABC9C",
-      "burst_trait": {}
     }
   },
   "common_base": {

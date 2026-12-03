@@ -26,12 +26,15 @@ var _max_conversions : int = 1
 var _converted_count : int = 0
 
 var _is_chapel_mode : bool = false
+## ★ v7.29：boss 奖励英灵殿不显示献祭按钮（奖励界面只给正向选项）；地图节点/竞技场保持显示。
+var _show_sacrifice_button : bool = true
 
 # ============================================================
 #  上下文设置
 # ============================================================
 func setup_arena(arena_node, unit_data) -> void:
 	_mode = "arena"
+	_show_sacrifice_button = true
 	_arena_ref = arena_node
 	_custom_party = [unit_data] if unit_data else []
 	_max_conversions = 1
@@ -40,12 +43,15 @@ func setup_arena(arena_node, unit_data) -> void:
 		_rebuild()
 
 
-func setup_map(max_conversions: int = 1) -> void:
+func setup_map(max_conversions: int = 1, show_sacrifice: bool = false) -> void:
 	_mode = "map"
 	_arena_ref = null
 	_custom_party = []
 	_max_conversions = max_conversions
 	_converted_count = 0
+	# ★ v7.29：setup_map 专用于打完 boss 的奖励英灵殿，默认关闭献祭按钮。
+	#   地图节点走 setup_as_chapel()、竞技场走 setup_arena()，两者不受影响。
+	_show_sacrifice_button = show_sacrifice
 	if is_node_ready():
 		_rebuild()
 
@@ -93,6 +99,7 @@ func _ready():
 
 func setup_as_chapel():
 	_is_chapel_mode = true
+	_show_sacrifice_button = true
 	if is_node_ready():
 		# 修改顶部提示语
 		if hint_label:
@@ -246,9 +253,13 @@ func _build_unit_row():
 		var card_ctrl : PanelContainer = _build_unit_card(i)
 		card_ctrl.custom_minimum_size = Vector2(118, 0)  # 三卡并排需适配 400px 视口
 		wrapper.add_child(card_ctrl)
-		var sac_btn := Button.new()
 		var unit : UnitData = party[i]
 		if unit == null: continue
+		# ★ v7.29：boss 奖励英灵殿不展示献祭按钮；阵亡单位仍保留「复活」入口。
+		if not _show_sacrifice_button and not unit.is_dead:
+			unit_row.add_child(wrapper)
+			continue
+		var sac_btn := Button.new()
 		# 献祭按钮与卡片等宽，紧随卡片下方
 		sac_btn.custom_minimum_size = Vector2(118, 24)
 		sac_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL

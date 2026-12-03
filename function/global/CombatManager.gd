@@ -683,7 +683,8 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 		CombatHeal.apply(attacker, int(damage * pct))
 		TalentManager.reset_talent(attacker, "lifesteal")
 
-	# ★ v7.22：狂战士【击溃】——普攻25%几率使敌方受击单位眩晕一回合（仅普攻）
+	# ★ v7.22：【击溃】——普攻25%几率使敌方受击单位眩晕一回合（仅普攻）
+	#   v7.29：原挂载狂战士分支已删除，pass_crush 词条保留供后续单位复用。
 	if not has_skill and _is_alive(defender) and TalentManager.has_passive(attacker, "pass_crush"):
 		var cp : Dictionary = TalentManager.get_passive_params(attacker, "pass_crush")
 		if randf() < float(cp.get("crush_chance", 0.25)):

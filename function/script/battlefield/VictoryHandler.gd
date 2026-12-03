@@ -479,7 +479,7 @@ func on_map_victory_continue() -> void:
 			if hero_shrine_scene:
 				var hero_shrine = hero_shrine_scene.instantiate()
 				_bf.add_child(hero_shrine)
-				hero_shrine.setup_map(1)
+				hero_shrine.setup_map(1, false)   # ★ v7.29：boss 奖励英灵殿不显示献祭按钮
 				await hero_shrine.closed
 				print("英灵殿关闭")
 			else:
