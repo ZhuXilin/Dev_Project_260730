@@ -117,6 +117,24 @@ func is_bursting(_unit_name: String = "", _advanced_class: String = "") -> bool:
 	return get_ratio() >= get_burst_threshold_ratio()
 
 
+## ★ v7.33：魂火是【我方专属】资源——敌方单位不持有魂火，任何爆发增益都不得作用于敌方。
+##   全队爆发状态仍由 is_bursting() 表达，但增益消费必须走本入口：强制 team_id == 0。
+##   obj 可传 Unit / UnitData / UnitStats（鸭子类型读 unit_stats.team_id 或 team_id）；
+##   team_id 缺失或非 0 一律按未爆发处理。HUD / 日志等全局展示仍直接读 is_bursting()。
+func is_unit_bursting(obj) -> bool:
+	if obj == null:
+		return false
+	var team_val = null
+	var us = obj.get("unit_stats")
+	if us != null:
+		team_val = us.get("team_id")
+	else:
+		team_val = obj.get("team_id")
+	if team_val == null or int(team_val) != 0:
+		return false
+	return is_bursting()
+
+
 ## ★ v7.02：距离全队爆发（阈值）还差多少魂火——供头顶 ↯N 标记显示。
 func get_burst_lack() -> int:
 	var need : int = int(ceilf(float(maxi(1, get_max_carried())) * get_burst_threshold_ratio()))

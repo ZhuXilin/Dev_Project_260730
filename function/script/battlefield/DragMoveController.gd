@@ -803,8 +803,8 @@ func _show_attack_menu(attacker: Unit, target: Unit, _is_after_move: bool) -> vo
 
 	# ★ v6.73：魂火爆发改为持续状态——魂火≥单位阈值即爆发态，普攻获增益。
 	#   主动技能照常释放、不触发爆发；爆发态只加成普攻。
-	var will_burst : bool = SoulFireManager.is_bursting(
-		attacker.unit_stats.unit_name, attacker.unit_stats.advanced_class)
+	# ★ v7.33：魂火是我方专属资源，预览同样只对持有魂火的我方单位显示爆发增益。
+	var will_burst : bool = SoulFireManager.is_unit_bursting(attacker)
 
 	# ★ v6.71：Build 觉醒技已删除，技能位不再被觉醒顶替。
 

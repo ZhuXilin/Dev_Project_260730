@@ -789,10 +789,12 @@ func consume_move(cost: int):
 
 func can_move() -> bool:
 	# ★ v6.72h-P0：燃烧态「攻击后再移动1格」（身份 move_after_attack）。
-	#   v7.29：原挂载的狂战士身份已删除；此通用钩子保留供后续身份配置复用。
+	#   v7.29/v7.32：原挂载的剑士狂战士身份已删除；v7.32 恢复的斧手狂战士 burst_trait 为空、不带此字段。
+	#   此通用钩子保留供后续身份配置复用（当前无任何身份挂载 move_after_attack）。
 	#   攻击后 has_attacked=true 通常锁移动；身份加成时放行一次，用 meta 防重复。
 	if has_attacked and can_act_this_turn and remaining_move > 0:
-		if SoulFireManager.get_state() == SoulFireManager.State.BURNING and unit_stats != null:
+		# ★ v7.33：魂火是我方专属资源，敌方单位不触发燃烧态位移增益。
+		if unit_stats != null and SoulFireManager.is_unit_bursting(self):
 			var bt: Dictionary = SoulFireIdentity.get_burn_trait(unit_stats.unit_name, unit_stats.advanced_class)
 			var after: int = int(bt.get("move_after_attack", 0))
 			if after > 0 and not get_meta("burn_move_after_used", false):

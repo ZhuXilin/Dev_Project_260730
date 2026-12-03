@@ -410,8 +410,8 @@ func _decide_healer_action(unit: Unit):
 	var self_loss : int = unit.unit_stats.max_hp - unit.hit_points
 	var self_danger : int = _evaluate_self_danger(unit)
 
-	var sf_state : int = SoulFireManager.get_state()
-	var is_burning : bool = (sf_state == SoulFireManager.State.BURNING)
+	# ★ v7.33：魂火是我方专属资源，敌方 AI 不吃燃烧/爆发增益。
+	var is_burning : bool = SoulFireManager.is_unit_bursting(unit)
 	# ★ v6.62z：删除枯竭态——归零只是无燃烧增益，不给 AI 额外的"低魂火更保守"行为。
 	var danger_tolerance : int = 0
 
@@ -609,7 +609,7 @@ func _evaluate_attack(unit: Unit, allow_healer: bool = false):
 ##   撞墙/撞友军：被推者吃 50% 主伤害+眩晕；撞敌方单位：对方吃 50% 主伤害。
 func _knockback_position_bonus(unit: Unit, target: Unit) -> int:
 	# ★ v7.31：击退只在「爆发态普攻」触发（爆发增益只作用于普攻），AI 预判同步该口径。
-	if not SoulFireManager.is_bursting(unit.unit_stats.unit_name, unit.unit_stats.advanced_class):
+	if not SoulFireManager.is_unit_bursting(unit):
 		return 0
 	var trait_d: Dictionary = SoulFireIdentity.get_burst_trait(unit.unit_stats.unit_name, unit.unit_stats.advanced_class)
 	var kb: int = int(trait_d.get("knockback", 0))

@@ -30,7 +30,7 @@ color = Color(0, 0.36019146, 0.7086734, 1)
 
 [node name="AbnormalIcons" type="Node2D" parent="."]
 z_index = 11
-position = Vector2(-9, -21)
+position = Vector2(-6, -21)
 
 [node name="StatusIcons" type="Node2D" parent="AbnormalIcons"]
 script = ExtResource("11_statusicons")

@@ -229,7 +229,8 @@ func calculate_reduction(defender, is_magic: bool, current_hp: int = -1, opts: D
 		guard_self_bonus = _num(defender.get("guard_self_dr"))
 
 	var soulfire_bonus : float = 0.0
-	if use_soulfire and SoulFireManager.get_state() == SoulFireManager.State.BURNING:
+	# ★ v7.33：魂火是我方专属资源，敌方不吃魂火——减伤增益只在我方单位身上生效。
+	if use_soulfire and SoulFireManager.is_unit_bursting(defender):
 		var uname : String = ""
 		var aclass : String = ""
 		var us = defender.get("unit_stats")
@@ -313,7 +314,7 @@ func calculate_damage(attacker: Unit, defender: Unit, is_normal_attack: bool = t
 	# ★ v7.31：爆发态单位专属伤害倍率（斧手 ×1.25）——严格只作用于普攻。
 	#   is_normal_attack 由调用方传入：execute_attack 传 not has_skill，技能传 false，
 	#   技能伤害只吃技能自身 damage_mult，不再叠加身份爆发倍率。
-	if is_normal_attack and SoulFireManager.is_bursting(s.unit_name, s.advanced_class):
+	if is_normal_attack and SoulFireManager.is_unit_bursting(attacker):
 		var bt : Dictionary = SoulFireIdentity.get_burst_trait(s.unit_name, s.advanced_class)
 		var dm : float = float(bt.get("damage_mult", 1.0))
 		if dm > 1.0:
@@ -456,8 +457,8 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 	#   爆发态只作用于【普攻】：普攻获得固定倍率 + 单位/转职 burst_trait 特效。
 	#   主动技能照常释放（照常扣 cost），不再触发爆发、不叠加 burst_trait。
 	#   旧入口 soul_fire_burst 视为普攻爆发，兼容保留。
-	var is_soul_fire_burst : bool = SoulFireManager.is_bursting(
-		attacker.unit_stats.unit_name, attacker.unit_stats.advanced_class)
+	# ★ v7.33：爆发只对持有魂火的我方单位生效；敌方单位一律按未爆发处理。
+	var is_soul_fire_burst : bool = SoulFireManager.is_unit_bursting(attacker)
 	if forced_skill_id == "soul_fire_burst":
 		forced_skill_id = ""
 
@@ -489,8 +490,7 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 					active_skill_id = ""
 					active_skill_data = null
 					has_skill = false
-					is_soul_fire_burst = SoulFireManager.is_bursting(
-						attacker.unit_stats.unit_name, attacker.unit_stats.advanced_class)
+					is_soul_fire_burst = SoulFireManager.is_unit_bursting(attacker)
 
 	# ★ 攻击上下文：标记本次是否为主动技能攻击，供 _on_kill 等子流程判定
 	#   ★ v7.16：修正——必须在 has_skill 赋值之后设置（之前放在前面导致永远是 false）。
@@ -688,7 +688,7 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 		TalentManager.reset_talent(attacker, "lifesteal")
 
 	# ★ v7.22：【击溃】——普攻25%几率使敌方受击单位眩晕一回合（仅普攻）
-	#   v7.29：原挂载狂战士分支已删除，pass_crush 词条保留供后续单位复用。
+	#   v7.32：剑士狂战士已删除；斧手狂战士（axeman_berserker）恢复挂载本词条，仅此分支使用。
 	if not has_skill and _is_alive(defender) and TalentManager.has_passive(attacker, "pass_crush"):
 		var cp : Dictionary = TalentManager.get_passive_params(attacker, "pass_crush")
 		if randf() < float(cp.get("crush_chance", 0.25)):
@@ -740,7 +740,7 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 		if TalentManager.is_talent_ready(attacker, "double_attack"):
 			extra_hits += 1  # 二次攻击天赋
 			TalentManager.reset_talent(attacker, "double_attack")
-		if SoulFireManager.is_bursting(attacker.unit_stats.unit_name, attacker.unit_stats.advanced_class):
+		if SoulFireManager.is_unit_bursting(attacker):
 			var bt_extra : Dictionary = SoulFireIdentity.get_burst_trait(
 				attacker.unit_stats.unit_name, attacker.unit_stats.advanced_class)
 			extra_hits += maxi(0, int(bt_extra.get("extra_hits", 0)))
@@ -822,8 +822,8 @@ func _execute_heal(attacker: Unit, defender: Unit, forced_skill_id: String = "")
 		return false
 
 	var total_heal : int = get_expected_heal_amount(attacker, defender)
-	# ★ v6.64：牧师燃烧态身份增益——治疗量 +30%
-	if SoulFireManager.get_state() == SoulFireManager.State.BURNING:
+	# ★ v6.64：牧师燃烧态身份增益——治疗量 +30%（v7.33：只对我方生效）
+	if SoulFireManager.is_unit_bursting(attacker):
 		var bt : Dictionary = SoulFireIdentity.get_burn_trait(attacker.unit_stats.unit_name, attacker.unit_stats.advanced_class)
 		total_heal = int(total_heal * (1.0 + float(bt.get("heal_bonus", 0.0))))
 		# 治疗时给目标回魂火（牧师魂火引擎）
@@ -842,8 +842,7 @@ func _execute_heal(attacker: Unit, defender: Unit, forced_skill_id: String = "")
 
 	# ★ v7.07：爆发态普攻治疗——全局 ×1.3 倍率已删除，只保留 burst_trait 特效（团队治疗/净化/回魂火）。
 	#   主动技能治疗照常释放，不触发爆发。
-	if forced_skill_id == "" and SoulFireManager.is_bursting(
-			attacker.unit_stats.unit_name, attacker.unit_stats.advanced_class):
+	if forced_skill_id == "" and SoulFireManager.is_unit_bursting(attacker):
 		var heal_bt : Dictionary = SoulFireIdentity.get_burst_trait(
 			attacker.unit_stats.unit_name, attacker.unit_stats.advanced_class)
 		if not heal_bt.is_empty():
@@ -1013,8 +1012,8 @@ func _on_kill(attacker: Unit, _defender: Unit) -> bool:
 		TalentManager.reset_talent(attacker, "cleave")
 		cleave_triggered = true
 	# ★ v6.79：爆发身份「斩杀回魂火」（soulfire_gain_on_kill）——爆发态击杀时回魂火，非伤害型身份特效。
-	#   只在击杀时触发、不随每次普攻回，避免魂火无限膨胀。
-	if SoulFireManager.is_bursting(attacker.unit_stats.unit_name, attacker.unit_stats.advanced_class):
+	#   只在击杀时触发、不随每次普攻回，避免魂火无限膨胀；敌方击杀不会给我方回魂火（v7.33）。
+	if SoulFireManager.is_unit_bursting(attacker):
 		var sf_kill_gain : int = int(SoulFireIdentity.get_burst_trait(
 			attacker.unit_stats.unit_name, attacker.unit_stats.advanced_class).get("soulfire_gain_on_kill", 0))
 		if sf_kill_gain > 0:
@@ -1145,6 +1144,8 @@ func _apply_burning_splash(attacker : Unit, center : Unit, base_damage : int, pe
 ##   沿攻击者→目标的主轴方向，对目标身后第 1..N 格的第一个敌人追加伤害。
 func _apply_burning_pierce(attacker: Unit, target: Unit, base_damage: int) -> void:
 	if not is_instance_valid(attacker) or not is_instance_valid(target):
+		return
+	if not SoulFireManager.is_unit_bursting(attacker):
 		return
 	var bt : Dictionary = SoulFireIdentity.get_burn_trait(attacker.unit_stats.unit_name, attacker.unit_stats.advanced_class)
 	var pierce_n : int = maxi(0, int(bt.get("pierce_targets", 0)))
@@ -1280,6 +1281,8 @@ func _apply_burst_trait_effects(attacker: Unit, defender: Unit, _base_damage: in
 
 ## ★ v7.16：技能特殊效果统一处理——AOE(十字5/九宫9)、直线三格、物法双伤。
 ##   base_damage 是已含技能 damage_mult 的主伤害，范围内每格伤害一致。
+##   ★ v7.34：跳字统一由 _apply_damage_with_effects 内部发出；此处调用方不再手动 emit，
+##   否则同一目标会双跳字（两个单位合计三次）。
 func _apply_skill_special_effects(attacker: Unit, target: Unit, base_damage: int, sep: Dictionary) -> void:
 	# ---- 物法双伤（陨石球）：物理主伤害已结算，这里追加一次魔法伤害 ----
 	if bool(sep.get("dual_damage", false)):
@@ -1289,7 +1292,6 @@ func _apply_skill_special_effects(attacker: Unit, target: Unit, base_damage: int
 		var magic_dmg : int = maxi(1, int(float(magic_atk) * mm))
 		await get_tree().create_timer(EXTRA_HIT_DELAY, true, false, true).timeout
 		if _is_alive(attacker) and _is_alive(target):
-			SignalBus.request_damage_popup.emit(target.global_position, magic_dmg, false, false, false)
 			var mdead = _apply_damage_with_effects(target, magic_dmg, attacker, false, false)
 			await _wait_dialogue()
 			if mdead:
@@ -1307,7 +1309,6 @@ func _apply_skill_special_effects(attacker: Unit, target: Unit, base_damage: int
 				continue
 			await get_tree().create_timer(EXTRA_HIT_DELAY, true, false, true).timeout
 			if not _is_alive(attacker): break
-			SignalBus.request_damage_popup.emit(u.global_position, base_damage, false, false, false)
 			var dead = _apply_damage_with_effects(u, base_damage, attacker, false, false)
 			await _wait_dialogue()
 			if attacker.unit_stats.team_id == 0 and not dead:
@@ -1326,7 +1327,6 @@ func _apply_skill_special_effects(attacker: Unit, target: Unit, base_damage: int
 			if u.unit_stats.team_id == attacker.unit_stats.team_id: continue
 			await get_tree().create_timer(EXTRA_HIT_DELAY, true, false, true).timeout
 			if not _is_alive(attacker): break
-			SignalBus.request_damage_popup.emit(u.global_position, base_damage, false, false, false)
 			var dead = _apply_damage_with_effects(u, base_damage, attacker, false, false)
 			await _wait_dialogue()
 			if attacker.unit_stats.team_id == 0 and not dead:
@@ -1349,7 +1349,6 @@ func _apply_passive_aoe(attacker: Unit, center: Unit, base_damage: int) -> void:
 			continue
 		await get_tree().create_timer(EXTRA_HIT_DELAY, true, false, true).timeout
 		if not _is_alive(attacker): break
-		SignalBus.request_damage_popup.emit(u.global_position, base_damage, false, false, false)
 		var dead = _apply_damage_with_effects(u, base_damage, attacker, false, false)
 		await _wait_dialogue()
 		if attacker.unit_stats.team_id == 0 and not dead:
@@ -1898,7 +1897,7 @@ func get_expected_heal_preview(attacker: Unit, defender: Unit) -> int:
 	if not is_instance_valid(attacker) or not is_instance_valid(defender):
 		return 0
 	var total : int = get_expected_heal_amount(attacker, defender)
-	if SoulFireManager.get_state() == SoulFireManager.State.BURNING:
+	if SoulFireManager.is_unit_bursting(attacker):
 		var bt : Dictionary = SoulFireIdentity.get_burn_trait(
 			attacker.unit_stats.unit_name, attacker.unit_stats.advanced_class)
 		total = int(total * (1.0 + float(bt.get("heal_bonus", 0.0))))

@@ -2,7 +2,7 @@
   "archer": {
 	"advanced_branches": [
 	  {
-		"description": "一击必中，二次攻击",
+		"description": "远距狙击，距离越远伤害越高",
 		"flavor": "风，停了。",
 		"granted_talent": "pass_snipe",
 		"id": "archer_sniper",
@@ -14,7 +14,7 @@
 		}
 	  },
 	  {
-		"description": "追击残敌，连续击杀",
+		"description": "静止隐匿，规避单体攻击",
 		"flavor": "猎人与猎物，只有一步之差。",
 		"granted_talent": "pass_hide",
 		"id": "archer_hunter",
@@ -105,7 +105,7 @@
   "armored": {
 	"advanced_branches": [
 	  {
-		"description": "神盾铁壁，反弹一切",
+		"description": "披甲据守，物理减伤 +25%",
 		"flavor": "我的盾，就是神的旨意。",
 		"granted_talent": "pass_armor",
 		"id": "armored_paladin",
@@ -118,7 +118,7 @@
 		}
 	  },
 	  {
-		"description": "烈焰附身，攻守兼备",
+		"description": "受击反击，回敬半数普攻伤害",
 		"flavor": "熔炉之中，我成为火。",
 		"granted_talent": "pass_counter",
 		"id": "armored_flamebearer",
@@ -211,7 +211,19 @@
   "axeman": {
 	"advanced_branches": [
 	  {
-		"description": "灰烬形态，暴击即回魂火",
+		"description": "击溃强敌，普攻 25% 概率眩晕目标 1 回合",
+		"flavor": "血已沸腾，唯有杀戮能平。",
+		"granted_talent": "pass_crush",
+		"id": "axeman_berserker",
+		"name": "狂战士",
+		"sprite_frames_path": "res://content/images/characters/unit_pirate_frames.tres",
+		"stat_bonus": {
+		  "max_hp": 6,
+		  "strength": 3
+		}
+	  },
+	  {
+		"description": "蓄势一击，静置后普攻 ×1.5",
 		"flavor": "斧过之处，只剩灰烬。",
 		"granted_talent": "pass_stockpile",
 		"id": "axeman_ashcleaver",
@@ -609,7 +621,7 @@
   "cleric": {
 	"advanced_branches": [
 	  {
-		"description": "神恩眷顾，治疗强化",
+		"description": "圣伤破甲，敌方减伤失效",
 		"flavor": "以我血肉，换你重生。",
 		"granted_talent": "pass_holy_wound",
 		"id": "cleric_saint",
@@ -622,7 +634,7 @@
 		}
 	  },
 	  {
-		"description": "护盾加身，队友减伤",
+		"description": "治疗附盾，受治者获得护盾",
 		"flavor": "我不能拯救所有人，但我可以守护你。",
 		"granted_talent": "pass_holy_shield",
 		"id": "cleric_guardian",
@@ -722,7 +734,7 @@
   "dragonborn": {
 	"advanced_branches": [
 	  {
-		"description": "龙威降临，铁壁坚守",
+		"description": "灰烬留痕，所经格子持续灼烧",
 		"flavor": "吾乃龙之血脉，不灭之躯。",
 		"granted_talent": "pass_ash_land",
 		"id": "dragonborn_dragonlord",
@@ -734,7 +746,7 @@
 		}
 	  },
 	  {
-		"description": "焚尽一切，代价自受",
+		"description": "焚地留痕，攻击过的格子持续灼烧",
 		"flavor": "以灰烬为食，以烈火为语。",
 		"granted_talent": "pass_ash_flame",
 		"id": "dragonborn_ashtongue",
@@ -834,7 +846,7 @@
   "mage": {
 	"advanced_branches": [
 	  {
-		"description": "奥术极致，法术连击",
+		"description": "九宫灭杀，波及目标周围八格",
 		"flavor": "元素皆是我意志的延伸。",
 		"granted_talent": "pass_annihilate",
 		"id": "mage_archmage",
@@ -847,7 +859,7 @@
 		}
 	  },
 	  {
-		"description": "诅咒敌人，击杀回魂火",
+		"description": "寂静诅咒，被攻击者眩晕两回合",
 		"flavor": "命运从不仁慈，我只是替它开口。",
 		"granted_talent": "pass_silence",
 		"id": "mage_curser",
@@ -943,7 +955,7 @@
   "pegasus": {
 	"advanced_branches": [
 	  {
-		"description": "天空之主，暴击猎手",
+		"description": "受击反击，回敬半数普攻伤害",
 		"flavor": "天马嘶鸣，是死者的战歌。",
 		"granted_talent": "pass_counter",
 		"id": "pegasus_valkyrie",
@@ -956,7 +968,7 @@
 		}
 	  },
 	  {
-		"description": "驰风掠影，移动如风",
+		"description": "疾风突进，移动 +1、暴击率 +25%",
 		"flavor": "你只看到风的痕迹。",
 		"granted_talent": "pass_execute",
 		"id": "pegasus_windrider",
@@ -1048,7 +1060,7 @@
   "spearman": {
 	"advanced_branches": [
 	  {
-		"description": "跃击破空，反击强化",
+		"description": "精准突刺，暴击率 +25%",
 		"flavor": "长枪所指，便是雷光落处。",
 		"granted_talent": "pass_execute",
 		"id": "spearman_dragoon",
@@ -1061,7 +1073,7 @@
 		}
 	  },
 	  {
-		"description": "防御态势，受击回魂火",
+		"description": "铁壁据守，物理减伤 +25%",
 		"flavor": "枪如林，盾如墙。",
 		"granted_talent": "pass_armor",
 		"id": "spearman_ironshield",
@@ -1155,7 +1167,7 @@
   "swordsman": {
 	"advanced_branches": [
 	  {
-		"description": "守护形态，嘲讽 + 护盾，受击 30% 回 1 魂火",
+		"description": "受击成盾，免疫一次物理受击；ZOC 控场",
 		"flavor": "我的盾，就是同伴的墙。",
 		"granted_talent": "pass_shield",
 		"id": "swordsman_guardian",
@@ -1168,7 +1180,7 @@
 		}
 	  },
 	  {
-		"description": "隐藏质变：角斗士传承。全属性强化，攻击附加吸血",
+		"description": "攻击吸血，命中回复伤害的 20%",
 		"flavor": "唯有在斗技场见证过千场血战的人，才能走上这条路。",
 		"granted_talent": "pass_lifesteal",
 		"id": "swordsman_hidden_branch",
