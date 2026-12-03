@@ -293,7 +293,7 @@ func _calc_penetration(attacker: Unit, is_magic: bool) -> float:
 	return affix_pen + temp_pen
 
 
-func calculate_damage(attacker: Unit, defender: Unit, _apply_heavy: bool = true) -> int:
+func calculate_damage(attacker: Unit, defender: Unit, is_normal_attack: bool = true) -> int:
 	var s = attacker.unit_stats
 	if s.weapon_name == "": return 0
 
@@ -310,8 +310,10 @@ func calculate_damage(attacker: Unit, defender: Unit, _apply_heavy: bool = true)
 	var total_attack : float = base_attack + atk_bonus
 	for slot in attacker.armor_slots:
 		if slot: total_attack += float(slot.get_affix_value("attack_flat"))
-	# ★ v7.08：爆发态单位专属伤害倍率（斧手 ×1.25）——只作用于普攻。
-	if SoulFireManager.is_bursting(s.unit_name, s.advanced_class):
+	# ★ v7.31：爆发态单位专属伤害倍率（斧手 ×1.25）——严格只作用于普攻。
+	#   is_normal_attack 由调用方传入：execute_attack 传 not has_skill，技能传 false，
+	#   技能伤害只吃技能自身 damage_mult，不再叠加身份爆发倍率。
+	if is_normal_attack and SoulFireManager.is_bursting(s.unit_name, s.advanced_class):
 		var bt : Dictionary = SoulFireIdentity.get_burst_trait(s.unit_name, s.advanced_class)
 		var dm : float = float(bt.get("damage_mult", 1.0))
 		if dm > 1.0:
@@ -494,11 +496,13 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 	#   ★ v7.16：修正——必须在 has_skill 赋值之后设置（之前放在前面导致永远是 false）。
 	attacker.set_meta("skill_attack_active", has_skill)
 
-	# ★ 击退只在「主动技能攻击」时触发（技能自带击退），普攻不推人。
-	#   has_skill 在 skill 分支里才置 true；治疗技能被回退为普攻时不会置位。
+	# ★ v7.31 口径修正：魂火爆发的攻击增益/攻击方式增益只作用于普攻。
+	#   击退属于 burst_trait 的攻击方式增益，故只在「爆发态普攻」触发；
+	#   技能攻击（含魂火不足回退前的技能判定）不推人。旧实现写成 if has_skill，恰好反了。
+	#   is_soul_fire_burst 在释放技能时已被置 false，魂火不足回退普攻时会恢复。
 	#   延后到本次攻击所有段（主伤害/贯穿/横扫/多段/追击/反击）打完后统一执行。
 	var pending_kb : int = 0
-	if has_skill:
+	if is_soul_fire_burst and not has_skill:
 		pending_kb = int(SoulFireIdentity.get_burst_trait(
 			attacker.unit_stats.unit_name, attacker.unit_stats.advanced_class).get("knockback", 0))
 	# 有击退：主伤害的受击 shader 动画延后到击退位移到位后再播（只播一次）
@@ -1541,7 +1545,7 @@ func _play_death_knockback(attacker: Unit, defender: Unit, kb: int) -> void:
 		await tween.finished
 
 
-## 击退表现+结算（技能 knockback 与身份爆发 knockback 共用）。
+## 击退表现+结算（v7.31 起唯一来源 = 身份爆发 burst_trait.knockback，且只在爆发态普攻触发）。
 ##   kb: 格数；main_damage: 本次主伤害，位置后果按其 50% 结算。
 ##   dir / resolved: 可选的预计算方向与落点；缺省时这里现算。
 ##   在本次攻击所有伤害段打完后调用——先播位移动画（表现），再用同一落点提交

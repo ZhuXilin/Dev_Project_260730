@@ -608,6 +608,9 @@ func _evaluate_attack(unit: Unit, allow_healer: bool = false):
 ##   与 GridPushManager.push 的三分支一致，只沿主轴静态预判，不依赖动画。
 ##   撞墙/撞友军：被推者吃 50% 主伤害+眩晕；撞敌方单位：对方吃 50% 主伤害。
 func _knockback_position_bonus(unit: Unit, target: Unit) -> int:
+	# ★ v7.31：击退只在「爆发态普攻」触发（爆发增益只作用于普攻），AI 预判同步该口径。
+	if not SoulFireManager.is_bursting(unit.unit_stats.unit_name, unit.unit_stats.advanced_class):
+		return 0
 	var trait_d: Dictionary = SoulFireIdentity.get_burst_trait(unit.unit_stats.unit_name, unit.unit_stats.advanced_class)
 	var kb: int = int(trait_d.get("knockback", 0))
 	if kb <= 0:

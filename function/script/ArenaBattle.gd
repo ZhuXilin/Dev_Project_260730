@@ -350,6 +350,12 @@ func _do_attack(attacker: UnitData, defender: UnitData):
 			has_active_skill = true
 			var ep : Dictionary = skill_data.effect_params
 			var skill_mult : float = float(ep.get("damage_mult", 1.0))
+			# ★ v7.30：竞技场无多段表演，把 multi_attack 折算成总倍率。
+			#   正式战场「主击 + 追加段各等于主伤害」的总量 = damage_mult × multi_attack，
+			#   此前只读 damage_mult 导致剑舞（×0.5 三段）在这里只有 0.5 倍，伤害是正式战场的 1/3。
+			var multi_atk : int = int(ep.get("multi_attack", 1))
+			if multi_atk > 1:
+				skill_mult *= float(multi_atk)
 			damage = int(damage * maxf(skill_mult, heavy_mult))
 			if bool(ep.get("force_crit", false)):
 				force_crit_skill = true

@@ -1,5 +1,5 @@
 {
-  "_doc": "v7.08 魂火身份表：魂火≥阈值(默认50%)进入单一爆发状态，各单位 burst_trait 生效。转职继承原单位 burst_trait（override 中为空）。属性/移动/射程/护盾/再动/倍率/灼烧均按 burst_trait 字段解释。",
+  "_doc": "v7.08 魂火身份表：魂火≥阈值(默认50%)进入单一爆发状态，各单位 burst_trait 生效。转职继承原单位 burst_trait（override 中为空）。属性/移动/射程/护盾/再动/倍率/灼烧均按 burst_trait 字段解释。v7.31 口径：攻击增益/攻击方式增益（damage_mult、knockback、extra_hits、burn_stacks、reset_action_on_kill）只作用于普攻，技能只吃自身倍率；属性/移动/护盾等非攻击增益仍全场景生效。attack_range_bonus 位于攻击前判定层，暂按全场景生效。",
   "units": {
     "swordsman": {
       "name": "剑士",

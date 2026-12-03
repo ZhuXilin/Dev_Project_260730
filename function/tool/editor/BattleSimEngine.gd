@@ -165,6 +165,11 @@ func _do_attack(atk : UnitData, dfd : UnitData, is_counter : bool):
 				skill_name = tdata.display_name
 				var ep : Dictionary = tdata.effect_params
 				damage_mult = float(ep.get("damage_mult", 1.0))
+				# ★ v7.30：模拟器无多段表演，把 multi_attack 折算成总倍率，
+				#   与正式战场「主击+追加段」总量一致（剑舞 ×0.5 三段 = ×1.5）。
+				var multi_atk : int = int(ep.get("multi_attack", 1))
+				if multi_atk > 1:
+					damage_mult *= float(multi_atk)
 				force_crit = bool(ep.get("force_crit", false))
 				ignore_def = bool(ep.get("ignore_defense", false))
 				hp_cost_percent = float(ep.get("hp_cost_percent", 0.0))

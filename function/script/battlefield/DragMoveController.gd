@@ -969,7 +969,13 @@ func _show_attack_menu(attacker: Unit, target: Unit, _is_after_move: bool) -> vo
 			skill_text = "%s +%dHP 魂火-%d" % [sdata.display_name, s_heal, skill_cost]
 		else:
 			var s_mult : float = float(sdata.effect_params.get("damage_mult", 1.0))
-			var s_dmg : int = int(float(CombatManager.calculate_damage(attacker, target)) * maxf(s_mult, 1.0))
+			# ★ v7.30：多段技能按总倍率预估（正式战场 = damage_mult × multi_attack）。
+			#   移除旧 maxf(s_mult, 1.0) 钳制——v7.16 起允许 <1 倍单段（剑舞 ×0.5 三段）。
+			var multi_atk : int = int(sdata.effect_params.get("multi_attack", 1))
+			if multi_atk > 1:
+				s_mult *= float(multi_atk)
+			# ★ v7.31：技能预估不吃身份爆发倍率（爆发增益只作用于普攻），第三参数传 false。
+			var s_dmg : int = int(float(CombatManager.calculate_damage(attacker, target, false)) * maxf(s_mult, 0.01))
 			skill_text = "%s -%dHP 魂火-%d" % [sdata.display_name, s_dmg, skill_cost]
 		popup.add_item(skill_text, next_id)
 		meta_by_id[next_id] = {"kind": "attack", "skill_id": sdata.id, "is_skill": true}

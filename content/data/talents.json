@@ -2,7 +2,7 @@
   "active_charge": {
 	"id": "active_charge",
 	"display_name": "剑舞",
-	"description": "三段攻击，每段伤害 ×0.5",
+	"description": "三段攻击，每段伤害 ×1.0（等同一次普攻，三段总计 ×3）",
 	"flavor": "",
 	"school": "力量",
 	"rarity": "rare",
@@ -13,9 +13,9 @@
 	"cooldown_after_trigger": 0,
 	"effect_type": "attack",
 	"effect_params": {
-	  "damage_mult": 0.5,
-	  "multi_attack": 3,
-	  "soul_fire_cost": 4
+		"damage_mult": 1.0,
+		"multi_attack": 3,
+		"soul_fire_cost": 4
 	},
 	"compatible_units": [],
 	"unlock_type": "default",
