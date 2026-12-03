@@ -41,8 +41,8 @@ static var _arena_enemy_cache : Dictionary = {}
 @onready var info_label : Label = $Panel/VBox/MainHBox/CenterPanel/InfoLabel
 @onready var streak_label : Label = $Panel/VBox/MainHBox/CenterPanel/StreakLabel
 @onready var unit_icon_center = $Panel/VBox/MainHBox/CenterPanel/UnitIconCenter
-@onready var start_btn : Button = $Panel/VBox/BottomBar/StartBtn
-@onready var back_btn : Button = $Panel/VBox/BottomBar/BackButton
+@onready var start_btn : Button = $Panel/BottomBar/StartBtn
+@onready var back_btn : Button = $Panel/BottomBar/BackButton
 @onready var hint_label : Label = $Panel/VBox/TitleBar/HintLabel
 
 func _ready():
