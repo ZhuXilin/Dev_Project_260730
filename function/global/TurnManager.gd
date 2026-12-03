@@ -274,14 +274,7 @@ func _apply_turn_start_regen():
 		var regen_pct : float = regen_from_affix + maxf(regen_from_set, regen_from_cross)
 		regen_pct = minf(regen_pct, 0.15)
 		if regen_pct > 0.0:
-			var heal : int = int(u.unit_stats.max_hp * regen_pct)
-			if heal > 0:
-				var old : int = u.hit_points
-				u.hit_points = mini(u.hit_points + heal, u.unit_stats.max_hp)
-				var actual : int = u.hit_points - old
-				if actual > 0:
-					u.update_hp_label()
-					SignalBus.request_damage_popup.emit(u.global_position, actual, false, false, true)
+			CombatHeal.apply(u, int(u.unit_stats.max_hp * regen_pct))
 
 func _apply_turn_start_fusion():
 	if SoulFireManager.current > 0: return

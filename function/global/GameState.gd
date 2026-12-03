@@ -368,10 +368,15 @@ func revive_unit(unit_name: String, display_name: String) -> bool:
 	return false
 	
 
+## 复活金币成本（配置唯一来源，UI 展示与实际扣费都走这里）
+func get_revive_gold_cost() -> int:
+	return int(GameConfigManager.get_value("economy_config.json", "revive_gold_cost", 400))
+
+
 ## ★ v6.66：带金币成本的复活入口（400G，每局不限次；用资源成本代替次数限制）。
 ##   返回 {ok: bool, reason: String, cost: int}。UI 入口统一走这里。
 func revive_unit_with_cost(unit_name: String, display_name: String) -> Dictionary:
-	var cost: int = int(GameConfigManager.get_value("economy_config.json", "revive_gold_cost", 400))
+	var cost: int = get_revive_gold_cost()
 	if temp_gold < cost:
 		return {"ok": false, "reason": "金币不足（需 %dG）" % cost, "cost": cost}
 	if not revive_unit(unit_name, display_name):

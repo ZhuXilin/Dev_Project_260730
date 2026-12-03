@@ -101,6 +101,19 @@ func setup_as_chapel():
 		_build_unit_row()
 
 
+func _on_revive_requested(unit_idx: int) -> void:
+	if _is_performing:
+		return
+	var party : Array = _get_party()
+	if unit_idx < 0 or unit_idx >= party.size():
+		return
+	var unit : UnitData = party[unit_idx]
+	if unit == null or not unit.is_dead:
+		return
+	var unit_display : String = unit.display_name if unit.display_name != "" else unit.unit_name
+	_on_revive_unit(unit.unit_name, unit_display)
+
+
 func _on_revive_unit(unit_name: String, display_name: String):
 	# ★ v6.66：复活统一 400G（资源成本代替次数限制）
 	var res: Dictionary = GameState.revive_unit_with_cost(unit_name, display_name)
@@ -112,7 +125,11 @@ func _on_revive_unit(unit_name: String, display_name: String):
 		SoundManager.play_heal_sound()
 		MusicManager.play_hero_shrine_music()
 	else:
-		_show_hint(str(res.get("reason", "复活失败")))
+		var reason : String = str(res.get("reason", "复活失败"))
+		# 金币不足已在按钮上体现（置灰 + 金额），不再占用第二行提示
+		if reason.begins_with("金币不足"):
+			return
+		_show_hint(reason)
 
 func _build_unit_card(unit_idx: int) -> PanelContainer:
 	var party : Array = _get_party()
@@ -173,17 +190,12 @@ func _build_unit_card(unit_idx: int) -> PanelContainer:
 	if unit.is_dead:
 		name_lb.text = unit_display + "\n" + type_cn
 		name_lb.modulate = Color(0.4, 0.4, 0.4, 1)
-		
-		# ★ 核心修复：移除 _is_chapel_mode 判断，所有阵亡单位都可以点击复活
-		status_lb.text = "已阵亡\n(点击复活)"
+
+		# 复活入口统一走卡片下方的「复活」按钮，卡片本身不再提示/响应点击
+		status_lb.text = "已阵亡"
 		status_lb.modulate = Color(0.8, 0.6, 0.6, 1)
 		card.modulate = Color(0.8, 0.8, 0.8, 1)
 		texture_rect.modulate = Color(0.6, 0.6, 0.6, 1)
-		
-		card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		card.gui_input.connect(_on_dead_card_input.bind(unit_idx))
-		card.mouse_entered.connect(_on_card_hover_enter.bind(card))
-		card.mouse_exited.connect(_on_card_hover_exit.bind(card))
 		return card
 
 	var branches : Array = AdvancedClassManager.get_branches_for_unit(unit.unit_name)
@@ -224,6 +236,7 @@ func _build_unit_row():
 		child.queue_free()
 
 	var party : Array = _get_party()
+	var revive_cost : int = GameState.get_revive_gold_cost()
 	print("[HeroShrine] 构建单位列表：", party.size(), " 个，mode=", _mode)
 	for i in range(party.size()):
 		# ★ v6.59：每个单位卡片下方加献祭按钮（献祭=赋能到幸存单位）
@@ -242,8 +255,12 @@ func _build_unit_row():
 		sac_btn.add_theme_font_size_override("font_size", UIConst.BUTTON_FONT_SIZE)   # ★ v6.72 统一按钮字号
 		UIConst.style_button(sac_btn)
 		if unit.is_dead:
-			sac_btn.text = "（已阵亡）"
-			sac_btn.disabled = true
+			# 按钮直接标注花费；金币不足时置灰禁用，不再靠第二行文字提示
+			sac_btn.text = "复活 %dG" % revive_cost
+			sac_btn.disabled = GameState.temp_gold < revive_cost
+			if sac_btn.disabled:
+				sac_btn.modulate = Color(0.5, 0.5, 0.5, 1)
+			sac_btn.pressed.connect(_on_revive_requested.bind(i))
 		elif unit.is_empowered:
 			sac_btn.text = "（已赋能）"
 			sac_btn.disabled = true
@@ -543,20 +560,6 @@ func _on_card_hover_exit(card: PanelContainer):
 	card.modulate = Color.WHITE
 
 
-func _on_dead_card_input(event: InputEvent, unit_idx: int):
-	if _is_performing:
-		return
-	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
-		return
-		
-	var party : Array = _get_party()
-	if unit_idx < 0 or unit_idx >= party.size(): return
-	var unit : UnitData = party[unit_idx]
-	
-	# 直接调用复活逻辑
-	_on_revive_unit(unit.unit_name, unit.display_name)
-
-
 func _on_card_input(event: InputEvent, unit_idx: int):
 	if _is_performing:
 		return
@@ -577,7 +580,7 @@ func _on_card_clicked(unit_idx: int):
 
 	var unit : UnitData = party[unit_idx]
 	if unit.advanced_class != "": return
-	if unit.is_dead: return # 阵亡单位走 _on_dead_card_input，这里拦截一下防误触
+	if unit.is_dead: return # 阵亡单位走下方「复活」按钮，这里拦截防误触
 	if unit.is_empowered:
 		_show_hint("已赋能单位不能转职，复活被献祭单位解除赋能后再转职")
 		return

@@ -848,7 +848,7 @@
 	  {
 		"description": "奥术极致，法术连击",
 		"flavor": "元素皆是我意志的延伸。",
-		"granted_talent": "pass_execute",
+		"granted_talent": "pass_annihilate",
 		"id": "mage_archmage",
 		"name": "大魔导",
 		"sprite_frames_path": "res://content/images/characters/unit_priest_frames.tres",
@@ -861,7 +861,7 @@
 	  {
 		"description": "诅咒敌人，击杀回魂火",
 		"flavor": "命运从不仁慈，我只是替它开口。",
-		"granted_talent": "pass_execute",
+		"granted_talent": "pass_silence",
 		"id": "mage_curser",
 		"name": "咒术师",
 		"sprite_frames_path": "res://content/images/characters/unit_curser_frames.tres",
@@ -957,7 +957,7 @@
 	  {
 		"description": "天空之主，暴击猎手",
 		"flavor": "天马嘶鸣，是死者的战歌。",
-		"granted_talent": "pass_execute",
+		"granted_talent": "pass_counter",
 		"id": "pegasus_valkyrie",
 		"name": "女武神",
 		"sprite_frames_path": "res://content/images/characters/unit_flyingdragon_frames.tres",
@@ -1075,7 +1075,7 @@
 	  {
 		"description": "防御态势，受击回魂火",
 		"flavor": "枪如林，盾如墙。",
-		"granted_talent": "pass_execute",
+		"granted_talent": "pass_armor",
 		"id": "spearman_ironshield",
 		"name": "铁壁枪兵",
 		"sprite_frames_path": "res://content/images/characters/unit_heavyknight_frames.tres",
@@ -1195,7 +1195,7 @@
 	  {
 		"description": "隐藏质变：角斗士传承。全属性强化，攻击附加吸血",
 		"flavor": "唯有在斗技场见证过千场血战的人，才能走上这条路。",
-		"granted_talent": "pass_execute",
+		"granted_talent": "pass_lifesteal",
 		"id": "swordsman_hidden_branch",
 		"name": "灰烬剑圣",
 		"sprite_frames_path": "res://content/images/characters/unit_swordsmen_frames.tres",

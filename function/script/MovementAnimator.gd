@@ -8,6 +8,7 @@ var move_tween : Tween
 var ai_move_tween : Tween
 
 # ---- 根据方向获取动画名 ----
+# ★ 与 Unit.direction_anim_name 同一口径（斜向按位移主轴取舍），保持移动/攻击/受击方向一致
 func _get_anim_name(dir: Vector2) -> String:
 	if dir == Vector2.ZERO:
 		return "idle"

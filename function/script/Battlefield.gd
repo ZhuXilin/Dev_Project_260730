@@ -1363,6 +1363,16 @@ func _on_request_show_info(unit: Unit):
 		lines.append("[color=%s]技能: %s[/color]" % [skill_color, ", ".join(active_skill_parts)])
 	if passive_parts.size() > 0:
 		lines.append("词条: " + ", ".join(passive_parts))
+	# ★ v7.25：攻击相关被动词条（大魔导灭杀/咒术师寂静/灰烬剑圣吸血）在技能行下方写出效果说明。
+	#   只列这三个"影响怎么打"的攻击型词条；其余常驻词条沿用上面名字行，避免面板冗长。
+	var attack_passive_desc : Array = []
+	for pid in ["pass_annihilate", "pass_silence", "pass_lifesteal"]:
+		if TalentManager.has_passive(unit, pid):
+			var pd = TalentManager.get_talent_data(pid)
+			if pd:
+				attack_passive_desc.append("%s %s" % [str(pd.display_name), str(pd.description)])
+	if attack_passive_desc.size() > 0:
+		lines.append("攻击词条: " + "; ".join(attack_passive_desc))
 
 	# ★ v6.83：攻击范围——放在力量上方；与拖拽判定同口径（min ~ max + 装备/技能射程加成）
 	var min_r : int = int(us.min_attack_range)

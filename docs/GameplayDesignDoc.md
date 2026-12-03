@@ -6,13 +6,21 @@
 > **★ v7 技能体系重构声明（2026-12-03，v7.11~v7.24）**：
 > 1. **单位魂火技能固定**：9 单位各有专属技能（剑舞/陨石球/群体治愈/砥石/狙击/冲击/俯冲/震地/龙息），
 >    作为技能词条默认装备在 `talent_slots[0]`，**开局不再 roll 技能**，选好单位直接进地图。
-> 2. **转职只给被动**：19 个转职授予 12 个 `pass_*` 被动词条（斩杀/护盾/狙击/隐藏/圣伤/圣盾/披甲/反击/击溃/蓄力斩/灰烬之地/灰烬火焰），
+> 2. **转职只给被动**：19 个转职授予 15 个 `pass_*` 被动词条（斩杀/护盾/狙击/隐藏/圣伤/圣盾/披甲/反击/击溃/蓄力斩/灰烬之地/灰烬火焰/灭杀/寂静/吸血），
 >    不改变魂火技能与爆发特性；旧 15 个被动词条已删除。
 > 3. **多目标/范围伤害回归**：技能可打十字5格(震地)、九宫格(龙息/群体治愈)、直线三格(冲击)、三段(剑舞)、物法双伤(陨石球)；
 >    普攻追击按敏捷差计算，技能默认单次（除非 `multi_attack`/`multi_hits` 显式配置）。
 > 4. **暴击已恢复**（v7.17）：来源只有遗物/防具词条 `crit_chance`、斩杀被动 25%、首攻必暴击遗物；基础5%+敏捷+武器品质的裸暴击已删。
 > 5. **头顶图标统一**：魂火差额 + 护盾/眩晕/隐藏/圣伤/蓄力图标由 `combat/UnitStatusIcons.gd` 统一管理；
 >    战斗状态走 `combat/CombatStatus.gd`，灰烬地块走 `combat/AshTileSystem.gd`。
+> 6. **★ v7.25 新增 3 个转职被动词条**：灭杀（大魔导，普攻/技能九宫范围同等伤害）、
+>    寂静（咒术师，被攻击的敌方下回合起眩晕 2 回合）、吸血（灰烬剑圣，命中回血 20%）；
+>    同时修正 4 处"暂复用斩杀"的映射：铁壁枪兵→披甲、女武神→反击、大魔导→灭杀、咒术师→寂静。
+>    灭杀的 AOE 属第 3 条「范围伤害回归」的被动词条版本，与 v6.80「只打一个目标」的历史声明不冲突。
+> 7. **★ v7.26 战斗工具抽取**：`combat/CombatHeal.gd` 统一回血表现（封顶+刷血条+跳绿字+可选音效，
+>    禁疗由调用方传 `respect_no_heal` 显式决定，吸血/再生不受影响）；`combat/AreaCells.gd` 统一范围格
+>    计算（十字5/九宫9/直线3）。`CombatManager.get_area_cells` 保留为转发壳兼容外部调用。
+>    三个新词条本身不改：寂静已走 CombatStatus，灭杀 AOE 因强依赖伤害链暂不抽。
 > 下文凡与本章冲突的描述，以本章 v7 声明为准（旧 v6.80 段落作为历史保留）。
 >
 > **★ v6.80 伤害链极简化声明**：为解决「怎么攻击到别的单位 / 怎么伤害数字变了」的困惑，
@@ -41,7 +49,7 @@
 | 队伍 | 3 单位出战，单位属性、特质、基础技能、转职分支 | 开局与全程 |
 | 魂火 | 全队共享资源，两态与阈值爆发 | 战斗内 |
 | 主动技能 | 17 个条目（9 个为单位固定魂火技能，8 个通用池未使用）；v7.19 起开局不 roll | 战斗内 |
-| 被动技能 | 12 个 `pass_*` 转职专属词条（旧 15 词条已删） | 转职后 |
+| 被动技能 | 15 个 `pass_*` 转职专属词条（旧 15 词条已删） | 转职后 |
 | 防具 | 51 件，六流派机制槽，品质与词条 | 战后 roll 与装备界面 |
 | 异常 | 灼烧 / 冻寒 / 灰烬附着，三层链路 | 战斗内 |
 | 遗物 | 24 件，团队 6 槽 / 老虎机 4 槽 | 全程与战后 roll |
@@ -242,25 +250,25 @@ BOSS 战后进入英灵殿可免费转职。转职：
 
 - **不改变单位的魂火技能与爆发特性**（`burst_trait` 全空，继承原单位）。
 - 区别只有**数值成长**（属性加成）与**1 个被动词条**（`granted_talent` → `advanced_talent_inst`）。
-- 旧 15 个被动词条已删除；12 个 `pass_*` 为转职专属。
+- 旧 15 个被动词条已删除；15 个 `pass_*` 为转职专属。
 
 | 单位 | 分支 | 新被动 | 效果 |
 |---|---|---|---|
 | 剑士 | 狂战士 swordsman_berserker | 斩杀 pass_execute | 暴击率 +25% |
 | 剑士 | 盾卫 swordsman_guardian | 护盾 pass_shield | 受击后产生一次护盾（蓝色贝壳图标） |
-| 剑士 | 灰烬剑圣 swordsman_hidden_branch | 斩杀 pass_execute | 暂复用 |
-| 枪兵 | 龙骑将 spearman_dragoon | 斩杀 pass_execute | 暂复用 |
-| 枪兵 | 铁壁枪兵 spearman_ironshield | 斩杀 pass_execute | 暂复用 |
+| 剑士 | 灰烬剑圣 swordsman_hidden_branch | 吸血 pass_lifesteal | 普攻与技能命中回血 20% |
+| 枪兵 | 龙骑将 spearman_dragoon | 斩杀 pass_execute | 暴击率 +25%（保留复用） |
+| 枪兵 | 铁壁枪兵 spearman_ironshield | 披甲 pass_armor | 物理减伤 +25% |
 | 重甲 | 圣骑士 armored_paladin | 披甲 pass_armor | 物理减伤 +25% |
 | 重甲 | 焚身者 armored_flamebearer | 反击 pass_counter | 受击反击攻击方，伤害=自身普攻 50% |
 | 斧手 | 狂战士 axeman_berserker | 击溃 pass_crush | 普攻 25% 概率眩晕敌方 1 回合 |
 | 斧手 | 灰烬劈砍者 axeman_ashcleaver | 蓄力斩 pass_stockpile | 上回合未攻击则本回合普攻 ×1.5（浅灰蓄力图标） |
 | 弓手 | 神射手 archer_sniper | 狙击 pass_snipe | 距离越远伤害越高：最近1格×1.0，每远1格+0.1 |
 | 弓手 | 猎杀者 archer_hunter | 隐藏 pass_hide | 上回合未攻击则本回合隐藏，不可被单体发现/攻击，可被 AOE 击中（浅灰图标） |
-| 飞马 | 女武神 pegasus_valkyrie | 斩杀 pass_execute | 暂复用 |
-| 飞马 | 疾风骑士 pegasus_windrider | 斩杀 pass_execute | 暂复用 |
-| 法师 | 大魔导 mage_archmage | 斩杀 pass_execute | 暂复用 |
-| 法师 | 咒术师 mage_curser | 斩杀 pass_execute | 暂复用 |
+| 飞马 | 女武神 pegasus_valkyrie | 反击 pass_counter | 受击反击攻击方，伤害=自身普攻 50% |
+| 飞马 | 疾风骑士 pegasus_windrider | 斩杀 pass_execute | 暴击率 +25%（保留复用） |
+| 法师 | 大魔导 mage_archmage | 灭杀 pass_annihilate | 普攻/技能对目标九宫范围内敌人造成同等伤害 |
+| 法师 | 咒术师 mage_curser | 寂静 pass_silence | 被攻击的敌方下回合起眩晕 2 回合（浅灰眩晕图标） |
 | 牧师 | 圣者 cleric_saint | 圣伤 pass_holy_wound | 被攻击的敌方下回合所有减伤失效（浅灰剑图标） |
 | 牧师 | 守护者 cleric_guardian | 圣盾 pass_holy_shield | 被普攻回复的我方产生一次护盾（技能治疗不算） |
 | 龙裔 | 龙领主 dragonborn_dragonlord | 灰烬之地 pass_ash_land | 占据过的格子下回合带伤害，敌方踩上则受伤（fire001.png） |
@@ -358,7 +366,7 @@ BOSS 战后进入英灵殿可免费转职。转职：
 | 来源 | 机制 |
 |---|---|
 | 遗物「首攻必暴击」 | 每场首次攻击必暴，消耗 `relic_first_attack_crit_remaining` |
-| 转职被动「斩杀」pass_execute | 暴击率 +25%（7 个转职复用） |
+| 转职被动「斩杀」pass_execute | 暴击率 +25%（3 个转职复用） |
 | 防具/遗物词条 `crit_chance` | 概率暴击（锐眼词条 +3~8%） |
 
 - 暴伤 = ×1.5 + `crit_damage` 词条 + static/buff 加成，上限 ×2.0；防守方 `anti_crit` 抗暴词条减免。
@@ -480,24 +488,27 @@ BOSS 战后进入英灵殿可免费转职。转职：
 - 冷却中：显示剩余回合数。
 - 默认：橙色文字 + 魂火消耗。
 
-### 5.3 12 个转职被动词条（v7.22）
+### 5.3 15 个转职被动词条（v7.25）
 
-旧 15 个被动（crit/double_attack/parry/block/bleed 等）已**彻底删除**。现存的 12 个 `pass_*` 全部是**转职专属**，不进 roll 池、不靠局外解锁。详见 3.4 转职身份表。
+旧 15 个被动（crit/double_attack/parry/block/bleed 等）已**彻底删除**。现存的 15 个 `pass_*` 全部是**转职专属**，不进 roll 池、不靠局外解锁。详见 3.4 转职身份表。
 
 | id | 名称 | 效果 | 持有转职数 |
 |---|---|---|---:|
-| pass_execute | 斩杀 | 暴击率 +25% | 7 |
+| pass_execute | 斩杀 | 暴击率 +25% | 3 |
 | pass_shield | 护盾 | 受击后 shell_guard（免一次物理） | 1 |
 | pass_snipe | 狙击 | 距离伤害递增 | 1 |
 | pass_hide | 隐藏 | 未攻击则不可被单体攻击 | 1 |
 | pass_holy_wound | 圣伤 | 敌方下回合减伤失效 | 1 |
 | pass_holy_shield | 圣盾 | 被普攻回复时获护盾 | 1 |
-| pass_armor | 披甲 | 物理减伤 +25% | 1 |
-| pass_counter | 反击 | 受击反击 50% | 1 |
+| pass_armor | 披甲 | 物理减伤 +25% | 2 |
+| pass_counter | 反击 | 受击反击 50% | 2 |
 | pass_crush | 击溃 | 普攻 25% 眩晕 | 1 |
 | pass_stockpile | 蓄力斩 | 未攻击则普攻 ×1.5 | 1 |
 | pass_ash_land | 灰烬之地 | 占据格下回合伤害 | 1 |
 | pass_ash_flame | 灰烬火焰 | 攻击格下回合伤害 | 1 |
+| pass_annihilate | 灭杀 | 普攻/技能九宫范围同等伤害 | 1 |
+| pass_silence | 寂静 | 被攻击者下回合起眩晕 2 回合 | 1 |
+| pass_lifesteal | 吸血 | 命中回血 20% | 1 |
 
 类名 `CombatStatus`（`combat/CombatStatus.gd`）统一封装这些状态的授予/消耗/查询与头顶图标刷新。
 
@@ -1076,8 +1087,8 @@ max_hp / 力量 / 敏捷 / 智力 / 信仰 / 移动
 | 文件 | 内容 |
 |---|---|
 | `unit_data.json` | 单位属性、基础技能、转职分支、Boss 形态、击杀经验 |
-| `talents.json` | 17 技能条目（9 在用 + 8 通用池）+ 12 个 `pass_*` 转职被动；旧 15 被动已删 |
-| `function/script/combat/` | `UnitStatusIcons.gd`（头顶图标）、`CombatStatus.gd`（状态效果）、`AshTileSystem.gd`（灰烬地块） |
+| `talents.json` | 17 技能条目（9 在用 + 8 通用池）+ 15 个 `pass_*` 转职被动；旧 15 被动已删 |
+| `function/script/combat/` | `UnitStatusIcons.gd`（头顶图标）、`CombatStatus.gd`（状态效果）、`AshTileSystem.gd`（灰烬地块）、`CombatHeal.gd`（回血表现统一）、`AreaCells.gd`（范围格计算） |
 | `affixes.json` | 22 个词条、品质分档、异常施加 / 消费 |
 | `item_data.json` | 51 件防具、品质、流派标签、专精池 |
 | `relic_data.json` | 24 件遗物、价格、稀有度、生命周期、老虎机标记 |
@@ -1414,7 +1425,7 @@ Day3 战场：深渊龙主。
 |---|---|---|---|
 | swordsman_berserker | 狂战士 | pass_execute（被动） | 力量 +5、敏捷 +1、HP +5 |
 | swordsman_guardian | 盾卫 | pass_shield（被动） | 信仰 +2、力量 +2、HP +8，ZOC |
-| swordsman_hidden_branch | 灰烬剑圣 | pass_execute（被动） | 力量 +3、敏捷 +3、信仰 +2、HP +6 |
+| swordsman_hidden_branch | 灰烬剑圣 | pass_lifesteal（被动） | 力量 +3、敏捷 +3、信仰 +2、HP +6 |
 
 ### 21.2 枪兵 spearman
 
@@ -1440,7 +1451,7 @@ Day3 战场：深渊龙主。
 | id | 名号 | 授予 | 属性加成 |
 |---|---|---|---|
 | spearman_dragoon | 龙骑将 | pass_execute（被动） | 力量与敏捷加成 |
-| spearman_ironshield | 铁壁枪兵 | pass_execute（被动） | 防御向加成 |
+| spearman_ironshield | 铁壁枪兵 | pass_armor（被动） | 防御向加成 |
 
 ### 21.3 重甲 armored
 
@@ -1546,7 +1557,7 @@ Day3 战场：深渊龙主。
 
 | id | 名号 | 授予 | 属性加成 |
 |---|---|---|---|
-| pegasus_valkyrie | 女武神 | pass_execute（被动） | 守护向加成 |
+| pegasus_valkyrie | 女武神 | pass_counter（被动） | 守护向加成 |
 | pegasus_windrider | 疾风骑士 | pass_execute（被动） | 机动向加成 |
 
 ### 21.7 法师 mage
@@ -1572,8 +1583,8 @@ Day3 战场：深渊龙主。
 
 | id | 名号 | 授予 | 属性加成 |
 |---|---|---|---|
-| mage_archmage | 大魔导 | pass_execute（被动） | 智力 +4、信仰 +1、HP +3 |
-| mage_curser | 咒术师 | pass_execute（被动） | 智力 +3、HP +4 |
+| mage_archmage | 大魔导 | pass_annihilate（被动） | 智力 +4、信仰 +1、HP +3 |
+| mage_curser | 咒术师 | pass_silence（被动） | 智力 +3、HP +4 |
 
 ### 21.8 牧师 cleric
 

@@ -355,15 +355,9 @@ static func consume_on_attack(attacker: Unit, defender: Unit) -> int:
 
 
 ## 治疗（走禁疗检查）：禁疗期间不生效。
+## ★ v7.26：回血表现统一走 CombatHeal（respect_no_heal=true 保持禁疗语义）。
 static func _heal_unit(unit: Unit, amount: int) -> void:
-	if not is_instance_valid(unit) or amount <= 0 or unit.no_heal_rounds > 0:
-		return
-	var old : int = unit.hit_points
-	unit.hit_points = mini(unit.hit_points + amount, unit.unit_stats.max_hp)
-	var actual : int = unit.hit_points - old
-	if actual > 0:
-		unit.update_hp_label()
-		SignalBus.request_damage_popup.emit(unit.global_position, actual, false, false, true)
+	CombatHeal.apply(unit, amount, true)
 
 
 ## 找同队中「当前 HP 比例最低且存活」的队友（魂火汲取治疗目标）。

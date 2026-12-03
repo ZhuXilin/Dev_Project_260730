@@ -144,6 +144,8 @@ var animated_sprite : AnimatedSprite2D
 var current_anim : String = "idle"
 var facing_flip_h : bool = false
 var _color_material : ShaderMaterial = null
+## 方向动作动画令牌：连续攻击/受击时，只有最后一次的「回 idle」定时器生效
+var _action_anim_token : int = 0
 
 # ---- 等级 / 射程 / 暴伤 ----
 var current_level: int = 1
@@ -836,10 +838,51 @@ func play_animation(anim_name: String, force: bool = false):
 		else:
 			return
 	if current_anim == anim_name and not force: return
+	# force 时先 stop 再 play：同一动画重复触发（连续攻击/受击同方向）需要从头播
+	if force and animated_sprite.is_playing():
+		animated_sprite.stop()
 	animated_sprite.play(anim_name)
 	current_anim = anim_name
 	if animated_sprite:
 		animated_sprite.flip_h = facing_flip_h
+
+
+## 四方向动画名（与 MovementAnimator 同一口径）：斜向按位移主轴取舍
+##  |x|>=|y| → side（左右由 set_facing_direction 的 flip_h 区分）
+##  |y|>|x|  → down / up
+func direction_anim_name(dir: Vector2) -> String:
+	if dir == Vector2.ZERO: return "idle"
+	if absf(dir.x) >= absf(dir.y): return "side"
+	return "down" if dir.y > 0 else "up"
+
+
+## 播放一次方向性动作动画（攻击 / 受击共用）：朝 dir 方向播移动动画，duration 后回 idle。
+## 说明：单位 spritesheet 只有 down/idle/side/up 四方向、没有专用攻击/受击帧，
+## 故复用移动帧表达"朝谁动/被谁推动"，让敌我动作方向可读。
+func play_directional_action(dir: Vector2, duration: float = 0.18) -> void:
+	if dir == Vector2.ZERO: return
+	if not animated_sprite or not animated_sprite.sprite_frames: return
+	set_facing_direction(dir)
+	var anim := direction_anim_name(dir)
+	play_animation(anim, true)
+	# 令牌：多段攻击/连续受击时，只让最后一次的回 idle 生效，避免提前打断
+	var token := _action_anim_token + 1
+	_action_anim_token = token
+	var tween := create_tween()
+	tween.set_ignore_time_scale(true)
+	tween.tween_interval(duration)
+	tween.tween_callback(func():
+		if not is_instance_valid(self): return
+		if _action_anim_token != token: return
+		# 期间若被移动/其它动作接管了动画，不强行打断
+		if current_anim != anim: return
+		play_animation("idle")
+	)
+
+
+## 取消尚未结束的方向动作回 idle 定时器（死亡/击退位移接管等情况调用）
+func cancel_directional_action() -> void:
+	_action_anim_token += 1
 
 
 func set_facing_direction(dir: Vector2):
@@ -914,6 +957,11 @@ func play_hit_effect(direction: Vector2, is_hit: bool):
 	if not animated_sprite or not _color_material: return
 	var dir_norm = direction.normalized()
 	var offset = dir_norm * hit_offset_distance
+
+	# ★ 受击方向动画：面朝攻击来源播一次移动帧——direction 是"攻击者→受击者"的被推方向，
+	#   取反才是"受击者→攻击者"（面朝对方）。shader 击退位移仍沿被推方向不变。
+	#   结束自动回 idle，让"谁被攻击、攻击从哪来"可读。
+	play_directional_action(-direction, MapConst.HIT_OFFSET_DURATION)
 
 	_color_material.set_shader_parameter("hit_offset_amount", offset)
 	_color_material.set_shader_parameter("hit_duration", MapConst.HIT_OFFSET_DURATION)

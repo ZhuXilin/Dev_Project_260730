@@ -10,29 +10,9 @@ var FOLLOW_UP_DEX_GAP : int = 4
 # ★ v7.11：FOLLOW_UP_DAMAGE_MULT(0.6) 已废弃——追加攻击伤害完全等同主攻击，不打折。
 
 ## ★ v7.16：技能范围格工具——十字5格 / 九宫格9格 / 直线3格（含目标格）。
+## ★ v7.26：实现已抽离到 AreaCells.get_cells；此处保留为转发壳，兼容 DragMoveController 等外部调用。
 func get_area_cells(center: Vector2i, area: int, from_cell: Vector2i = Vector2i(-999,-999)) -> Array[Vector2i]:
-	var out : Array[Vector2i] = []
-	if area == 5:
-		out = [center, center + Vector2i(1,0), center + Vector2i(-1,0),
-			center + Vector2i(0,1), center + Vector2i(0,-1)]
-	elif area == 9:
-		for dx in range(-1, 2):
-			for dy in range(-1, 2):
-				out.append(center + Vector2i(dx, dy))
-	elif area == 3:
-		# 直线：从攻击者指向目标的方向，目标格 + 沿线后2格
-		var dir : Vector2i = center - from_cell
-		if absi(dir.x) >= absi(dir.y):
-			dir = Vector2i(signi(dir.x), 0)
-		else:
-			dir = Vector2i(0, signi(dir.y))
-		if dir == Vector2i.ZERO:
-			return [center]
-		for i in range(3):
-			out.append(center + dir * i)
-	else:
-		out = [center]
-	return out
+	return AreaCells.get_cells(center, area, from_cell)
 
 
 var DOUBLE_ATTACK_MULT : Array = [0.8, 0.9, 1.0]
@@ -624,6 +604,22 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 	await get_tree().create_timer(POST_DAMAGE_DELAY, true, false, true).timeout
 	await _wait_dialogue()
 
+	# ★ v7.25：命中型被动必须在【击杀分支之前】结算——击杀分支会 queue_free 主目标并提前 return。
+	#   灰烬剑圣【吸血】：普攻与攻击技能命中时按本次伤害的 20% 回血（击杀也触发）。
+	#   ★ v7.26：回血表现统一走 CombatHeal（吸血不受禁疗影响，respect_no_heal=false）。
+	if _is_alive(attacker) and damage > 0 and TalentManager.has_passive(attacker, "pass_lifesteal"):
+		var lp : float = float(TalentManager.get_passive_params(attacker, "pass_lifesteal").get("lifesteal_percent", 0.2))
+		CombatHeal.apply(attacker, int(float(damage) * lp))
+
+	# ★ v7.25：大魔导【灭杀】——普攻与攻击技能均对目标所在格九宫范围（3×3）内其他敌人造成同等伤害。
+	#   与技能自带 AOE（如龙息）分开结算：若技能已配 aoe_area=9，这里跳过，避免同一目标被打两次。
+	#   中心格取 defender.grid_cell（击杀后对象仍在同一帧，grid_cell 可读），AOE 内部会跳过该格。
+	if _is_alive(attacker) and is_instance_valid(defender) and TalentManager.has_passive(attacker, "pass_annihilate"):
+		var skill_has_area9 : bool = has_skill and active_skill_data != null \
+				and int(active_skill_data.effect_params.get("aoe_area", 0)) == 9
+		if not skill_has_area9:
+			await _apply_passive_aoe(attacker, defender, damage)
+
 	if defeated:
 		if _try_boss_revive(defender, attacker):
 			# ★ v5.0：boss 变形复活 → 算命中不算击杀
@@ -677,13 +673,7 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 		var lv_ls = _get_effective_talent_level(attacker, "lifesteal")
 		var pct = LIFESTEAL_PERCENT[clampi(lv_ls - 1, 0, LIFESTEAL_PERCENT.size() - 1)]
 		pct += attacker.buff_lifesteal_percent
-		var heal = int(damage * pct)
-		var old_hp = attacker.hit_points
-		attacker.hit_points = mini(attacker.hit_points + heal, attacker.unit_stats.max_hp)
-		var actual = attacker.hit_points - old_hp
-		if actual > 0:
-			attacker.update_hp_label()
-			SignalBus.request_damage_popup.emit(attacker.global_position, actual, false, false, true)
+		CombatHeal.apply(attacker, int(damage * pct))
 		TalentManager.reset_talent(attacker, "lifesteal")
 
 	# ★ v7.22：狂战士【击溃】——普攻25%几率使敌方受击单位眩晕一回合（仅普攻）
@@ -698,6 +688,13 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 	if _is_alive(defender) and TalentManager.has_passive(attacker, "pass_holy_wound"):
 		var hw : int = int(TalentManager.get_passive_params(attacker, "pass_holy_wound").get("holy_wound_rounds", 1))
 		CombatStatus.apply_holy_wound(defender, hw, false)
+
+	# ★ v7.25：咒术师【寂静】——被攻击的敌方单位下回合进入眩晕、再下回合解除（100%触发，2 回合）
+	#   眩晕图标由 UnitStatusIcons 统一显示（8bit_dizz_icon.png）
+	if _is_alive(defender) and TalentManager.has_passive(attacker, "pass_silence"):
+		var sr : int = int(TalentManager.get_passive_params(attacker, "pass_silence").get("silence_stun_rounds", 2))
+		CombatStatus.apply_stun(defender, sr, false)
+		SignalBus.request_hint_override.emit("寂静 · %s 眩晕 %d 回合" % [defender.unit_stats.display_name, sr], 0.9)
 
 	# ★ v7.22：灰烬吐息者【灰烬火焰】——攻击过的格子下回合还有伤害（内部检查被动）
 	drop_ash_flame_tile(attacker, defender)
@@ -823,15 +820,11 @@ func _execute_heal(attacker: Unit, defender: Unit, forced_skill_id: String = "")
 	if TalentManager.is_talent_ready(attacker, "heal_boost"):
 		TalentManager.reset_talent(attacker, "heal_boost")
 
-	var 	old_hp = defender.hit_points
-	defender.hit_points = mini(defender.hit_points + total_heal, defender.unit_stats.max_hp)
-	var actual_heal = defender.hit_points - old_hp
+	# ★ v7.26：回血表现统一走 CombatHeal（禁疗已在上面拦截；主动治疗出音效）
+	var actual_heal : int = CombatHeal.apply(defender, total_heal, false, true, true)
 	# ★ v7.24：守护者【圣盾】——被普攻回复的我方单位产生一次护盾（技能治疗不算）
 	if forced_skill_id == "" and actual_heal > 0 and TalentManager.has_passive(attacker, "pass_holy_shield"):
 		CombatStatus.grant_shield(defender, false)
-	defender.update_hp_label()
-	SignalBus.request_damage_popup.emit(defender.global_position, actual_heal, false, false, true)
-	SoundManager.play_heal_sound()
 
 	# ★ v7.07：爆发态普攻治疗——全局 ×1.3 倍率已删除，只保留 burst_trait 特效（团队治疗/净化/回魂火）。
 	#   主动技能治疗照常释放，不触发爆发。
@@ -865,12 +858,7 @@ func _execute_heal(attacker: Unit, defender: Unit, forced_skill_id: String = "")
 						if u == defender or u.hit_points <= 0 or not is_instance_valid(u): continue
 						if heal_area == 9 and not area_cells.has(u.grid_cell):
 							continue
-						var old = u.hit_points
-						u.hit_points = mini(u.hit_points + mass_heal, u.unit_stats.max_hp)
-						var real = u.hit_points - old
-						if real > 0:
-							u.update_hp_label()
-							SignalBus.request_damage_popup.emit(u.global_position, real, false, false, true)
+						CombatHeal.apply(u, mass_heal)
 					SoulFireManager.spend(cost)
 					SignalBus.request_hint_override.emit(
 						"%s 消耗 %d 魂火" % [skill_data.display_name, cost], 1.2)
@@ -890,13 +878,7 @@ func _execute_heal(attacker: Unit, defender: Unit, forced_skill_id: String = "")
 				Globals.is_performing_action = false
 				return true
 			var base_heal_val : int = _calc_staff_heal(attacker, defender)
-			var extra_heal : int = int(base_heal_val * mult)
-			var old_hp2 : int = defender.hit_points
-			defender.hit_points = mini(defender.hit_points + extra_heal, defender.unit_stats.max_hp)
-			var actual2 : int = defender.hit_points - old_hp2
-			if actual2 > 0:
-				defender.update_hp_label()
-				SignalBus.request_damage_popup.emit(defender.global_position, actual2, false, false, true)
+			CombatHeal.apply(defender, int(base_heal_val * mult))
 
 	var free_action : bool = _consume_first_spell_free(attacker)
 	_finish_attack(attacker, defender, free_action)
@@ -906,6 +888,12 @@ func _execute_heal(attacker: Unit, defender: Unit, forced_skill_id: String = "")
 func _play_lunge_attack(attacker: Unit, defender: Unit) -> void:
 	if not is_instance_valid(attacker) or not is_instance_valid(defender): return
 	if not attacker.animated_sprite: return
+	var dir = (defender.global_position - attacker.global_position)
+	if dir.length() < 0.001: return
+	dir = dir.normalized()
+	# ★ 攻击方向动画：朝目标方向播一次移动帧，突进结束自动回 idle，
+	#   让"是谁在攻击、朝哪个方向打"一眼可读（现有四方向：down/idle/side/up）
+	attacker.play_directional_action(dir, LUNGE_DURATION)
 	var snd_tween = attacker.create_tween()
 	snd_tween.set_ignore_time_scale(true)
 	snd_tween.tween_callback(func(): SoundManager.play_attack_sound()).set_delay(LUNGE_DURATION * 0.35)
@@ -913,9 +901,6 @@ func _play_lunge_attack(attacker: Unit, defender: Unit) -> void:
 	if not mat:
 		await get_tree().create_timer(0.08, true, false, true).timeout
 		return
-	var dir = (defender.global_position - attacker.global_position)
-	if dir.length() < 0.001: return
-	dir = dir.normalized()
 	mat.set_shader_parameter("hit_offset_amount", dir * 6.0)
 	mat.set_shader_parameter("hit_duration", LUNGE_DURATION)
 	mat.set_shader_parameter("hit_elapsed", 0.0)
@@ -1003,13 +988,7 @@ func _on_kill(attacker: Unit, _defender: Unit) -> bool:
 	if skill_atk and TalentManager.is_talent_ready(attacker, "blood_rage"):
 		var lv = _get_effective_talent_level(attacker, "blood_rage")
 		var pct = BLOOD_RAGE_HEAL_PERCENT[clampi(lv - 1, 0, BLOOD_RAGE_HEAL_PERCENT.size() - 1)]
-		var heal = int(attacker.unit_stats.max_hp * pct)
-		var old_hp = attacker.hit_points
-		attacker.hit_points = mini(attacker.hit_points + heal, attacker.unit_stats.max_hp)
-		var actual = attacker.hit_points - old_hp
-		if actual > 0:
-			attacker.update_hp_label()
-			SignalBus.request_damage_popup.emit(attacker.global_position, actual, false, false, true)
+		CombatHeal.apply(attacker, int(attacker.unit_stats.max_hp * pct))
 		TalentManager.reset_talent(attacker, "blood_rage")
 
 	var cleave_triggered := false
@@ -1076,9 +1055,7 @@ func _on_kill(attacker: Unit, _defender: Unit) -> bool:
 			var ally := _lowest_hp_ally(attacker)
 			if ally != null:
 				var heal_ratio : float = 0.08 if BuildManager.has_breakthrough(attacker, "轮回", "cycle_heal") else 0.04
-				var heal := maxi(1, int(ally.unit_stats.max_hp * heal_ratio))
-				ally.hit_points = mini(ally.hit_points + heal, ally.unit_stats.max_hp)
-				SignalBus.request_damage_popup.emit(ally.global_position, heal, false, false, true)
+				CombatHeal.apply(ally, maxi(1, int(ally.unit_stats.max_hp * heal_ratio)))
 		# ★ v6.70 方案A：钩子遗物「轮回余烬」——轮回击杀回魂火时给最近存活敌人挂灼烧，
 		#   把轮回(施加端)与余烬(消费端)在同一时间轴上咬合，形成乘法式协同。
 		if attacker.relic_cycle_kill_burn > 0:
@@ -1141,13 +1118,7 @@ func _apply_aura_kill_effect(attacker : Unit, aura_id : String):
 			SoulFireManager.add(gain)
 		"kill_heal_percent":
 			var pct : float = float(params.get("heal_percent", 0.15))
-			var heal : int = int(attacker.unit_stats.max_hp * pct)
-			var old : int = attacker.hit_points
-			attacker.hit_points = mini(attacker.hit_points + heal, attacker.unit_stats.max_hp)
-			var actual : int = attacker.hit_points - old
-			if actual > 0:
-				attacker.update_hp_label()
-				SignalBus.request_damage_popup.emit(attacker.global_position, actual, false, false, true)
+			CombatHeal.apply(attacker, int(attacker.unit_stats.max_hp * pct))
 
 
 func _apply_burning_splash(attacker : Unit, center : Unit, base_damage : int, percent : float):
@@ -1268,13 +1239,7 @@ func _apply_burst_trait_effects(attacker: Unit, defender: Unit, _base_damage: in
 		for u in UnitManager.unit_list:
 			if not is_instance_valid(u) or u.hit_points <= 0: continue
 			if u.unit_stats.team_id != attacker.unit_stats.team_id: continue
-			var heal : int = int(u.unit_stats.max_hp * team_heal)
-			var old_hp : int = u.hit_points
-			u.hit_points = mini(u.hit_points + heal, u.unit_stats.max_hp)
-			var actual : int = u.hit_points - old_hp
-			if actual > 0:
-				u.update_hp_label()
-				SignalBus.request_damage_popup.emit(u.global_position, actual, false, false, true)
+			CombatHeal.apply(u, int(u.unit_stats.max_hp * team_heal))
 	var sf_gain : int = int(cfg.get("soulfire_gain", 0))
 	if sf_gain > 0:
 		SoulFireManager.add(sf_gain)
@@ -1367,6 +1332,29 @@ func _apply_skill_special_effects(attacker: Unit, target: Unit, base_damage: int
 				await _handle_skill_kill(attacker, u)
 
 
+## ★ v7.25：大魔导【灭杀】被动词条——目标所在格九宫范围（3×3）内其他敌人各吃一次同等伤害。
+##   与技能自带 AOE 共用 get_area_cells / _apply_damage_with_effects / _handle_skill_kill，
+##   但由被动词条驱动，普攻也生效；主目标格跳过，避免重复结算。
+func _apply_passive_aoe(attacker: Unit, center: Unit, base_damage: int) -> void:
+	var area : int = int(TalentManager.get_passive_params(attacker, "pass_annihilate").get("aoe_area", 9))
+	var cells : Array[Vector2i] = get_area_cells(center.grid_cell, area)
+	for c in cells:
+		if c == center.grid_cell:
+			continue
+		var u = UnitManager.get_unit_at_cell(c)
+		if not _is_alive(u) or u.unit_stats.team_id == attacker.unit_stats.team_id:
+			continue
+		await get_tree().create_timer(EXTRA_HIT_DELAY, true, false, true).timeout
+		if not _is_alive(attacker): break
+		SignalBus.request_damage_popup.emit(u.global_position, base_damage, false, false, false)
+		var dead = _apply_damage_with_effects(u, base_damage, attacker, false, false)
+		await _wait_dialogue()
+		if attacker.unit_stats.team_id == 0 and not dead:
+			SoulFireManager.on_hit(1)
+		if dead:
+			await _handle_skill_kill(attacker, u)
+
+
 ## ★ v7.16：技能范围伤害的击杀统一收尾（避免 AOE 多处重复写）。
 func _handle_skill_kill(attacker: Unit, target: Unit) -> void:
 	if not is_instance_valid(target): return
@@ -1453,9 +1441,7 @@ func _apply_damage_with_effects(defender: Unit, damage: int, attacker: Unit, is_
 			SignalBus.request_damage_popup.emit(attacker.global_position, reflect_dmg, false, false, false)
 			# ★ v6.34（B2）守护 Lv2 质变：反弹同时为自身回血（反弹量 50%）
 			if BuildManager.has_breakthrough(defender, "守护", "guard_lifesteal"):
-				var ls := maxi(1, int(reflect_dmg * 0.5))
-				defender.hit_points = mini(defender.hit_points + ls, defender.unit_stats.max_hp)
-				SignalBus.request_damage_popup.emit(defender.global_position, ls, false, false, true)
+				CombatHeal.apply(defender, maxi(1, int(reflect_dmg * 0.5)))
 			# ★ v6.66：守护团队价值——受击时全队获得 1 回合减伤（守护是团队护盾）。
 			var team_dr : float = 0.05 * float(guard_lv)
 			for u in UnitManager.unit_list:
@@ -1566,26 +1552,14 @@ func _apply_damage_with_effects(defender: Unit, damage: int, attacker: Unit, is_
 	for slot in attacker.armor_slots:
 		if slot: ls_bonus += slot.get_affix_value_float("lifesteal")
 	if ls_bonus > 0.0 and damage > 0:
-		var heal : int = int(damage * ls_bonus)
-		var old : int = attacker.hit_points
-		attacker.hit_points = mini(attacker.hit_points + heal, attacker.unit_stats.max_hp)
-		var actual : int = attacker.hit_points - old
-		if actual > 0:
-			attacker.update_hp_label()
-			SignalBus.request_damage_popup.emit(attacker.global_position, actual, false, false, true)
+		CombatHeal.apply(attacker, int(damage * ls_bonus))
 
 	if not defeated and defender.relic_turn_first_hit_regen > 0.0 and not defender.relic_turn_first_hit_regen_used:
-		var regen = int(damage * defender.relic_turn_first_hit_regen)
-		if regen > 0:
-			defender.hit_points = mini(defender.hit_points + regen, defender.unit_stats.max_hp)
-			defender.update_hp_label()
-			SignalBus.request_damage_popup.emit(defender.global_position, regen, false, false, true)
+		CombatHeal.apply(defender, int(damage * defender.relic_turn_first_hit_regen))
 		defender.relic_turn_first_hit_regen_used = true
 
 	if defeated and defender.relic_auto_revive_available:
-		defender.hit_points = defender.unit_stats.max_hp
-		defender.update_hp_label()
-		SignalBus.request_damage_popup.emit(defender.global_position, defender.hit_points, false, false, true)
+		CombatHeal.fill(defender)
 		defender.relic_auto_revive_available = false
 		if defender.relic_phoenix_revive_attack_bonus > 0.0:
 			defender.buff_attack_percent += defender.relic_phoenix_revive_attack_bonus
@@ -1597,14 +1571,7 @@ func _apply_damage_with_effects(defender: Unit, damage: int, attacker: Unit, is_
 		# v5.1：吸血走统一出口（tier 后的值），命名统一为 damage_lifesteal
 		var pct : float = SetBonusManager.get_unit_set_effect_value(attacker, "damage_lifesteal")
 		if pct > 0.0:
-			var heal : int = int(damage * pct)
-			if heal > 0:
-				var prev_hp : int = attacker.hit_points
-				attacker.hit_points = mini(attacker.hit_points + heal, attacker.unit_stats.max_hp)
-				var actual : int = attacker.hit_points - prev_hp
-				if actual > 0:
-					attacker.update_hp_label()
-					SignalBus.request_damage_popup.emit(attacker.global_position, actual, false, false, true)
+			CombatHeal.apply(attacker, int(damage * pct))
 
 	return defeated
 
@@ -2009,7 +1976,6 @@ func execute_emergency_heal(attacker: Unit, target: Unit) -> bool:
 	Globals.is_performing_action = true
 
 	var heal_amount : int = get_expected_emergency_heal(attacker, target)
-	var old_hp : int = target.hit_points
 
 	if attacker.relic_heal_bonus > 0.0:
 		heal_amount = int(heal_amount * (1.0 + attacker.relic_heal_bonus))
@@ -2018,13 +1984,9 @@ func execute_emergency_heal(attacker: Unit, target: Unit) -> bool:
 		if slot: heal_affix_bonus += slot.get_affix_value_float("heal_boost")
 	heal_amount = int(heal_amount * (1.0 + heal_affix_bonus))
 
-	target.hit_points = mini(target.hit_points + heal_amount, target.unit_stats.max_hp)
-	var actual : int = target.hit_points - old_hp
-
-	target.update_hp_label()
-	SignalBus.request_damage_popup.emit(target.global_position, actual, false, false, true)
+	# ★ v7.26：回血表现统一走 CombatHeal（急救出音效）
+	var actual : int = CombatHeal.apply(target, heal_amount, false, true, true)
 	SignalBus.request_hint_override.emit("急救 +%d（-%d 魂火）" % [actual, cost], 1.5)
-	SoundManager.play_heal_sound()
 
 	attacker.mark_attacked()
 	_finish_attack(attacker, target)

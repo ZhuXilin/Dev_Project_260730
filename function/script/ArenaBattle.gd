@@ -344,6 +344,9 @@ func _do_attack(attacker: UnitData, defender: UnitData):
 	var force_crit_skill : bool = false  # 主动技能强制暴击标记（v5.10 改为走统一暴伤通道）
 	_first_crit_this_hit = false
 
+	# ★ 攻击方向动画：攻击方朝对手播一次 side 帧（双方左右对峙），结束回 idle
+	_play_directional_action(player_sprite if is_player_attacker else enemy_sprite)
+
 	var damage = _calc_damage(attacker, defender)
 
 	# ★ v5.10 对齐正式战场：重击倍率。竞技场无 charge 叠层，用普通 damage_multiplier；
@@ -866,9 +869,30 @@ func _roll_crit(attacker: UnitData) -> bool:
 	return randf() < chance
 
 
+## 竞技场方向动作动画：双方左右对峙，攻击/受击都播 side 帧后回 idle。
+## 用 meta token 防止连续攻击/受击时旧的回 idle 定时器打断新动画。
+func _play_directional_action(sprite: AnimatedSprite2D, duration: float = 0.18):
+	if not is_instance_valid(sprite) or not sprite.sprite_frames: return
+	if not sprite.sprite_frames.has_animation("side"): return
+	var token: int = int(sprite.get_meta("action_token", 0)) + 1
+	sprite.set_meta("action_token", token)
+	sprite.play("side")
+	var tween := create_tween()
+	tween.set_ignore_time_scale(true)
+	tween.tween_interval(duration)
+	tween.tween_callback(func():
+		if not is_instance_valid(sprite): return
+		if int(sprite.get_meta("action_token", 0)) != token: return
+		if sprite.sprite_frames and sprite.sprite_frames.has_animation("idle"):
+			sprite.play("idle")
+	)
+
+
 func _play_hit_effect(sprite: AnimatedSprite2D, material: ShaderMaterial, direction: Vector2):
 	if not is_instance_valid(sprite) or not material:
 		return
+	# 受击方向动画：朝被推动方向播一次 side 帧，结束回 idle
+	_play_directional_action(sprite)
 	var dir_norm = direction.normalized()
 	var hit_offset = dir_norm * HIT_OFFSET_DISTANCE
 	material.set_shader_parameter("hit_offset_amount", hit_offset)

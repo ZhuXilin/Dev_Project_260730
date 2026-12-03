@@ -795,5 +795,73 @@
 	"anchor": "passive",
 	"tags": [],
 	"school_affinity": ""
+  },
+  "pass_annihilate": {
+	"id": "pass_annihilate",
+	"display_name": "灭杀",
+	"description": "普攻及攻击技能对目标所在格九宫范围（3×3）内敌方单位造成同等伤害",
+	"flavor": "",
+	"school": "智力",
+	"rarity": "rare",
+	"icon": "item_122.png",
+	"accumulation_threshold": 1,
+	"cooldown_after_trigger": 0,
+	"effect_type": "passive",
+	"effect_params": {
+	  "aoe_area": 9
+	},
+	"compatible_units": [],
+	"unlock_type": "default",
+	"tutorial_stage": 1,
+	"is_active_skill": false,
+	"anchor": "passive",
+	"tags": [
+	  "范围"
+	],
+	"school_affinity": ""
+  },
+  "pass_silence": {
+	"id": "pass_silence",
+	"display_name": "寂静",
+	"description": "被攻击的敌方单位下回合进入眩晕、再下回合解除（100%触发）",
+	"flavor": "",
+	"school": "智力",
+	"rarity": "rare",
+	"icon": "item_104.png",
+	"accumulation_threshold": 1,
+	"cooldown_after_trigger": 0,
+	"effect_type": "passive",
+	"effect_params": {
+	  "silence_stun_rounds": 2
+	},
+	"compatible_units": [],
+	"unlock_type": "default",
+	"tutorial_stage": 1,
+	"is_active_skill": false,
+	"anchor": "passive",
+	"tags": [],
+	"school_affinity": ""
+  },
+  "pass_lifesteal": {
+	"id": "pass_lifesteal",
+	"display_name": "吸血",
+	"description": "普攻与攻击技能命中时按造成伤害的20%回复自身生命",
+	"flavor": "",
+	"school": "力量",
+	"rarity": "rare",
+	"icon": "item_106.png",
+	"accumulation_threshold": 1,
+	"cooldown_after_trigger": 0,
+	"effect_type": "passive",
+	"effect_params": {
+	  "lifesteal_percent": 0.2
+	},
+	"compatible_units": [],
+	"unlock_type": "default",
+	"tutorial_stage": 1,
+	"is_active_skill": false,
+	"anchor": "passive",
+	"tags": [],
+	"school_affinity": ""
   }
 }

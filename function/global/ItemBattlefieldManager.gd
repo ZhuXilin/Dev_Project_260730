@@ -67,15 +67,9 @@ func try_pickup(unit: Unit) -> bool:
 	if is_instance_valid(orb):
 		orb.queue_free()
 		
-	# 回复 25% 最大 HP
+	# 回复 25% 最大 HP（★ v7.26：回血表现统一走 CombatHeal）
 	var heal : int = maxi(1, int(unit.unit_stats.max_hp * float(_config.get("heal_percent", 0.25))))
-	var old : int = unit.hit_points
-	unit.hit_points = mini(unit.hit_points + heal, unit.unit_stats.max_hp)
-	var actual : int = unit.hit_points - old
-	if actual > 0:
-		unit.update_hp_label()
-		SignalBus.request_damage_popup.emit(unit.global_position, actual, false, false, true)
-		SoundManager.play_heal_sound()
+	CombatHeal.apply(unit, heal, false, true, true)
 	return true
 
 func clear_all():
