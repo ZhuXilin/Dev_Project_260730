@@ -150,11 +150,11 @@ func start_turn(team: Team):
 				continue
 			if u.no_heal_rounds > 0: u.no_heal_rounds -= 1
 			if u.abnormal_slow_rounds > 0: u.abnormal_slow_rounds -= 1
-			# ★ v6.66：守护团队减伤 1 回合递减
-			if u.guard_team_dr_rounds > 0:
-				u.guard_team_dr_rounds -= 1
-				if u.guard_team_dr_rounds <= 0:
-					u.guard_team_dr = 0.0
+			# 守护自身减伤 2 回合递减
+			if u.guard_self_dr_rounds > 0:
+				u.guard_self_dr_rounds -= 1
+				if u.guard_self_dr_rounds <= 0:
+					u.guard_self_dr = 0.0
 			# ★ v7.24：状态递减统一走 CombatStatus（眩晕/圣伤/隐藏/蓄力）
 			CombatStatus.tick_stun(u)
 			CombatStatus.tick_holy_wound(u)
@@ -225,33 +225,9 @@ func start_turn(team: Team):
 	SignalBus.turn_changed.emit(team)
 
 
-## ★ v6.2 献祭机制：回合开始扣血换本回合攻击力，扣到 1 HP 为止（不自杀）。
+## ★ v7.27：旧「献祭回合开始扣血换攻击」觉醒机制已删除。保留空函数壳兼容调用。
 func _apply_school_turn_start() -> void:
-	for unit in UnitManager.unit_list:
-		if not is_instance_valid(unit) or unit.hit_points <= 0:
-			continue
-		if unit.unit_stats.team_id != Team.PLAYER:
-			continue
-		var lv: int = BuildManager.get_effective_school_level(unit, "献祭")
-		if lv <= 0:
-			unit.school_sacrifice_attack_bonus = 0.0
-			continue
-		var ratio: float = BuildManager.get_sacrifice_hp_cost_ratio(lv)
-		var cost: int = maxi(1, int(float(unit.unit_stats.max_hp) * ratio))
-		cost = mini(cost, maxi(0, unit.hit_points - 1))
-		if cost > 0:
-			unit.apply_damage(cost)
-			SignalBus.request_damage_popup.emit(unit.global_position, cost, false, false, false)
-		unit.school_sacrifice_attack_bonus = BuildManager.get_sacrifice_attack_bonus(lv)
-		# ★ v6.59：F4 血祭传递阵型效果已移除（献祭自身攻击加成仍保留）
-		# ★ v6.34（B2）献祭 Lv4 质变：残血(<30%)时本回合攻击加成翻倍
-		if BuildManager.has_breakthrough(unit, "献祭", "sacrifice_rage") \
-				and float(unit.hit_points) / float(maxi(1, unit.unit_stats.max_hp)) < 0.30:
-			unit.school_sacrifice_attack_bonus *= 2.0
-			SignalBus.request_hint_override.emit("献祭·焚尽 · 残血攻击翻倍！", 1.0)
-		SignalBus.request_hint_override.emit(
-			"献祭 · 扣 %d HP，本回合攻击 +%d%%" % [
-				cost, int(unit.school_sacrifice_attack_bonus * 100.0)], 0.9)
+	pass
 
 func _refresh_all_unit_colors():
 	for unit in UnitManager.unit_list:
@@ -261,9 +237,9 @@ func _refresh_all_unit_colors():
 func _apply_turn_start_regen():
 	for u in UnitManager.unit_list:
 		if u.unit_stats.team_id != 0 or u.hit_points <= 0: continue
-		var regen_from_affix : float = 0.0
-		for slot in u.armor_slots:
-			if slot: regen_from_affix += slot.get_affix_value_float("turn_regen")
+		# ★ v7.28：守护流派「回春」按力量放大；吸血流「点滴」按信仰放大，
+		#   两条词条同属 turn_regen 类型，由各自 scale_by_attr / attr 决定倍率。
+		var regen_from_affix : float = BuildManager.get_scaled_affix_total(u, "turn_regen") / 100.0
 		var regen_from_set : float = SetBonusManager.get_unit_set_effect_value(u, "turn_regen")
 		var regen_from_cross : float = 0.0
 		var cross_active : Array = SetBonusManager.get_active_cross_bonuses()

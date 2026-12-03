@@ -953,7 +953,7 @@ func _cmd_reinforce(args: Array):
 
 func _cmd_tag_pin(args: Array):
 	if args.is_empty():
-		_out("用法: tag_pin <守护|烈焰|灰烬|轮回|献祭|余烬|clear>", "red")
+		_out("用法: tag_pin <暴击|吸血|冰冻|灼烧|中毒|守护|clear>", "red")
 		return
 	if args[0] == "clear":
 		GameState.pending_tag_pin = ""

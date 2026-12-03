@@ -236,7 +236,7 @@
     "slot_machine": true,
     "effects": {
       "roll_school_boost": 2.0,
-      "roll_school_target": "烈焰"
+      "roll_school_target": "灼烧"
     }
   },
   "relic_roll_rebate": {

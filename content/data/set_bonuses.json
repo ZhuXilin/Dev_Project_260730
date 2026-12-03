@@ -1,6 +1,6 @@
 {
-  "烈焰": {
-    "description": "攻击 +10%（2件）/ +25% 且暴击伤害 +30%（含史诗质变）",
+  "暴击": {
+    "description": "攻击 +10%（2件）/ +25% 且暴击伤害 +30%（含史诗质变）【暴击套】",
     "effect": "attack_percent",
     "value": 0.1,
     "effects": [
@@ -21,17 +21,21 @@
       }
     ]
   },
-  "轮回": {
-    "description": "每回合回复 5% 最大 HP（2件）/ 10% 且 HP 上限 +10（含史诗质变）",
-    "effect": "turn_regen",
-    "value": 0.05,
+  "吸血": {
+    "description": "每回合回血 5%、伤害 8% 吸血（2件）/ 回血 10%、伤害 15% 吸血（史诗质变）【吸血套】",
+    "effect": "damage_lifesteal",
+    "value": 0.08,
     "effects": [
       {
         "effect": "turn_regen",
         "value": 0.05
+      },
+      {
+        "effect": "damage_lifesteal",
+        "value": 0.08
       }
     ],
-    "tier2_description": "每回合回复 10%，HP 上限 +10",
+    "tier2_description": "每回合回复10%、最大HP+10、伤害15%吸血",
     "tier2_effects": [
       {
         "effect": "turn_regen",
@@ -40,11 +44,15 @@
       {
         "effect": "hp_flat",
         "value": 10
+      },
+      {
+        "effect": "damage_lifesteal",
+        "value": 0.15
       }
     ]
   },
-  "灰烬": {
-    "description": "移动 +1，防御 +2（2件）/ 移动 +2，防御 +5（含史诗质变）",
+  "冰冻": {
+    "description": "移动 +1，防御 +2（2件）/ 移动 +2，防御 +5（含史诗质变）【冰冻套】",
     "effect": "move_and_defense",
     "effects": [
       {
@@ -68,44 +76,8 @@
       }
     ]
   },
-  "守护": {
-    "description": "防御 +5（2件）/ +12（含史诗质变）",
-    "effect": "defense_flat",
-    "value": 5,
-    "effects": [
-      {
-        "effect": "defense_flat",
-        "value": 5
-      }
-    ],
-    "tier2_description": "防御 +12",
-    "tier2_effects": [
-      {
-        "effect": "defense_flat",
-        "value": 12
-      }
-    ]
-  },
-  "献祭": {
-    "description": "造成伤害的 8% 回复为 HP（2件）/ 15%（含史诗质变）",
-    "effect": "damage_lifesteal",
-    "value": 0.08,
-    "effects": [
-      {
-        "effect": "damage_lifesteal",
-        "value": 0.08
-      }
-    ],
-    "tier2_description": "造成伤害的 15% 回复为 HP",
-    "tier2_effects": [
-      {
-        "effect": "damage_lifesteal",
-        "value": 0.15
-      }
-    ]
-  },
-  "余烬": {
-    "description": "魂火上限 +3（2件）/ +6（含史诗质变）",
+  "灼烧": {
+    "description": "魂火上限 +3（2件）/ +6（含史诗质变）【灼烧套】",
     "effect": "soul_fire_max",
     "value": 3,
     "effects": [
@@ -122,11 +94,55 @@
       }
     ]
   },
+  "中毒": {
+    "description": "攻击附带持续伤害（2件）/ 强化（史诗质变）【中毒套】",
+    "effect": "damage_lifesteal",
+    "value": 0.06,
+    "effects": [
+      {
+        "effect": "damage_lifesteal",
+        "value": 0.06
+      }
+    ],
+    "tier2_description": "伤害的 10% 回复为 HP",
+    "tier2_effects": [
+      {
+        "effect": "damage_lifesteal",
+        "value": 0.1
+      }
+    ]
+  },
+  "守护": {
+    "description": "防御 +3、每回合回复 3% 最大 HP（2件）/ 防御 +8、回复 8%（史诗质变）【守护套】",
+    "effect": "defense_flat",
+    "value": 3,
+    "effects": [
+      {
+        "effect": "defense_flat",
+        "value": 3
+      },
+      {
+        "effect": "turn_regen",
+        "value": 0.03
+      }
+    ],
+    "tier2_description": "防御 +8，每回合回复 8% 最大 HP",
+    "tier2_effects": [
+      {
+        "effect": "defense_flat",
+        "value": 8
+      },
+      {
+        "effect": "turn_regen",
+        "value": 0.08
+      }
+    ]
+  },
   "cross_bonuses": {
     "flame_ash": {
       "tags": [
-        "烈焰",
-        "灰烬"
+        "灼烧",
+        "冰冻"
       ],
       "min_each": 2,
       "description": "全队攻击 +10%",
@@ -135,8 +151,8 @@
     },
     "guard_sacrifice": {
       "tags": [
-        "守护",
-        "献祭"
+        "吸血",
+        "中毒"
       ],
       "min_each": 2,
       "description": "全队 HP 上限 +5",
@@ -145,8 +161,8 @@
     },
     "cycle_ember": {
       "tags": [
-        "轮回",
-        "余烬"
+        "中毒",
+        "暴击"
       ],
       "min_each": 2,
       "description": "每回合回复 3% HP",
@@ -155,8 +171,8 @@
     },
     "sacrifice_flame": {
       "tags": [
-        "献祭",
-        "烈焰"
+        "中毒",
+        "灼烧"
       ],
       "min_each": 2,
       "description": "击杀 +1 魂火",

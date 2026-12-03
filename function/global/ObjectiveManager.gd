@@ -129,11 +129,11 @@ func _roll_dynamic_objective(pool : Array) -> int:
 
 	# 主标签偏好
 	var preferred : int = -1
-	if main_tag == "守护" or main_tag == "献祭":
+	if main_tag == "冰冻" or main_tag == "吸血" or main_tag == "守护":
 		preferred = MapData.ObjectiveType.CAPTURE
-	elif main_tag == "烈焰" or main_tag == "灰烬":
+	elif main_tag == "灼烧" or main_tag == "冰冻":
 		preferred = MapData.ObjectiveType.ASSAULT
-	elif main_tag == "轮回" or main_tag == "余烬":
+	elif main_tag == "吸血" or main_tag == "暴击":
 		preferred = MapData.ObjectiveType.FLAG
 
 	# 偏好目标在池里 → 直接用；否则池里随机

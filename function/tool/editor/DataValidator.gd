@@ -15,8 +15,8 @@ const DIALOGUE_PATH : String = "res://content/data/dialogues.json"
 const UNIT_UNLOCK_PATH : String = "res://content/data/unit_unlock.json"
 const NARRATIVE_PATH : String = "res://content/data/narrative.json"
 
-const VALID_UNIT_TAGS : Array = ["物理", "法术", "烈焰", "轮回", "灰烬", "守护", "献祭", "余烬"]
-const VALID_SET_TAGS : Array = ["烈焰", "轮回", "灰烬", "守护", "献祭", "余烬"]
+const VALID_UNIT_TAGS : Array = ["物理", "法术", "暴击", "吸血", "冰冻", "灼烧", "中毒", "守护"]
+const VALID_SET_TAGS : Array = ["暴击", "吸血", "冰冻", "灼烧", "中毒", "守护"]
 # v5.1 套装 tier1/tier2 + 交叉套装效果白名单
 const VALID_SET_EFFECTS : Array = [
 	"attack_percent", "defense_flat", "move_flat", "hp_flat",
@@ -35,7 +35,7 @@ const VALID_AFFIX_TYPES : Array = [
 	#   顶层 type 只用于 AffixManager 分组/去重，校验器白名单需同步收录。
 	"abnormal_burn_apply", "abnormal_burn_consume",
 	"abnormal_frost_apply", "abnormal_frost_consume",
-	"abnormal_ash_apply", "abnormal_ash_consume"
+	"abnormal_poison_apply", "abnormal_poison_consume"
 ]
 const VALID_UNLOCK_TYPES : Array = ["unit", "relic", "aura", "route", "talent", "transform_branch"]
 const VALID_ACTION_TYPES : Array = [

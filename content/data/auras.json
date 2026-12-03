@@ -12,7 +12,7 @@
       "damage_reduction": 0.1
     },
     "research_time": 2.0,
-    "tag": "灰烬",
+    "tag": "冰冻",
     "unlock_cost": 100.0
   },
   "aura_cycle": {
@@ -27,7 +27,7 @@
       "soul_fire_gain": 1.0
     },
     "research_time": 2.0,
-    "tag": "轮回",
+    "tag": "中毒",
     "unlock_cost": 100.0
   },
   "aura_ember": {
@@ -42,7 +42,7 @@
       "soul_fire_gain": 1.0
     },
     "research_time": 3.0,
-    "tag": "余烬",
+    "tag": "暴击",
     "unlock_cost": 150.0
   },
   "aura_flame": {
@@ -57,7 +57,7 @@
       "attack_percent": 0.15
     },
     "research_time": 2.0,
-    "tag": "烈焰",
+    "tag": "灼烧",
     "unlock_cost": 100.0
   },
   "aura_guardian": {
@@ -88,7 +88,7 @@
       "heal_percent": 0.15
     },
     "research_time": 3.0,
-    "tag": "献祭",
+    "tag": "吸血",
     "unlock_cost": 150.0
   }
 }

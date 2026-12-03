@@ -191,22 +191,22 @@ static func _roll_question_node_type() -> int:
 		var add_w = 0
 		for t in top_tags:
 			match t:
-				"守护":
+				"冰冻":
 					if t_type in [MapNode.NodeType.NORMAL, MapNode.NodeType.ELITE, MapNode.NodeType.CHAPEL]:
 						add_w += 15
-				"献祭":
+				"吸血":
 					if t_type in [MapNode.NodeType.ELITE, MapNode.NodeType.FORGE]:
 						add_w += 15
-				"烈焰":
+				"灼烧":
 					if t_type in [MapNode.NodeType.ELITE, MapNode.NodeType.TREASURE]:
 						add_w += 15
-				"灰烬":
+				"中毒":
 					if t_type in [MapNode.NodeType.ELITE, MapNode.NodeType.NORMAL]:
 						add_w += 10
-				"轮回":
+				"守护":
 					if t_type in [MapNode.NodeType.TREASURE, MapNode.NodeType.CHAPEL]:
 						add_w += 15
-				"余烬":
+				"暴击":
 					if t_type in [MapNode.NodeType.FORGE, MapNode.NodeType.TREASURE]:
 						add_w += 15
 		entry["weight"] += add_w
@@ -361,10 +361,10 @@ static func _roll_non_combat_question_type() -> int:
 
 	for entry in pool:
 		if entry["type"] == MapNode.NodeType.TREASURE:
-			if tag_weights.has("守护") or tag_weights.has("献祭"):
+			if tag_weights.has("冰冻") or tag_weights.has("吸血") or tag_weights.has("守护"):
 				entry["weight"] += 15
 		elif entry["type"] == MapNode.NodeType.FORGE:
-			if tag_weights.has("轮回") or tag_weights.has("余烬"):
+			if tag_weights.has("吸血") or tag_weights.has("暴击"):
 				entry["weight"] += 15
 
 	var total : int = 0

@@ -21,16 +21,24 @@ extends Node
 
 signal build_changed(unit_name: String)
 
-## 六流派：名称 / 一句话机制 / 战斗接线点
+## ★ v7.28：六特性流派：词条特性倍率，按单位属性放大（词条值 × 属性 ÷ 10）。
+##   旧六流派（烈焰/轮回/灰烬/守护/献祭/余烬）的独立觉醒机制已全部移除；
+##   现在的「守护」是全新流派（自身防御 + 自回血，挂靠力量），与旧守护机制无关。
 const SCHOOLS: Dictionary = {
-	"烈焰": {"mechanic": "攻击附带灼烧", "hook": "damage"},
-	"轮回": {"mechanic": "击杀回 2 魂火", "hook": "kill"},
-	"灰烬": {"mechanic": "移动后留下燃烧地块", "hook": "move"},
-	"守护": {"mechanic": "格挡时反弹伤害", "hook": "block"},
-	"献祭": {"mechanic": "每回合扣血换攻击", "hook": "turn_start"},
-	"余烬": {"mechanic": "魂火耗尽时下击必暴", "hook": "crit"},
+	"暴击": {"mechanic": "暴击率/暴伤随力量放大", "hook": "damage", "attr": "strength"},
+	"吸血": {"mechanic": "吸血/治疗随信仰放大", "hook": "damage", "attr": "faith"},
+	"冰冻": {"mechanic": "冻寒施加/伤害随智力放大", "hook": "damage", "attr": "intelligence"},
+	"灼烧": {"mechanic": "灼烧施加/伤害随智力放大", "hook": "damage", "attr": "intelligence"},
+	"中毒": {"mechanic": "中毒施加/伤害随信仰放大", "hook": "damage", "attr": "faith"},
+	"守护": {"mechanic": "自身防御/回血随力量放大", "hook": "defense", "attr": "strength"},
 }
-const SCHOOL_ORDER: Array = ["烈焰", "轮回", "灰烬", "守护", "献祭", "余烬"]
+const SCHOOL_ORDER: Array = ["暴击", "吸血", "冰冻", "灼烧", "中毒", "守护"]
+
+## 流派 → 挂靠属性（倍率统一按 词条值 × 该属性 ÷ 10 计算）
+const SCHOOL_ATTR: Dictionary = {
+	"暴击": "strength", "吸血": "faith", "冰冻": "intelligence",
+	"灼烧": "intelligence", "中毒": "faith", "守护": "strength",
+}
 
 ## ============================================================
 ##  流派机制 Lv 上限 + 技能流派倾向（原共鸣已删除，v6.72）
@@ -41,23 +49,23 @@ const SCHOOL_ORDER: Array = ["烈焰", "轮回", "灰烬", "守护", "献祭", "
 ##  不再参与任何战斗数值。主数据来自 talents.json 的 school_affinity 字段。
 const SCHOOL_MECH_MAX_LEVEL: int = 4
 const SCHOOL_BY_SKILL: Dictionary = {
-	"active_fireball": "烈焰",
-	"active_dragon_breath": "灰烬",
-	"active_dive": "灰烬",
+	"active_fireball": "灼烧",
+	"active_dragon_breath": "灼烧",
+	"active_dive": "冰冻",
 	"active_taunt": "守护",
-	"active_charge": "献祭",
-	"active_heavy_slash": "献祭",
-	"active_mass_heal": "轮回",
-	"active_pierce": "余烬",
-	"active_snipe": "余烬",
-	"active_cleave": "献祭",
-	"active_guard_break": "余烬",
-	"active_swift_shot": "灰烬",
-	"active_whirlwind": "烈焰",
+	"active_charge": "暴击",
+	"active_heavy_slash": "暴击",
+	"active_mass_heal": "守护",
+	"active_pierce": "暴击",
+	"active_snipe": "暴击",
+	"active_cleave": "暴击",
+	"active_guard_break": "暴击",
+	"active_swift_shot": "冰冻",
+	"active_whirlwind": "灼烧",
 	"active_battle_cry": "守护",
-	"active_soul_burn": "献祭",
-	"active_magic_pierce": "余烬",
-	"active_execute": "轮回",
+	"active_soul_burn": "中毒",
+	"active_magic_pierce": "冰冻",
+	"active_execute": "暴击",
 }
 
 ## 单位流派槽名单（v6 冻结）。未列出的单位默认 2 槽。
@@ -216,7 +224,7 @@ func get_school_of_affixes(affixes: Array, fallback_item_id: String = "") -> Str
 			if is_school(t) and not found.has(t):
 				found.append(t)
 	# ★ v6.54 方案A：专精防具（affix_schools 非空）优先取锁定池内的流派，
-	#   避免"防具锁守护、词条是灰烬护体(灰烬+守护)"时判定打架。
+	#   避免"防具锁冰冻、词条跨流派"时判定打架。
 	var fallback_data : ItemData = ItemManager.get_item_data(fallback_item_id)
 	var locked : Array = fallback_data.affix_schools if fallback_data != null else []
 	if not locked.is_empty():
@@ -294,7 +302,7 @@ func get_school_level(unit: UnitData, school: String) -> int:
 
 
 # ============================================================
-#  战斗层统一入口：有效 Lv 与六流派机制数值表
+#  战斗层统一入口：有效 Lv 与六特性流派数值表
 # ============================================================
 
 ## Unit / UnitData 都接受；战斗层只认这里给出的有效 Lv。
@@ -326,57 +334,54 @@ func get_effective_school_level(unit, school: String) -> int:
 	return get_school_level(_unit_data_of(unit), school)
 
 
-## 烈焰有效 Lv（战斗层旧接口）。
-func get_flame_level(unit) -> int:
-	return get_effective_school_level(unit, "烈焰")
-
-
-## 烈焰灼烧伤害倍率：Lv1 15% / Lv2 25% / Lv3 35% / Lv4 45%（按本次伤害）
-func get_flame_burn_ratio(level: int) -> float:
-	if level <= 0:
+## ★ v7.27：流派倍率统一查询——词条值 × 挂靠属性 ÷ 10。
+##   _affix_type 仅作语义标识；attr 由调用方显式传入（留空默认 strength）。
+##   单位属性走 effective（含爆发加成）。返回词条原值量纲，消费方自行 /100 转比例。
+##   ★ 当前主路径是 get_scaled_affix_total()（从词条自身读 scale_by_attr/attr）；本函数保留供外部传入数值的场景使用。
+func get_scaled_affix_value(unit, _affix_type: String, value: int, attr: String = "") -> float:
+	if unit == null or value == 0:
 		return 0.0
-	return 0.15 + 0.10 * float(mini(level, SCHOOL_MECH_MAX_LEVEL) - 1)
-
-
-## 守护：受击反弹比例，触发格挡时翻倍（在 CombatManager 处理）
-func get_guard_reflect_ratio(level: int) -> float:
-	if level <= 0:
+	if attr == "":
+		attr = "strength"
+	var ud : UnitData = _unit_data_of(unit)
+	if ud == null:
 		return 0.0
-	return 0.30 + 0.15 * float(mini(level, SCHOOL_MECH_MAX_LEVEL) - 1)
+	var attr_val : int = ud.get_effective_attr(attr)
+	return float(value) * float(attr_val) / 10.0
 
 
-## 轮回：击杀额外回魂火（_on_kill 已有命中 +1，此处是额外量）
-func get_cycle_soul_gain(level: int) -> int:
-	if level <= 0:
-		return 0
-	return mini(level + 1, 5)
-
-
-## 献祭：回合开始扣血比例 / 本回合攻击加成
-func get_sacrifice_hp_cost_ratio(level: int) -> float:
-	if level <= 0:
+## ★ v7.28：缩放词条聚合——从 Unit / UnitData 的 armor_slots 汇总某类型词条值。
+##   每条词条按自身 scale_by_attr / attr 决定挂靠属性；无标记词条保持原值。
+##   返回词条原值量纲，消费方自行 /100 转比例。Unit / UnitData 都可传。
+func get_scaled_affix_total(unit, affix_type: String) -> float:
+	var ud : UnitData = _unit_data_of(unit)
+	if ud == null:
 		return 0.0
-	return 0.03 + 0.01 * float(mini(level, SCHOOL_MECH_MAX_LEVEL) - 1)
-
-
-func get_sacrifice_attack_bonus(level: int) -> float:
-	if level <= 0:
+	var slots_v : Variant = unit.get("armor_slots")
+	if not (slots_v is Array):
 		return 0.0
-	return 0.10 + 0.05 * float(mini(level, SCHOOL_MECH_MAX_LEVEL) - 1)
+	var total : float = 0.0
+	for sv in (slots_v as Array):
+		if not (sv is ItemInstance):
+			continue
+		for a in (sv as ItemInstance).affixes:
+			if not (a is Dictionary):
+				continue
+			var ad : Dictionary = AffixManager.get_affix(str((a as Dictionary).get("id", "")))
+			if str(ad.get("type", "")) != affix_type:
+				continue
+			var raw : int = int((a as Dictionary).get("value", 0))
+			if bool(ad.get("scale_by_attr", false)):
+				var attr : String = str(ad.get("attr", "strength"))
+				total += float(raw) * float(ud.get_effective_attr(attr)) / 10.0
+			else:
+				total += float(raw)
+	return total
 
 
-## 灰烬：移动后在起点留下燃烧地块，敌人踩中受伤（一次性）
-func get_ash_tile_damage(level: int) -> int:
-	if level <= 0:
-		return 0
-	return 3 + 2 * (mini(level, SCHOOL_MECH_MAX_LEVEL) - 1)
-
-
-## 余烬：魂火耗尽后下一次攻击必暴，并追加暴伤
-func get_ember_crit_bonus(level: int) -> float:
-	if level <= 0:
-		return 0.0
-	return 0.10 * float(mini(level, SCHOOL_MECH_MAX_LEVEL))
+## 流派挂靠属性名（供 UI / 消费方读取）
+func get_school_attr(school: String) -> String:
+	return str(SCHOOL_ATTR.get(school, "strength"))
 
 
 # ============================================================
@@ -386,16 +391,16 @@ func get_ember_crit_bonus(level: int) -> float:
 const BREAKTHROUGH_LV2: int = 2
 const BREAKTHROUGH_LV4: int = 4
 
-## 某流派在当前有效 Lv 下是否解锁了指定质变能力。
-## key 见下表：flame_stack / flame_spread / guard_lifesteal / guard_teamshield /
-##   cycle_heal / cycle_reset / ash_persist / ash_burst /
-##   sacrifice_shieldfirst / sacrifice_rage / ember_pierce / ember_burnout
+## ★ v7.28：六特性流派质变——Lv2 倍率强化 / Lv4 额外效果。
+## key：crit_focus / crit_execute / leech_surge / leech_renew /
+##      frost_pierce / frost_shatter / burn_pierce / burn_wildfire /
+##      poison_pierce / poison_deep / guard_fortify / guard_renew
 func has_breakthrough(unit, school: String, key: String) -> bool:
 	var lv := get_effective_school_level(unit, school)
 	match key:
-		"flame_stack", "guard_lifesteal", "cycle_heal", "ash_persist", "sacrifice_shieldfirst", "ember_pierce":
+		"crit_focus", "leech_surge", "frost_pierce", "burn_pierce", "poison_pierce", "guard_fortify":
 			return lv >= BREAKTHROUGH_LV2
-		"flame_spread", "guard_teamshield", "cycle_reset", "ash_burst", "sacrifice_rage", "ember_burnout":
+		"crit_execute", "leech_renew", "frost_shatter", "burn_wildfire", "poison_deep", "guard_renew":
 			return lv >= BREAKTHROUGH_LV4
 	return false
 
@@ -407,12 +412,12 @@ func get_breakthroughs(unit, school: String) -> Array:
 	if eff <= 0:
 		return keys
 	var all: Dictionary = {
-		"烈焰": ["flame_stack", "flame_spread"],
-		"守护": ["guard_lifesteal", "guard_teamshield"],
-		"轮回": ["cycle_heal", "cycle_reset"],
-		"灰烬": ["ash_persist", "ash_burst"],
-		"献祭": ["sacrifice_shieldfirst", "sacrifice_rage"],
-		"余烬": ["ember_pierce", "ember_burnout"],
+		"暴击": ["crit_focus", "crit_execute"],
+		"吸血": ["leech_surge", "leech_renew"],
+		"冰冻": ["frost_pierce", "frost_shatter"],
+		"灼烧": ["burn_pierce", "burn_wildfire"],
+		"中毒": ["poison_pierce", "poison_deep"],
+		"守护": ["guard_fortify", "guard_renew"],
 	}
 	for k in all.get(school, []):
 		if has_breakthrough(unit, school, k):

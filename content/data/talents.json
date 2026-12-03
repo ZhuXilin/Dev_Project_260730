@@ -29,7 +29,7 @@
 	],
 	"cost": 4,
 	"cooldown": 0,
-	"school_affinity": "献祭"
+	"school_affinity": "暴击"
   },
   "active_pierce": {
 	"id": "active_pierce",
@@ -61,7 +61,7 @@
 	],
 	"cost": 3,
 	"cooldown": 0,
-	"school_affinity": "余烬"
+	"school_affinity": "暴击"
   },
   "active_heavy_slash": {
 	"id": "active_heavy_slash",
@@ -93,7 +93,7 @@
 	],
 	"cost": 5,
 	"cooldown": 0,
-	"school_affinity": "献祭"
+	"school_affinity": "暴击"
   },
   "active_snipe": {
 	"id": "active_snipe",
@@ -126,7 +126,7 @@
 	],
 	"cost": 4,
 	"cooldown": 0,
-	"school_affinity": "余烬"
+	"school_affinity": "暴击"
   },
   "active_dive": {
 	"id": "active_dive",
@@ -158,7 +158,7 @@
 	],
 	"cost": 3,
 	"cooldown": 0,
-	"school_affinity": "灰烬"
+	"school_affinity": "冰冻"
   },
   "active_fireball": {
 	"id": "active_fireball",
@@ -191,7 +191,7 @@
 	],
 	"cost": 5,
 	"cooldown": 0,
-	"school_affinity": "烈焰"
+	"school_affinity": "灼烧"
   },
   "active_mass_heal": {
 	"id": "active_mass_heal",
@@ -223,7 +223,7 @@
 	],
 	"cost": 4,
 	"cooldown": 2,
-	"school_affinity": "轮回"
+	"school_affinity": "守护"
   },
   "active_dragon_breath": {
 	"id": "active_dragon_breath",
@@ -256,7 +256,7 @@
 	],
 	"cost": 5,
 	"cooldown": 0,
-	"school_affinity": "灰烬"
+	"school_affinity": "灼烧"
   },
   "active_taunt": {
 	"id": "active_taunt",
@@ -284,7 +284,7 @@
 	"tags": [
 	  "控制",
 	  "近战",
-      "守护"
+      "冰冻"
 	],
 	"cost": 3,
 	"cooldown": 3,
@@ -318,7 +318,7 @@
 	],
 	"cost": 2,
 	"cooldown": 0,
-	"school_affinity": "献祭"
+	"school_affinity": "暴击"
   },
   "active_guard_break": {
 	"id": "active_guard_break",
@@ -347,7 +347,7 @@
 	],
 	"cost": 2,
 	"cooldown": 0,
-	"school_affinity": "余烬"
+	"school_affinity": "暴击"
   },
   "active_swift_shot": {
 	"id": "active_swift_shot",
@@ -376,7 +376,7 @@
 	],
 	"cost": 2,
 	"cooldown": 0,
-	"school_affinity": "灰烬"
+	"school_affinity": "冰冻"
   },
   "active_whirlwind": {
 	"id": "active_whirlwind",
@@ -406,7 +406,7 @@
 	],
 	"cost": 3,
 	"cooldown": 0,
-	"school_affinity": "烈焰"
+	"school_affinity": "灼烧"
   },
   "active_battle_cry": {
 	"id": "active_battle_cry",
@@ -463,11 +463,11 @@
 	"tags": [
 	  "近战",
 	  "异常",
-      "献祭"
+      "吸血"
 	],
 	"cost": 2,
 	"cooldown": 0,
-	"school_affinity": "献祭"
+	"school_affinity": "中毒"
   },
   "active_magic_pierce": {
 	"id": "active_magic_pierce",
@@ -497,7 +497,7 @@
 	],
 	"cost": 3,
 	"cooldown": 0,
-	"school_affinity": "余烬"
+	"school_affinity": "冰冻"
   },
   "active_execute": {
 	"id": "active_execute",
@@ -527,7 +527,7 @@
 	],
 	"cost": 3,
 	"cooldown": 2,
-	"school_affinity": "轮回"
+	"school_affinity": "暴击"
   },
   "pass_execute": {
 	"id": "pass_execute",

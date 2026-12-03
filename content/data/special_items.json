@@ -16,14 +16,14 @@
     "price": 100,
     "effect_type": "tag_pin",
     "options": [
-      "守护",
-      "烈焰",
-      "灰烬",
-      "轮回",
-      "献祭",
-      "余烬"
-    ],
-    "disabled_reason": "已挂起"
+      "暴击",
+      "吸血",
+      "冰冻",
+    "灼烧",
+    "中毒",
+    "守护"
+  ],
+  "disabled_reason": "已挂起"
   },
   "sf_threshold": {
     "id": "sf_threshold",

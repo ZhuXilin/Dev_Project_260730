@@ -68,7 +68,7 @@ func _fill_relic_column():
 		if data.is_empty() or not _matches_filter(data): continue
 		relic_list.add_child(_make_relic_button(relic_id, data, true))
 
-func _make_item_button(data, unlocked: bool) -> Button:
+func _make_item_button(data, _unlocked: bool) -> Button:
 	var btn = Button.new()
 	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn.custom_minimum_size = Vector2(20, 20)
@@ -84,7 +84,7 @@ func _make_item_button(data, unlocked: bool) -> Button:
 	btn.mouse_entered.connect(_show_item_detail.bind(data))
 	return btn
 
-func _make_relic_button(relic_id: String, data: Dictionary, unlocked: bool) -> Button:
+func _make_relic_button(relic_id: String, data: Dictionary, _unlocked: bool) -> Button:
 	var btn = Button.new()
 	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn.custom_minimum_size = Vector2(20, 20)

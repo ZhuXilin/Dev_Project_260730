@@ -460,7 +460,7 @@
 		  "effect": {
 			"params": {
 			  "amount": 8.0,
-			  "tag": "守护"
+			  "tag": "冰冻"
 			},
 			"type": "shop_tag_weight_boost"
 		  },
@@ -480,7 +480,7 @@
 		  "effect": {
 			"params": {
 			  "amount": 6.0,
-			  "tag": "轮回"
+			  "tag": "吸血"
 			},
 			"type": "shop_tag_weight_boost"
 		  },
@@ -520,7 +520,7 @@
 		  "condition": {
 			"min_tag_count": {
 			  "count": 2.0,
-			  "tag": "余烬"
+			  "tag": "暴击"
 			}
 		  },
 		  "effect": {
@@ -547,7 +547,7 @@
 		  "effect": {
 			"params": {
 			  "amount": 6.0,
-			  "tag": "烈焰"
+			  "tag": "灼烧"
 			},
 			"type": "shop_tag_weight_boost"
 		  },

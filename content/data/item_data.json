@@ -6,17 +6,14 @@
 	"icon": "item_065",
 	"id": "arcane_crown",
 	"magic_defense": 20,
-	"modifier": {
-	  "faith": 1.0,
-	  "intelligence": 2.0
-	},
+	"modifier": {},
 	"name": "奥术王冠",
 	"physical_defense": 8,
 	"price": 300.0,
 	"quality": "legendary",
 	"slot_count": 1.0,
 	"tags": [
-      "轮回"
+      "吸血"
 	],
 	"type": "armor",
 	"use_type": "equipment",
@@ -36,12 +33,12 @@
 	"quality": "common",
 	"slot_count": 1.0,
 	"tags": [
-      "灰烬"
+      "冰冻"
 	],
 	"type": "armor",
 	"use_type": "equipment",
 	"affix_schools": [
-      "灰烬"
+      "冰冻"
 	]
   },
   "ash_devourer": {
@@ -51,17 +48,14 @@
 	"icon": "item_024",
 	"id": "ash_devourer",
 	"magic_defense": 8,
-	"modifier": {
-	  "dexterity": 1.0,
-	  "strength": 3.0
-	},
+	"modifier": {},
 	"name": "噬灰者",
 	"physical_defense": 24,
 	"price": 340.0,
 	"quality": "legendary",
 	"slot_count": 1.0,
 	"tags": [
-      "灰烬"
+      "中毒"
 	],
 	"type": "armor",
 	"use_type": "equipment",
@@ -74,17 +68,14 @@
 	"icon": "item_037",
 	"id": "blood_moon_crown",
 	"magic_defense": 20,
-	"modifier": {
-	  "faith": 3.0,
-	  "strength": 2.0
-	},
+	"modifier": {},
 	"name": "血月王冠",
 	"physical_defense": 8,
 	"price": 360.0,
 	"quality": "legendary",
 	"slot_count": 1.0,
 	"tags": [
-      "献祭"
+      "中毒"
 	],
 	"type": "armor",
 	"use_type": "equipment",
@@ -97,17 +88,14 @@
 	"icon": "item_055",
 	"id": "blood_oath_mask",
 	"magic_defense": 4,
-	"modifier": {
-	  "faith": 1.0,
-	  "strength": 2.0
-	},
+	"modifier": {},
 	"name": "血誓面具",
 	"physical_defense": 16,
 	"price": 175.0,
 	"quality": "epic",
 	"slot_count": 1.0,
 	"tags": [
-      "献祭"
+      "中毒"
 	],
 	"type": "armor",
 	"use_type": "equipment",
@@ -120,10 +108,7 @@
 	"icon": "item_023",
 	"id": "bulwark_helm",
 	"magic_defense": 6,
-	"modifier": {
-	  "faith": 1.0,
-	  "strength": 2.0
-	},
+	"modifier": {},
 	"name": "壁垒头盔",
 	"physical_defense": 22,
 	"price": 200.0,
@@ -145,16 +130,14 @@
 	"icon": "item_062",
 	"id": "burning_core",
 	"magic_defense": 8,
-	"modifier": {
-	  "strength": 2.0
-	},
+	"modifier": {},
 	"name": "爆燃之核",
 	"physical_defense": 15,
 	"price": 0.0,
 	"quality": "legendary",
 	"slot_count": 1.0,
 	"tags": [
-      "灰烬"
+      "冰冻"
 	],
 	"type": "armor",
 	"use_type": "equipment",
@@ -167,17 +150,14 @@
 	"icon": "item_018",
 	"id": "cinder_boots",
 	"magic_defense": 5,
-	"modifier": {
-	  "dexterity": 2.0,
-	  "move_range": 1.0
-	},
+	"modifier": {},
 	"name": "烬火战靴",
 	"physical_defense": 6,
 	"price": 170.0,
 	"quality": "epic",
 	"slot_count": 1.0,
 	"tags": [
-      "灰烬"
+      "冰冻"
 	],
 	"type": "armor",
 	"use_type": "equipment",
@@ -190,17 +170,14 @@
 	"icon": "item_014",
 	"id": "dragon_scale_armor",
 	"magic_defense": 15,
-	"modifier": {
-	  "faith": 1.0,
-	  "strength": 2.0
-	},
+	"modifier": {},
 	"name": "龙鳞甲",
 	"physical_defense": 22,
 	"price": 360.0,
 	"quality": "legendary",
 	"slot_count": 1.0,
 	"tags": [
-      "余烬"
+      "守护"
 	],
 	"type": "armor",
 	"use_type": "equipment",
@@ -220,12 +197,12 @@
 	"quality": "rare",
 	"slot_count": 1.0,
 	"tags": [
-      "余烬"
+      "暴击"
 	],
 	"type": "armor",
 	"use_type": "equipment",
 	"affix_schools": [
-      "余烬"
+      "暴击"
 	]
   },
   "ember_shard": {
@@ -235,16 +212,14 @@
 	"icon": "item_027",
 	"id": "ember_shard",
 	"magic_defense": 3,
-	"modifier": {
-	  "intelligence": 1.0
-	},
+	"modifier": {},
 	"name": "余烬碎片",
 	"physical_defense": 3,
 	"price": 22.0,
 	"quality": "common",
 	"slot_count": 1.0,
 	"tags": [
-      "余烬"
+      "暴击"
 	],
 	"type": "armor",
 	"use_type": "equipment",
@@ -257,17 +232,14 @@
 	"icon": "item_022",
 	"id": "emberheart_plate",
 	"magic_defense": 12,
-	"modifier": {
-	  "faith": 1.0,
-	  "intelligence": 2.0
-	},
+	"modifier": {},
 	"name": "余烬之心",
 	"physical_defense": 15,
 	"price": 185.0,
 	"quality": "epic",
 	"slot_count": 1.0,
 	"tags": [
-      "余烬"
+      "守护"
 	],
 	"type": "armor",
 	"use_type": "equipment",
@@ -282,16 +254,14 @@
 	"icon": "item_063",
 	"id": "endless_cycle",
 	"magic_defense": 12,
-	"modifier": {
-	  "intelligence": 2.0
-	},
+	"modifier": {},
 	"name": "无尽轮回",
 	"physical_defense": 8,
 	"price": 0.0,
 	"quality": "legendary",
 	"slot_count": 1.0,
 	"tags": [
-      "轮回"
+      "吸血"
 	],
 	"type": "armor",
 	"use_type": "equipment",
@@ -313,7 +283,7 @@
 	"quality": "legendary",
 	"slot_count": 1.0,
 	"tags": [
-      "余烬"
+      "暴击"
 	],
 	"type": "armor",
 	"use_type": "equipment",
@@ -326,17 +296,14 @@
 	"icon": "item_028",
 	"id": "eternal_flame_robe",
 	"magic_defense": 18,
-	"modifier": {
-	  "faith": 1.0,
-	  "intelligence": 3.0
-	},
+	"modifier": {},
 	"name": "永焰长袍",
 	"physical_defense": 12,
 	"price": 350.0,
 	"quality": "legendary",
 	"slot_count": 1.0,
 	"tags": [
-      "余烬"
+      "暴击"
 	],
 	"type": "armor",
 	"use_type": "equipment",
@@ -349,16 +316,14 @@
 	"icon": "item_008",
 	"id": "flame_glaive_armor",
 	"magic_defense": 3,
-	"modifier": {
-	  "strength": 2.0
-	},
+	"modifier": {},
 	"name": "焰刃胸甲",
 	"physical_defense": 12,
 	"price": 110.0,
 	"quality": "rare",
 	"slot_count": 1.0,
 	"tags": [
-      "烈焰"
+      "灼烧"
 	],
 	"type": "armor",
 	"use_type": "equipment",
@@ -371,17 +336,14 @@
 	"icon": "item_029",
 	"id": "flame_sovereign",
 	"magic_defense": 15,
-	"modifier": {
-	  "dexterity": 2.0,
-	  "strength": 3.0
-	},
+	"modifier": {},
 	"name": "焚天战铠",
 	"physical_defense": 24,
 	"price": 380.0,
 	"quality": "legendary",
 	"slot_count": 1.0,
 	"tags": [
-      "烈焰"
+      "灼烧"
 	],
 	"type": "armor",
 	"use_type": "equipment",
@@ -394,22 +356,19 @@
 	"icon": "item_017",
 	"id": "flamebrand_plate",
 	"magic_defense": 10,
-	"modifier": {
-	  "dexterity": 1.0,
-	  "strength": 2.0
-	},
+	"modifier": {},
 	"name": "焰纹铠",
 	"physical_defense": 18,
 	"price": 180.0,
 	"quality": "epic",
 	"slot_count": 1.0,
 	"tags": [
-      "烈焰"
+      "灼烧"
 	],
 	"type": "armor",
 	"use_type": "equipment",
 	"affix_schools": [
-      "烈焰"
+      "灼烧"
 	]
   },
   "guard_ring": {
@@ -419,9 +378,7 @@
 	"icon": "item_020",
 	"id": "guard_ring",
 	"magic_defense": 0,
-	"modifier": {
-	  "strength": 1.0
-	},
+	"modifier": {},
 	"name": "守护戒指",
 	"physical_defense": 8,
 	"price": 80.0,
@@ -485,10 +442,7 @@
 	"icon": "item_004",
 	"id": "knight_armor",
 	"magic_defense": 8,
-	"modifier": {
-	  "faith": 1.0,
-	  "strength": 1.0
-	},
+	"modifier": {},
 	"name": "骑士甲",
 	"physical_defense": 22,
 	"price": 100.0,
@@ -502,18 +456,15 @@
 	"affix_schools": []
   },
   "lava_bastion": {
-	"description": "熔合产物（守护）：受击时消耗 1 魂火，反弹 15% 伤害",
+	"description": "熔合产物（守护）：高防御，优先 roll 守护词条（防御/护盾/回血随力量放大）",
 	"equipment_slot": "armor",
 	"flavor": "",
-	"fusion_effect": "guard_counter_burn",
+	"fusion_effect": "guard_defense_regen",
 	"fusion_id": "lava_bastion",
 	"icon": "item_076",
 	"id": "lava_bastion",
 	"magic_defense": 12,
-	"modifier": {
-	  "faith": 1.0,
-	  "strength": 2.0
-	},
+	"modifier": {},
 	"name": "熔岩壁垒",
 	"physical_defense": 22,
 	"price": 0.0,
@@ -533,16 +484,14 @@
 	"icon": "item_006",
 	"id": "leather_armor",
 	"magic_defense": 0,
-	"modifier": {
-	  "dexterity": 1.0
-	},
+	"modifier": {},
 	"name": "皮甲",
 	"physical_defense": 8,
 	"price": 25.0,
 	"quality": "common",
 	"slot_count": 1.0,
 	"tags": [
-      "灰烬"
+      "冰冻"
 	],
 	"type": "armor",
 	"use_type": "equipment",
@@ -555,17 +504,14 @@
 	"icon": "item_012",
 	"id": "mage_robe",
 	"magic_defense": 20,
-	"modifier": {
-	  "faith": 1.0,
-	  "intelligence": 1.0
-	},
+	"modifier": {},
 	"name": "法袍",
 	"physical_defense": 5,
 	"price": 70.0,
 	"quality": "rare",
 	"slot_count": 1.0,
 	"tags": [
-      "轮回"
+      "吸血"
 	],
 	"type": "armor",
 	"use_type": "equipment",
@@ -592,7 +538,9 @@
 	"price": 0.0,
 	"quality": "legendary",
 	"slot_count": 1.0,
-	"tags": [],
+	"tags": [
+      "暴击"
+	],
 	"type": "armor",
 	"use_type": "equipment",
 	"affix_schools": []
@@ -618,7 +566,9 @@
 	"price": 0.0,
 	"quality": "legendary",
 	"slot_count": 1.0,
-	"tags": [],
+	"tags": [
+      "暴击"
+	],
 	"type": "armor",
 	"use_type": "equipment",
 	"affix_schools": []
@@ -644,7 +594,9 @@
 	"price": 0.0,
 	"quality": "legendary",
 	"slot_count": 1.0,
-	"tags": [],
+	"tags": [
+      "暴击"
+	],
 	"type": "armor",
 	"use_type": "equipment",
 	"affix_schools": []
@@ -670,7 +622,9 @@
 	"price": 0.0,
 	"quality": "legendary",
 	"slot_count": 1.0,
-	"tags": [],
+	"tags": [
+      "暴击"
+	],
 	"type": "armor",
 	"use_type": "equipment",
 	"affix_schools": []
@@ -696,7 +650,9 @@
 	"price": 0.0,
 	"quality": "legendary",
 	"slot_count": 1.0,
-	"tags": [],
+	"tags": [
+      "暴击"
+	],
 	"type": "armor",
 	"use_type": "equipment",
 	"affix_schools": []
@@ -722,7 +678,9 @@
 	"price": 0.0,
 	"quality": "legendary",
 	"slot_count": 1.0,
-	"tags": [],
+	"tags": [
+      "暴击"
+	],
 	"type": "armor",
 	"use_type": "equipment",
 	"affix_schools": []
@@ -748,7 +706,9 @@
 	"price": 0.0,
 	"quality": "legendary",
 	"slot_count": 1.0,
-	"tags": [],
+	"tags": [
+      "暴击"
+	],
 	"type": "armor",
 	"use_type": "equipment",
 	"affix_schools": []
@@ -774,7 +734,9 @@
 	"price": 0.0,
 	"quality": "legendary",
 	"slot_count": 1.0,
-	"tags": [],
+	"tags": [
+      "暴击"
+	],
 	"type": "armor",
 	"use_type": "equipment",
 	"affix_schools": []
@@ -800,7 +762,9 @@
 	"price": 0.0,
 	"quality": "legendary",
 	"slot_count": 1.0,
-	"tags": [],
+	"tags": [
+      "暴击"
+	],
 	"type": "armor",
 	"use_type": "equipment",
 	"affix_schools": []
@@ -812,16 +776,14 @@
 	"icon": "item_037",
 	"id": "novice_robe",
 	"magic_defense": 6,
-	"modifier": {
-	  "faith": 1.0
-	},
+	"modifier": {},
 	"name": "学徒法袍",
 	"physical_defense": 2,
 	"price": 26.0,
 	"quality": "common",
 	"slot_count": 1.0,
 	"tags": [
-      "轮回"
+      "吸血"
 	],
 	"type": "armor",
 	"use_type": "equipment",
@@ -841,7 +803,7 @@
 	"quality": "common",
 	"slot_count": 1.0,
 	"tags": [
-      "守护"
+      "冰冻"
 	],
 	"type": "armor",
 	"use_type": "equipment",
@@ -854,22 +816,19 @@
 	"icon": "item_009",
 	"id": "phoenix_cloak",
 	"magic_defense": 12,
-	"modifier": {
-	  "dexterity": 2.0,
-	  "move_range": 1.0
-	},
+	"modifier": {},
 	"name": "凤凰披风",
 	"physical_defense": 12,
 	"price": 280.0,
 	"quality": "legendary",
 	"slot_count": 1.0,
 	"tags": [
-      "烈焰"
+      "灼烧"
 	],
 	"type": "armor",
 	"use_type": "equipment",
 	"affix_schools": [
-      "烈焰"
+      "灼烧"
 	]
   },
   "phoenix_feather": {
@@ -881,16 +840,14 @@
 	"icon": "item_027",
 	"id": "phoenix_feather",
 	"magic_defense": 8,
-	"modifier": {
-	  "dexterity": 2.0
-	},
+	"modifier": {},
 	"name": "烈焰之羽",
 	"physical_defense": 12,
 	"price": 0.0,
 	"quality": "legendary",
 	"slot_count": 1.0,
 	"tags": [
-      "烈焰"
+      "灼烧"
 	],
 	"type": "armor",
 	"use_type": "equipment",
@@ -903,21 +860,19 @@
 	"icon": "item_033",
 	"id": "power_ring",
 	"magic_defense": 0,
-	"modifier": {
-	  "strength": 2.0
-	},
+	"modifier": {},
 	"name": "力量戒指",
 	"physical_defense": 0,
 	"price": 80.0,
 	"quality": "rare",
 	"slot_count": 1.0,
 	"tags": [
-      "烈焰"
+      "灼烧"
 	],
 	"type": "armor",
 	"use_type": "equipment",
 	"affix_schools": [
-      "烈焰"
+      "灼烧"
 	]
   },
   "sacrificial_bracer": {
@@ -927,16 +882,14 @@
 	"icon": "item_040",
 	"id": "sacrificial_bracer",
 	"magic_defense": 2,
-	"modifier": {
-	  "strength": 2.0
-	},
+	"modifier": {},
 	"name": "祭刃护腕",
 	"physical_defense": 6,
 	"price": 95.0,
 	"quality": "rare",
 	"slot_count": 1.0,
 	"tags": [
-      "献祭"
+      "中毒"
 	],
 	"type": "armor",
 	"use_type": "equipment",
@@ -949,16 +902,14 @@
 	"icon": "item_010",
 	"id": "sacrificial_mask",
 	"magic_defense": 0,
-	"modifier": {
-	  "faith": 1.0
-	},
+	"modifier": {},
 	"name": "献祭面具",
 	"physical_defense": 5,
 	"price": 85.0,
 	"quality": "rare",
 	"slot_count": 1.0,
 	"tags": [
-      "献祭"
+      "中毒"
 	],
 	"type": "armor",
 	"use_type": "equipment",
@@ -971,16 +922,14 @@
 	"icon": "item_019",
 	"id": "samsara_beads",
 	"magic_defense": 12,
-	"modifier": {
-	  "faith": 2.0
-	},
+	"modifier": {},
 	"name": "轮回念珠",
 	"physical_defense": 2,
 	"price": 100.0,
 	"quality": "rare",
 	"slot_count": 1.0,
 	"tags": [
-      "轮回"
+      "吸血"
 	],
 	"type": "armor",
 	"use_type": "equipment",
@@ -993,17 +942,14 @@
 	"icon": "item_058",
 	"id": "samsara_robe",
 	"magic_defense": 18,
-	"modifier": {
-	  "faith": 2.0,
-	  "intelligence": 1.0
-	},
+	"modifier": {},
 	"name": "轮回法衣",
 	"physical_defense": 6,
 	"price": 190.0,
 	"quality": "epic",
 	"slot_count": 1.0,
 	"tags": [
-      "轮回"
+      "吸血"
 	],
 	"type": "armor",
 	"use_type": "equipment",
@@ -1016,10 +962,7 @@
 	"icon": "item_015",
 	"id": "soul_guardian_plate",
 	"magic_defense": 20,
-	"modifier": {
-	  "faith": 2.0,
-	  "strength": 2.0
-	},
+	"modifier": {},
 	"name": "魂守铠",
 	"physical_defense": 25,
 	"price": 320.0,
@@ -1039,16 +982,14 @@
 	"icon": "item_031",
 	"id": "speed_boots",
 	"magic_defense": 0,
-	"modifier": {
-	  "dexterity": 1.0
-	},
+	"modifier": {},
 	"name": "疾风靴",
 	"physical_defense": 0,
 	"price": 100.0,
 	"quality": "rare",
 	"slot_count": 1.0,
 	"tags": [
-      "灰烬"
+      "冰冻"
 	],
 	"type": "armor",
 	"use_type": "equipment",
@@ -1061,9 +1002,7 @@
 	"icon": "item_001",
 	"id": "steel_armor",
 	"magic_defense": 0,
-	"modifier": {
-	  "strength": 1.0
-	},
+	"modifier": {},
 	"name": "钢甲",
 	"physical_defense": 18,
 	"price": 120.0,
@@ -1083,17 +1022,14 @@
 	"icon": "item_026",
 	"id": "traveler_boots",
 	"magic_defense": 0,
-	"modifier": {
-	  "dexterity": 1.0,
-	  "move_range": 1.0
-	},
+	"modifier": {},
 	"name": "旅行靴",
 	"physical_defense": 5,
 	"price": 55.0,
 	"quality": "rare",
 	"slot_count": 1.0,
 	"tags": [
-      "灰烬"
+      "冰冻"
 	],
 	"type": "armor",
 	"use_type": "equipment",
@@ -1108,16 +1044,14 @@
 	"icon": "item_072",
 	"id": "undying_ember",
 	"magic_defense": 15,
-	"modifier": {
-	  "faith": 3.0
-	},
+	"modifier": {},
 	"name": "不灭余烬",
 	"physical_defense": 8,
 	"price": 0.0,
 	"quality": "legendary",
 	"slot_count": 1.0,
 	"tags": [
-      "献祭"
+      "中毒"
 	],
 	"type": "armor",
 	"use_type": "equipment",
@@ -1130,17 +1064,14 @@
 	"icon": "item_032",
 	"id": "wheel_of_samsara",
 	"magic_defense": 22,
-	"modifier": {
-	  "faith": 3.0,
-	  "intelligence": 2.0
-	},
+	"modifier": {},
 	"name": "轮回之轮",
 	"physical_defense": 10,
 	"price": 370.0,
 	"quality": "legendary",
 	"slot_count": 1.0,
 	"tags": [
-      "轮回"
+      "吸血"
 	],
 	"type": "armor",
 	"use_type": "equipment",
@@ -1180,12 +1111,12 @@
 	"quality": "rare",
 	"slot_count": 1.0,
 	"tags": [
-      "轮回"
+      "吸血"
 	],
 	"type": "armor",
 	"use_type": "equipment",
 	"affix_schools": [
-      "轮回"
+      "吸血"
 	]
   }
 }

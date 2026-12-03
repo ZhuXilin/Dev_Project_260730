@@ -82,6 +82,10 @@ const FIELD_TRANSLATIONS : Dictionary = {
 	# ★ v6.70 钩子型遗物（方案A）：联动效果 key
 	"cycle_kill_burn": "轮回击杀挂灼烧层数",
 	"counter_frost": "守护反击挂冻寒层数",
+	# ★ v7.28：特性词条缩放字段
+	"school": "流派",
+	"attr": "挂靠属性",
+	"scale_by_attr": "按属性放大（值×属性÷10）",
 }
 
 const ITEM_ICON_DIR : String = "res://content/images/item/"
@@ -824,9 +828,9 @@ func _render_simple_array(parent : Node, _target_dict : Dictionary, _key : Strin
 			)
 			row.add_child(sp)
 		else:
-			# ★ v6.54：词条流派池用六流派下拉，避免手输错字
+			# ★ v7.28：词条流派池用六特性流派下拉，避免手输错字
 			if path.ends_with("affix_schools"):
-				var schools : Array = ["烈焰", "轮回", "灰烬", "守护", "献祭", "余烬"]
+				var schools : Array = ["暴击", "吸血", "冰冻", "灼烧", "中毒", "守护"]
 				var ob := OptionButton.new()
 				for s in schools:
 					ob.add_item(str(s))
@@ -852,7 +856,7 @@ func _render_simple_array(parent : Node, _target_dict : Dictionary, _key : Strin
 		add_btn.text = "+ 流派"
 		add_btn.custom_minimum_size = Vector2(48, ROW_H)
 		add_btn.pressed.connect(func():
-			arr.append("烈焰")
+			arr.append("暴击")
 			_dirty = true
 			_refresh_editor_content()
 		)

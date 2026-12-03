@@ -1,0 +1,23 @@
+﻿词条ID,词条名,效果类型,数值下限,数值上限,最低品质,流派标签,品质分档数值(common/rare/epic/legendary),说明
+affix_attack,锋锐,attack_flat,1,3,普通,烈焰,按上下限随机,攻击 +{v}
+affix_crit_chance,锐眼,crit_chance,3,8,稀有,烈焰,按上下限随机,暴击率 +{v}%
+affix_crit_damage,残暴,crit_damage,10,25,史诗,烈焰,按上下限随机,暴击伤害 +{v}%
+affix_flame_damage,焚身,flame_damage,2,5,稀有,烈焰,按上下限随机,对敌造成额外 {v} 火焰伤害
+affix_pierce_physical,破甲,physical_penetration,5,10,史诗,烈焰,按上下限随机,物理穿透 +{v}%
+affix_move,疾行,move_flat,1,1,普通,灰烬,按上下限随机,移动力 +{v}
+affix_ember_guard,灰烬护体,defense_flat,1,4,普通,灰烬/守护,按上下限随机,防御 +{v}
+affix_cycle_droplet,点滴,turn_regen,1,6,普通,轮回,按上下限随机,每回合回复 {v}% 最大 HP
+affix_pierce_magic,奥术穿透,magic_penetration,5,10,史诗,轮回,按上下限随机,魔法穿透 +{v}%
+affix_anti_crit,抗暴,anti_crit,20,40,普通,守护,按上下限随机,受到暴击伤害 -{v}%
+affix_counter,反击,counter,15,40,史诗,守护,按上下限随机,反击伤害 +{v}%
+affix_guard_shield,护盾,start_shield,2,5,史诗,守护,按上下限随机,战斗开始获得 {v} 点护盾
+affix_lifesteal,吸血,lifesteal,5,15,稀有,献祭,按上下限随机,攻击时回复伤害 {v}% 的 HP
+affix_heal_boost,恩泽,heal_boost,15,30,史诗,献祭,按上下限随机,治疗量 +{v}%
+affix_ember_spark,余温,hp_flat,3,8,普通,余烬/献祭,按上下限随机,最大 HP +{v}
+affix_soul_fire_gain,余烬,soul_fire_gain,1,1,传说,余烬,按上下限随机,击杀回魂火 +{v}
+affix_burn_blade,灼热之刃,abnormal_burn_apply,25,25,普通,烈焰,25/35/45/55,攻击有概率上灼烧，全队打带灼烧目标更疼
+affix_detonate,引爆专精,abnormal_burn_consume,25,25,稀有,余烬,25/50/75/100,引爆灼烧层数造成大量伤害并清层
+affix_frost_armor,寒霜护甲,abnormal_frost_apply,25,25,稀有,守护,25/35/45/55,受击有概率上冻寒，目标易伤且减速
+affix_thaw,融雪,abnormal_frost_consume,25,25,稀有,烈焰,25/50/75/100,融化冻寒层数造成大量伤害并清层
+affix_ash_trail,余烬足迹,abnormal_ash_apply,50,50,稀有,灰烬,50/75/100/100,攻击有概率附加灰烬附着，全队易伤
+affix_soul_drain,魂火汲取,abnormal_ash_consume,25,25,稀有,轮回,25/50/75/100,汲取灰烬附着：每层回魂火并治疗最低血队友

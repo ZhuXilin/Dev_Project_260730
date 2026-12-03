@@ -468,11 +468,11 @@ func _is_magic_attack(s : UnitData) -> bool:
 
 func _calc_reduction(dfd : UnitData, is_magic : bool) -> float:
 	# ★ v6.91：改取 CombatManager 唯一减伤入口，不再自拼一套。
-	#   模拟器无格子/地形、无魂火燃烧态与守护团队减伤，这三项关掉。
+	#   模拟器无格子/地形、无魂火燃烧态与守护自身减伤，这三项关掉。
 	#   模拟器血量由引擎维护（_php/_ehp），通过 current_hp 覆盖，否则低血遗物判定会用错血量。
 	var dfd_hp : int = _ehp if dfd == _e else _php
 	return CombatManager.calculate_reduction(
-		dfd, is_magic, dfd_hp, {"soulfire": false, "terrain": false, "guard_team": false})["total"]
+		dfd, is_magic, dfd_hp, {"soulfire": false, "terrain": false, "guard_self": false})["total"]
 
 
 func _calc_penetration(atk : UnitData, is_magic : bool) -> float:

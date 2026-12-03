@@ -15,7 +15,7 @@ var QUALITY_WEIGHTS : Array = []
 var RARE_GUARANTEE_LEVEL : int = 3
 var EPIC_GUARANTEE_LEVEL : int = 5
 
-const ARMOR_TAGS : Array = ["守护", "烈焰", "灰烬", "轮回", "献祭", "余烬"]
+const ARMOR_TAGS : Array = ["暴击", "吸血", "冰冻", "灼烧", "中毒", "守护"]
 
 const TAG_SLOT_RATIO : float = 0.8
 const TAG_PURCHASE_WEIGHT_CAP : int = 10   # ★ v4.2：单标签购买权重上限

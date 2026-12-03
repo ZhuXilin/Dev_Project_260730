@@ -21,7 +21,7 @@ var _panel: Panel = null             # 居中主面板
 var _avatar_row: HFlowContainer = null
 var _equip_scroll: ScrollContainer = null
 var _equip_list: VBoxContainer = null
-var _equip_filter: int = 3   # 0=灼烧 1=冻寒 2=灰烬 3=全部（默认全显示）
+var _equip_filter: int = 4   # 0=灼烧 1=冰冻 2=中毒 3=守护 4=全部（默认全显示）
 var _push_cells: int = 1     # 击退格数，可调（默认 1 格，与游戏内爆发击退口径一致）
 var _push_info_label: Label = null
 var _open: bool = false
@@ -171,9 +171,10 @@ func _build_left_column(parent: VBoxContainer) -> void:
 	var filter_row := HBoxContainer.new()
 	filter_row.add_theme_constant_override("separation", 2)
 	filter_row.add_child(_btn("灼烧", _set_filter.bind(0)))
-	filter_row.add_child(_btn("冻寒", _set_filter.bind(1)))
-	filter_row.add_child(_btn("灰烬", _set_filter.bind(2)))
-	filter_row.add_child(_btn("全部", _set_filter.bind(3)))
+	filter_row.add_child(_btn("冰冻", _set_filter.bind(1)))
+	filter_row.add_child(_btn("中毒", _set_filter.bind(2)))
+	filter_row.add_child(_btn("守护", _set_filter.bind(3)))
+	filter_row.add_child(_btn("全部", _set_filter.bind(4)))
 	parent.add_child(filter_row)
 	_equip_scroll = ScrollContainer.new()
 	_equip_scroll.custom_minimum_size = Vector2(0, 44)
@@ -228,7 +229,7 @@ func _build_right_column(parent: VBoxContainer) -> void:
 	db_row.add_theme_constant_override("separation", 2)
 	db_row.add_child(_btn("+灼烧3", _add_debuff.bind(AbnormalManager.TYPE_BURN, 3)))
 	db_row.add_child(_btn("+冻寒3", _add_debuff.bind(AbnormalManager.TYPE_FROST, 3)))
-	db_row.add_child(_btn("+灰烬3", _add_debuff.bind(AbnormalManager.TYPE_ASH, 3)))
+	db_row.add_child(_btn("+中毒3", _add_debuff.bind(AbnormalManager.TYPE_POISON, 3)))
 	parent.add_child(db_row)
 	var db_row2 := HBoxContainer.new()
 	db_row2.add_theme_constant_override("separation", 2)
@@ -346,8 +347,8 @@ func _rebuild_equip_list() -> void:
 		if data == null:
 			continue
 		# 按词条 school / tag 筛选（Resource 属性直接访问，不用 .get()）
-		if _equip_filter < 3:
-			var want: String = ["烈焰", "守护", "灰烬"][_equip_filter]
+		if _equip_filter < 4:
+			var want: String = ["灼烧", "冰冻", "中毒", "守护"][_equip_filter]
 			var schools: Array = data.affix_schools
 			var tags: Array = data.tags
 			if not schools.has(want) and not tags.has(want):
@@ -553,10 +554,10 @@ func _refresh() -> void:
 	for u in _living_units():
 		var burn: int = AbnormalManager.get_stacks(u, AbnormalManager.TYPE_BURN)
 		var frost: int = AbnormalManager.get_stacks(u, AbnormalManager.TYPE_FROST)
-		var ash: int = AbnormalManager.get_stacks(u, AbnormalManager.TYPE_ASH)
+		var poison: int = AbnormalManager.get_stacks(u, AbnormalManager.TYPE_POISON)
 		var team: String = "我" if u.unit_stats.team_id == 0 else "敌"
 		var mark: String = "▶" if u == _selected else " "
-		lines.append("%s%s %s %s HP%d/%d 烧%d冻%d灰%d" % [
+		lines.append("%s%s %s %s HP%d/%d 烧%d冻%d毒%d" % [
 			mark, team, u.unit_stats.unit_name, str(u.grid_cell), u.hit_points,
-			u.unit_stats.max_hp, burn, frost, ash])
+			u.unit_stats.max_hp, burn, frost, poison])
 	_status_label.text = "\n".join(lines)

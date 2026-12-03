@@ -223,10 +223,10 @@ static func _push_chain(attacker: Unit, unit: Unit, cells: int, dir: Vector2i, \
 ## 纯计算：沿 dir 推 target 最多 cells 格，得到落点与撞击分支（不播动画、不产事件、不改位置）。
 ##   返回 {moved, final_cell, hit: ""|"wall"|"ally"|"enemy", blocker: Unit|null, blocker_cell}
 ##   表现层（play_travel / play_impact）与结算层（push）共用这份结果，保证动画与逻辑同一落点。
-static func resolve(attacker: Unit, target: Unit, cells: int, dir: Vector2i) -> Dictionary:
+static func resolve(attacker: Unit, target: Unit, cells: int, dir: Vector2i, allow_dead: bool = false) -> Dictionary:
 	var info: Dictionary = {"moved": 0, "final_cell": target.grid_cell if is_instance_valid(target) else Vector2i.ZERO, \
 		"hit": "", "blocker": null, "blocker_cell": Vector2i.ZERO}
-	if not is_instance_valid(target) or target.hit_points <= 0 or cells <= 0 or dir == Vector2i.ZERO:
+	if not is_instance_valid(target) or (target.hit_points <= 0 and not allow_dead) or cells <= 0 or dir == Vector2i.ZERO:
 		return info
 	var atk_team: int = -99
 	if is_instance_valid(attacker) and attacker.unit_stats != null:
@@ -258,12 +258,13 @@ static func resolve(attacker: Unit, target: Unit, cells: int, dir: Vector2i) -> 
 
 
 ## 表现层：主伤害命中后立刻调用，让位移动画与受击/震屏同时启动。
-##   - 有位移：快速滑到目标格（不 await），到位后 flush 受击 shader。
-##   - 撞击（无位移）：撞退弹回 + flush 受击 shader 同时启动。
+##   - 有位移：快速滑到目标格，到位后 flush 受击 shader；返回 Tween 供调用方 await。
+##   - 撞击（无位移）：撞退弹回 + flush 受击 shader 同时启动，返回 null。
 ##   只改视觉 position，不改 grid_cell；逻辑落点由 push 在结算时统一 update_position。
-static func play_travel(target: Unit, dir: Vector2i, info: Dictionary) -> void:
-	if not is_instance_valid(target) or target.hit_points <= 0:
-		return
+##   allow_dead=true 用于「击退致死」：目标 HP 已归零时仍播位移，实现"先推到格子再表演死亡"。
+static func play_travel(target: Unit, dir: Vector2i, info: Dictionary, allow_dead: bool = false) -> Tween:
+	if not is_instance_valid(target): return null
+	if target.hit_points <= 0 and not allow_dead: return null
 	var moved: int = int(info.get("moved", 0))
 	if moved > 0:
 		var cfg: Dictionary = get_config()
@@ -272,10 +273,10 @@ static func play_travel(target: Unit, dir: Vector2i, info: Dictionary) -> void:
 		tw.set_ignore_time_scale(true)
 		tw.tween_property(target, "position", _world_of(info.get("final_cell", target.grid_cell)), travel_dur * float(moved))
 		tw.tween_callback(func():
-			if is_instance_valid(target):
+			if is_instance_valid(target) and target.hit_points > 0:
 				target.flush_pending_hurt(Vector2(dir))
 		)
-		# 不 await：位移与后续表演并行，纳入统一表演时长
+		return tw
 	elif str(info.get("hit", "")) != "":
 		# 撞击（无位移）：撞退弹回与 shader 受击动画同时启动
 		var blocker_v: Variant = info.get("blocker", null)
@@ -283,6 +284,7 @@ static func play_travel(target: Unit, dir: Vector2i, info: Dictionary) -> void:
 			play_bounce(blocker_v as Unit, dir)
 		play_bounce(target, dir)
 		target.flush_pending_hurt(Vector2(dir))
+	return null
 
 
 static func push(attacker: Unit, target: Unit, cells: int, dir: Vector2i, main_damage: int = 0, resolved: Dictionary = {}) -> Dictionary:

@@ -190,12 +190,12 @@ func _is_magic_attack(s: UnitData) -> bool:
 ## opts：
 ##   soulfire=false  关掉魂火燃烧态减伤（竞技场/模拟器无此系统）
 ##   terrain=false   关掉地形减伤（竞技场/模拟器无格子）
-##   guard_team=false关掉守护团队减伤（UnitData 本就没有该字段，默认会按 0 处理）
+##   guard_self=false关掉守护自身减伤（UnitData 本就没有该字段，默认会按 0 处理）
 ## 返回字典：各分项 + total（已 clamp 到 REDUCTION_CAP）。
 func calculate_reduction(defender, is_magic: bool, current_hp: int = -1, opts: Dictionary = {}) -> Dictionary:
 	var use_soulfire : bool = bool(opts.get("soulfire", true))
 	var use_terrain : bool = bool(opts.get("terrain", true))
-	var use_guard_team : bool = bool(opts.get("guard_team", true))
+	var use_guard_self : bool = bool(opts.get("guard_self", true))
 
 	var armor_bonus : float = 0.0
 	var affix_bonus : float = 0.0
@@ -207,7 +207,9 @@ func calculate_reduction(defender, is_magic: bool, current_hp: int = -1, opts: D
 			var d : ItemData = ItemManager.get_item_data(slot.item_id)
 			if d:
 				armor_bonus += d.get_defense_points(is_magic) * 0.01 * QUALITY_MULT.get(d.quality, 1.0)
-			affix_bonus += float(slot.get_affix_value("defense_flat")) * 0.01
+	# ★ v7.28：守护流派「铁壁」按力量放大（词条值 × 力量 ÷ 10）；非缩放词条保持原值。
+	#   Unit / UnitData 都走统一聚合口，竞技场与模拟器同样吃到守护收益。
+	affix_bonus += BuildManager.get_scaled_affix_total(defender, "defense_flat") * 0.01
 
 	var low_hp_bonus : float = 0.0
 	var relic_reduce : float = _num(defender.get("relic_low_hp_damage_reduce"))
@@ -222,9 +224,9 @@ func calculate_reduction(defender, is_magic: bool, current_hp: int = -1, opts: D
 	# ★ v7.22：圣骑士【披甲】——物理减伤 +25%（常驻被动）
 	if not is_magic and TalentManager.has_passive(defender, "pass_armor"):
 		buff_bonus += float(TalentManager.get_passive_params(defender, "pass_armor").get("physical_reduction", 0.25))
-	var guard_team_bonus : float = 0.0
-	if use_guard_team:
-		guard_team_bonus = _num(defender.get("guard_team_dr"))
+	var guard_self_bonus : float = 0.0
+	if use_guard_self:
+		guard_self_bonus = _num(defender.get("guard_self_dr"))
 
 	var soulfire_bonus : float = 0.0
 	if use_soulfire and SoulFireManager.get_state() == SoulFireManager.State.BURNING:
@@ -252,13 +254,13 @@ func calculate_reduction(defender, is_magic: bool, current_hp: int = -1, opts: D
 		shred = _num(defender.get("buff_defense_shred"))
 
 	var total : float = clampf(armor_bonus + affix_bonus + low_hp_bonus + buff_bonus \
-		+ guard_team_bonus + soulfire_bonus + terrain_bonus - shred, 0.0, REDUCTION_CAP)
+		+ guard_self_bonus + soulfire_bonus + terrain_bonus - shred, 0.0, REDUCTION_CAP)
 	# ★ v7.22：圣者【圣伤】——目标下回合所有减伤失效（物理/魔法都归零）
 	if _numi(defender.get("holy_wound_rounds")) > 0:
 		total = 0.0
 	return {
 		"armor": armor_bonus, "affix": affix_bonus, "low_hp": low_hp_bonus,
-		"buff": buff_bonus, "guard_team": guard_team_bonus, "soulfire": soulfire_bonus,
+		"buff": buff_bonus, "guard_self": guard_self_bonus, "soulfire": soulfire_bonus,
 		"terrain": terrain_bonus, "shred": shred, "total": total
 	}
 
@@ -363,8 +365,9 @@ func _calculate_damage_ignore_defense(attacker: Unit, defender: Unit, _apply_hea
 ## ★ v7.17：暴击率只来自【遗物/防具词条 crit_chance】——
 ##   已移除裸暴击(基础5%+敏捷×0.5%+武器品质)，crit天赋走充能触发、首攻必暴击走遗物。
 func _roll_crit(attacker: Unit) -> bool:
-	var chance : float = attacker.get_total_affix_value_float("crit_chance")
-	# ★ v7.22：转职被动【斩杀】——暴击率 +25%（7个转职复用同一词条）
+	# ★ v7.27：暴击流——暴击率按力量缩放（词条值×力量÷10）
+	var chance : float = attacker.get_scaled_affix_value_float("crit_chance")
+	# ★ v7.22：转职被动【斩杀】——暴击率 +25%（3个转职复用同一词条）
 	if TalentManager.has_passive(attacker, "pass_execute"):
 		chance += float(TalentManager.get_passive_params(attacker, "pass_execute").get("crit_chance", 0.25))
 	return randf() < chance
@@ -548,7 +551,8 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 	#   已移除裸暴击(基础5%+敏捷+武器品质)，与竞技场/模拟器统一口径。
 	var is_crit : bool = false
 	var crit_mult : float = CRIT_DAMAGE_MULT
-	crit_mult += attacker.get_total_affix_value_float("crit_damage")
+	# ★ v7.27：暴击流——暴伤加成按力量缩放（词条值×力量÷10）
+	crit_mult += attacker.get_scaled_affix_value_float("crit_damage")
 	crit_mult += attacker.static_crit_damage_bonus
 	crit_mult += attacker.buff_crit_damage_bonus
 	var crit_talent_triggered : bool = false
@@ -562,7 +566,7 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 		var cdata = TalentManager.get_talent_data("crit")
 		var base_mult : float = float(cdata.effect_params.get("damage_multiplier", 1.5)) if cdata else 1.5
 		crit_mult = base_mult + float(lv_crit - 1) * 0.25 \
-			+ attacker.get_total_affix_value_float("crit_damage") \
+			+ attacker.get_scaled_affix_value_float("crit_damage") \
 			+ attacker.static_crit_damage_bonus + attacker.buff_crit_damage_bonus
 		is_crit = true
 		crit_talent_triggered = true
@@ -571,8 +575,8 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 		is_crit = true
 	if is_crit:
 		crit_mult = minf(crit_mult, CRIT_DAMAGE_CAP)
-		# 抗暴词条（defender 的 anti_crit 减免暴伤）
-		var anti_crit : float = clampf(defender.get_total_affix_value_float("anti_crit"), 0.0, 0.8)
+		# 抗暴词条（defender 的 anti_crit 减免暴伤；v7.28 守护流派按力量放大）
+		var anti_crit : float = clampf(BuildManager.get_scaled_affix_total(defender, "anti_crit") / 100.0, 0.0, 0.8)
 		var effective_crit_mult : float = 1.0 + (crit_mult - 1.0) * (1.0 - anti_crit)
 		damage = int(float(damage) * effective_crit_mult)
 		if crit_talent_triggered:
@@ -630,6 +634,9 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 			_finish_attack(attacker, defender)
 			Globals.is_performing_action = false
 			return true
+
+		# ★ 击退致死：先播击退位移到落点，再表演死亡（原本这里直接死亡、看不到推动）
+		await _play_death_knockback(attacker, defender, pending_kb)
 
 		# ★ v5.0：真击杀，_on_kill 内部统一 on_kill(1)
 		var cleave_triggered: bool = await _on_kill(attacker, defender)
@@ -753,6 +760,8 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 			await get_tree().create_timer(POST_DAMAGE_DELAY, true, false, true).timeout
 			if follow_dead:
 				if not _try_boss_revive(defender, attacker):
+					# ★ 追加段击退致死：先推到落点再表演死亡
+					await _play_death_knockback(attacker, defender, pending_kb)
 					_cleaved = await _on_kill(attacker, defender)
 					await _play_death_animation(defender)
 					UnitManager.unregister_unit(defender)
@@ -1045,19 +1054,8 @@ func _on_kill(attacker: Unit, _defender: Unit) -> bool:
 		var kill_exp : int = _defender.unit_stats.kill_exp if is_instance_valid(_defender) and _defender.unit_stats != null else 0
 		if kill_exp > 0:
 			BuildManager.grant_kill_exp(attacker.unit_stats, kill_exp)
-		# ★ v6.2 轮回：击杀额外回魂火（与基础击杀收益分开结算，玩家能看到两段收益）
-		var cycle_lv := BuildManager.get_effective_school_level(attacker, "轮回")
-		if cycle_lv > 0:
-			var cycle_gain : int = BuildManager.get_cycle_soul_gain(cycle_lv)
-			SoulFireManager.add(cycle_gain)
-			SignalBus.request_hint_override.emit("轮回 · 击杀回 %d 魂火" % cycle_gain, 0.9)
-			# ★ v6.66：轮回团队价值显性——Lv≥1 击杀即治疗最低血队友（4%HP），Lv2 质变 8%。
-			var ally := _lowest_hp_ally(attacker)
-			if ally != null:
-				var heal_ratio : float = 0.08 if BuildManager.has_breakthrough(attacker, "轮回", "cycle_heal") else 0.04
-				CombatHeal.apply(ally, maxi(1, int(ally.unit_stats.max_hp * heal_ratio)))
-		# ★ v6.70 方案A：钩子遗物「轮回余烬」——轮回击杀回魂火时给最近存活敌人挂灼烧，
-		#   把轮回(施加端)与余烬(消费端)在同一时间轴上咬合，形成乘法式协同。
+		# ★ v7.27：旧「轮回击杀额外回魂火 + 治疗队友」觉醒机制已删除（基础击杀 on_kill(1) 保留）。
+		# ★ v6.70 方案A：钩子遗物「轮回余烬」——击杀时给最近存活敌人挂灼烧（遗物效果，保留）。
 		if attacker.relic_cycle_kill_burn > 0:
 			var near: Unit = _nearest_enemy(attacker)
 			if near != null:
@@ -1215,7 +1213,7 @@ func _apply_burst_trait_effects(attacker: Unit, defender: Unit, _base_damage: in
 			if not is_instance_valid(u) or u.unit_stats.team_id != attacker.unit_stats.team_id:
 				continue
 			for _i in range(cleanse):
-				# 优先清灼烧/冻寒/灰烬（异常层数），再清禁疗回合
+				# 优先清灼烧/冻寒/中毒（异常层数），再清禁疗回合
 				var types : Array = AbnormalManager.ALL_TYPES
 				var cleared : bool = false
 				for t in types:
@@ -1419,45 +1417,15 @@ func _apply_damage_with_effects(defender: Unit, damage: int, attacker: Unit, is_
 		SignalBus.request_damage_popup.emit(attacker.global_position, cdmg, false, false, false)
 		SignalBus.request_hint_override.emit("反击 · %s" % defender.unit_stats.display_name, 0.8)
 
-	var blocked : bool = false
 	if TalentManager.is_talent_ready(defender, "block"):
-		blocked = true
 		var level = _get_effective_talent_level(defender, "block")
 		var reduction = 0.5 + (level - 1) * 0.1
 		damage = int(damage * (1.0 - reduction))
 		TalentManager.reset_talent(defender, "block")
 
-	# ★ v6.2 守护：受击反弹；格挡生效的当次反弹翻倍。
-	#   直接扣血，不再递归调用本函数，避免互相反弹死循环。
-	if is_instance_valid(attacker) and damage > 0 \
-			and defender.unit_stats.team_id != attacker.unit_stats.team_id:
-		var guard_lv := BuildManager.get_effective_school_level(defender, "守护")
-		if guard_lv > 0:
-			var reflect_ratio : float = BuildManager.get_guard_reflect_ratio(guard_lv)
-			if blocked:
-				reflect_ratio *= 2.0
-			var reflect_dmg : int = maxi(1, int(damage * reflect_ratio))
-			attacker.apply_damage(reflect_dmg)
-			SignalBus.request_damage_popup.emit(attacker.global_position, reflect_dmg, false, false, false)
-			# ★ v6.34（B2）守护 Lv2 质变：反弹同时为自身回血（反弹量 50%）
-			if BuildManager.has_breakthrough(defender, "守护", "guard_lifesteal"):
-				CombatHeal.apply(defender, maxi(1, int(reflect_dmg * 0.5)))
-			# ★ v6.66：守护团队价值——受击时全队获得 1 回合减伤（守护是团队护盾）。
-			var team_dr : float = 0.05 * float(guard_lv)
-			for u in UnitManager.unit_list:
-				if not is_instance_valid(u) or u.hit_points <= 0:
-					continue
-				if u.unit_stats.team_id == defender.unit_stats.team_id:
-					u.guard_team_dr = maxf(u.guard_team_dr, team_dr)
-					u.guard_team_dr_rounds = 2
-			SignalBus.request_hint_override.emit("守护 · 全队减伤 %d%%（1 回合）" % int(team_dr * 100.0), 0.8)
-			if DEBUG_DAMAGE_LOG:
-				print("[守护] Lv%d 反弹 %s → %d%s" % [
-					guard_lv, attacker.unit_stats.unit_name, reflect_dmg,
-					"（格挡翻倍）" if blocked else ""])
-			# ★ v6.59：F5 余烬引爆阵型效果已移除
+	# ★ v7.27：旧「守护受击反弹/自身减伤」觉醒机制已删除（格挡天赋 block 保留）。
 
-	# ★ v6.72h-P0：重甲燃烧态身份反弹（burn_trait.reflect）——独立于守护流派，不递归。
+	# ★ v6.72h-P0：重甲燃烧态身份反弹（burn_trait.reflect）——独立于流派，不递归。
 	if is_instance_valid(attacker) and damage > 0 \
 			and defender.unit_stats.team_id != attacker.unit_stats.team_id \
 			and SoulFireManager.get_state() == SoulFireManager.State.BURNING \
@@ -1507,24 +1475,7 @@ func _apply_damage_with_effects(defender: Unit, damage: int, attacker: Unit, is_
 		SignalBus.request_damage_popup.emit(defender.global_position, damage, is_crit, false, false)
 	_play_hurt_effect(defender, attacker)
 
-	# ★ v6 烈焰样板：攻击附带灼烧（按本次伤害的比例追加一次无视减伤的伤害）
-	#   机制 Lv 由 BuildManager 从防具流派并入结果计算；一件即生效、同流派并入升 Lv。
-	# ★ 撞墙/连撞/危险地形等位置后果传 trigger_abnormal=false，这里必须一并跳过，
-	#   否则撞墙会被攻击者的烈焰流派再追加一次灼烧伤害（表现为"撞墙掉两次血"）。
-	if trigger_abnormal and not defeated and is_instance_valid(attacker) and damage > 0 \
-			and defender.unit_stats.team_id != attacker.unit_stats.team_id:
-		var flame_lv := BuildManager.get_flame_level(attacker)
-		if flame_lv > 0:
-			var burn : int = maxi(1, int(damage * BuildManager.get_flame_burn_ratio(flame_lv)))
-			if DEBUG_DAMAGE_LOG:
-				print("[烈焰] Lv%d 灼烧 %s → %d" % [
-					flame_lv, defender.unit_stats.unit_name, burn])
-			SignalBus.request_damage_popup.emit(defender.global_position, burn, false, false, false)
-			var burn_dead := defender.apply_damage(burn)
-			if burn_dead:
-				if not _try_revive(defender):
-					defeated = true
-			# ★ v6.59：F1 燎原阵型效果已移除（烈焰自身灼烧仍保留）
+	# ★ v7.27：旧「烈焰攻击附带灼烧」觉醒机制已删除——灼烧现在只来自灼烧流派词条的异常施加层。
 
 	# ★ v6.62y / v6.63：异常状态——只由普攻/技能主伤害触发施加/消费；
 	#   溅射 / AOE / 追击 / 反击传 trigger_abnormal=false，只结算附加伤害。
@@ -1538,7 +1489,7 @@ func _apply_damage_with_effects(defender: Unit, damage: int, attacker: Unit, is_
 				return true
 		# 施加端：按概率给目标挂层（放在消费之后，避免刚上的层被自己立刻引爆吃掉）
 		AbnormalManager.apply_from_attack(attacker, defender)
-		# 受击端：守护「寒霜护甲」按概率给攻击方上冻寒
+		# 受击端：冰冻流「寒霜」按概率给攻击方上冻寒
 		AbnormalManager.apply_frost_on_hit(defender, attacker)
 
 	if BossMechanicManager and BossMechanicManager.has_method("process_damage_phase"):
@@ -1548,9 +1499,8 @@ func _apply_damage_with_effects(defender: Unit, damage: int, attacker: Unit, is_
 		elif defender.hit_points > 0:
 			defeated = false
 
-	var ls_bonus : float = 0.0
-	for slot in attacker.armor_slots:
-		if slot: ls_bonus += slot.get_affix_value_float("lifesteal")
+	# ★ v7.27：吸血流——吸血率按信仰缩放（词条值×信仰÷10）
+	var ls_bonus : float = attacker.get_scaled_affix_value_float("lifesteal")
 	if ls_bonus > 0.0 and damage > 0:
 		CombatHeal.apply(attacker, int(damage * ls_bonus))
 
@@ -1576,6 +1526,20 @@ func _apply_damage_with_effects(defender: Unit, damage: int, attacker: Unit, is_
 	return defeated
 
 
+## 击退致死的表现补救：目标 HP 已归零时，apply_knockback 的安全检查会跳过位移，
+## 导致"带推动的攻击把人打死"时原地消失、看不到推动。这里在死亡动画之前补播一次
+## 纯位移（只改视觉 position，不结算撞击伤害/眩晕——已死无意义），await 到位后再死。
+func _play_death_knockback(attacker: Unit, defender: Unit, kb: int) -> void:
+	if kb <= 0 or not is_instance_valid(attacker) or not is_instance_valid(defender): return
+	var diff : Vector2i = defender.grid_cell - attacker.grid_cell
+	var dir : Vector2i = Vector2i(signi(diff.x), signi(diff.y))
+	if dir == Vector2i.ZERO: return
+	var info : Dictionary = GridPushManager.resolve(attacker, defender, kb, dir, true)
+	var tween: Tween = GridPushManager.play_travel(defender, dir, info, true)
+	if tween:
+		await tween.finished
+
+
 ## 击退表现+结算（技能 knockback 与身份爆发 knockback 共用）。
 ##   kb: 格数；main_damage: 本次主伤害，位置后果按其 50% 结算。
 ##   dir / resolved: 可选的预计算方向与落点；缺省时这里现算。
@@ -1597,7 +1561,10 @@ func apply_knockback(attacker: Unit, defender: Unit, kb: int, main_damage: int, 
 	# 所有攻击段打完后的此刻才启动位移动画（保证击退发生在最后一次伤害之后）；
 	# resolve 与 push 共用同一落点，避免表现与结算不一致。
 	var info: Dictionary = resolved if not resolved.is_empty() else GridPushManager.resolve(attacker, defender, kb, dir)
-	GridPushManager.play_travel(defender, dir, info)
+	# ★ 先播位移动画并等待到位，再结算撞击伤害/死亡——保证"先推到格子，再表演死亡"
+	var travel_tween: Tween = GridPushManager.play_travel(defender, dir, info)
+	if travel_tween:
+		await travel_tween.finished
 	var kb_res: Dictionary = GridPushManager.push(attacker, defender, kb, dir, main_damage, info)
 	var events: Array = kb_res.get("events", [])
 	var hints: Array[String] = []
@@ -1712,13 +1679,9 @@ func drop_ash_flame_tile(attacker: Unit, target: Unit) -> void:
 	place_ash_tile_at(target.grid_cell, attacker, dmg, int(p.get("ash_duration", 1)))
 
 
-func drop_ash_tile(unit: Unit) -> void:
-	if not is_instance_valid(unit): return
-	var lv := BuildManager.get_effective_school_level(unit, "灰烬")
-	if lv <= 0: return
-	var dmg : int = BuildManager.get_ash_tile_damage(lv)
-	AshTileSystem.drop_from_move(unit, dmg, 2)
-	SignalBus.request_hint_override.emit("灰烬 · 起点留下燃烧地块（%d 伤害）" % dmg, 0.9)
+func drop_ash_tile(_unit: Unit) -> void:
+	# ★ v7.27：旧「灰烬移动留地块」觉醒机制已删除。保留空函数壳兼容 Battlefield 调用。
+	pass
 
 
 
@@ -1797,12 +1760,11 @@ func _execute_counter(attacker: Unit, defender: Unit) -> void:
 		# ★ v5.0：反击命中但未击杀 → 反击方算命中
 		if defender.unit_stats.team_id == 0:
 			SoulFireManager.on_hit(1)
-		# ★ v6.70 方案A：钩子遗物「霜铁反噬」——守护反击命中后给攻击者挂冻寒，
-		#   让守护(施加端)与烈焰「融雪」(消费端)在反击链路咬合。
+		# ★ v6.70 方案A：钩子遗物「霜铁反噬」——反击命中后给攻击者挂冻寒（遗物效果，保留）。
 		if defender.relic_counter_frost > 0:
 			AbnormalManager._add_stack(attacker, AbnormalManager.TYPE_FROST,
 				defender.relic_counter_frost, defender,
-				BuildManager.get_effective_school_level(defender, "守护"), "epic", AbnormalManager.MAX_STACKS)
+				BuildManager.get_effective_school_level(defender, "冰冻"), "epic", AbnormalManager.MAX_STACKS)
 			SignalBus.request_hint_override.emit("霜铁反噬 · %s 冻寒" % attacker.unit_stats.unit_name, 0.8)
 
 

@@ -3,12 +3,12 @@ extends Node
 const MAX_DURATION : int = 3
 
 var ROUTES : Dictionary = {
-	"ruins":   {"name": "废墟",   "tags": ["烈焰"],  "soul_min": 1, "soul_max": 3, "dur": 1},
-	"forest":  {"name": "密林",   "tags": ["轮回"],  "soul_min": 2, "soul_max": 3, "dur": 2},
-	"mine":    {"name": "矿坑",   "tags": ["灰烬"],  "soul_min": 1, "soul_max": 2, "dur": 1},
-	"shrine":  {"name": "古神殿", "tags": ["守护"],  "soul_min": 2, "soul_max": 3, "dur": 3},
-	"abyss":   {"name": "深渊",   "tags": ["献祭"],  "soul_min": 3, "soul_max": 3, "dur": 3},
-	"volcano": {"name": "火口",   "tags": ["余烬"],  "soul_min": 2, "soul_max": 3, "dur": 2},
+	"ruins":   {"name": "废墟",   "tags": ["灼烧"],  "soul_min": 1, "soul_max": 3, "dur": 1},
+	"forest":  {"name": "密林",   "tags": ["吸血"],  "soul_min": 2, "soul_max": 3, "dur": 2},
+	"mine":    {"name": "矿坑",   "tags": ["冰冻"],  "soul_min": 1, "soul_max": 2, "dur": 1},
+	"shrine":  {"name": "古神殿", "tags": ["冰冻", "守护"], "soul_min": 2, "soul_max": 3, "dur": 3},
+	"abyss":   {"name": "深渊",   "tags": ["吸血"],  "soul_min": 3, "soul_max": 3, "dur": 3},
+	"volcano": {"name": "火口",   "tags": ["暴击"],  "soul_min": 2, "soul_max": 3, "dur": 2},
 }
 
 var unlocked_routes : Array = ["ruins"]

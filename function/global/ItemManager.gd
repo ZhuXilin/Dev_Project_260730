@@ -149,12 +149,12 @@ func create_instance_with_affixes(item_id: String) -> ItemInstance:
 
 func get_fusion_product(tag: String) -> ItemData:
 	var mapping : Dictionary = {
-		"烈焰": "phoenix_feather",
-		"轮回": "endless_cycle",
-		"灰烬": "burning_core",
+		"暴击": "phoenix_feather",
+		"吸血": "endless_cycle",
+		"冰冻": "burning_core",
+		"灼烧": "eternal_flame",
+		"中毒": "undying_ember",
 		"守护": "lava_bastion",
-		"献祭": "undying_ember",
-		"余烬": "eternal_flame",
 	}
 	var pid : String = mapping.get(tag, "")
 	if pid == "":

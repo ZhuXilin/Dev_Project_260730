@@ -9,25 +9,26 @@ extends RefCounted
 ##   → 消费流派攻击带异常目标时，引发大量伤害或特殊效果，并清层。
 ##
 ##  三层效果，各司其职：
-##   1) 施加层：词条让攻击/受击/移动时给敌方上异常，概率随品质 + 流派有效 Lv 缩放。
-##   2) 易伤层：每种异常每层给「全队任何伤害来源」小幅易伤（灼烧/冻寒 +3%，
-##      灰烬附着 +2%），上限 3 层；不写存档、不占机制槽。
-##   3) 消费层：消费词条持有者攻击带异常目标时引爆/融化/汲取，清层；
+##   1) 施加层：词条让攻击/受击时给敌方上异常，概率随品质 + 属性倍率缩放（v7.27 词条值×属性÷10）。
+##   2) 易伤层：每种异常每层给「全队任何伤害来源」小幅易伤（灼烧/冻寒 +3%，中毒 +2%），
+##      上限 3 层；不写存档、不占机制槽。
+##   3) 消费层：消费词条持有者攻击带异常目标时引爆/融化/降解，清层；
 ##      消费伤害 = 每层按施加者攻击的百分比 × 层数（远大于易伤）。
 ##
-##  三条短链路（每种 1 施加 + 1 消费）：
-##   灼烧     烈焰「灼热之刃」施加 → 余烬「引爆专精」消费（每层 12% 攻击，3 层 36%；epic+ 禁疗）
-##   冻寒     守护「寒霜护甲」施加 → 烈焰「融雪」消费（每层 10% 攻击火焰伤害，3 层 30%；epic+ 减速）
-##   灰烬附着 灰烬「余烬足迹」施加 → 轮回「魂火汲取」消费（每层 1 魂火 + 治疗最低血队友 3%）
+##  ★ v7.27 三条短链路（六特性流派中的三种异常流，每种 1 施加 + 1 消费）：
+##   灼烧     灼烧流「灼热之刃」施加 → 灼烧流「引爆专精」消费（每层 12% 攻击；epic+ 禁疗）
+##   冻寒     冰冻流「寒霜」施加 → 冰冻流「碎冰」消费（每层 10% 攻击；epic+ 减速）
+##   中毒     中毒流「淬毒」施加 → 中毒流「降解」消费（每层 10% 攻击 + 回血；epic+ 转灼烧）
 ##
-##  献祭不新增异常：作为「对带异常目标额外 +5% 攻击」的收益者。
+##  暴击/吸血为直接倍率流，守护为防御/自回血流，均不产生异常层。
 ##  异常只在本场战斗有效，不写存档（数据挂在 Unit.abnormal_stacks）。
 ## ============================================================
 
 const TYPE_BURN : String = "灼烧"
 const TYPE_FROST : String = "冻寒"
-const TYPE_ASH : String = "灰烬附着"
-const ALL_TYPES : Array = [TYPE_BURN, TYPE_FROST, TYPE_ASH]
+## ★ v7.27：新增中毒异常（中毒流派——信仰挂靠，施加/易伤/DOT/消费完整链路）
+const TYPE_POISON : String = "中毒"
+const ALL_TYPES : Array = [TYPE_BURN, TYPE_FROST, TYPE_POISON]
 
 ## ---- 施加层：层数 / 持续 ----
 const MAX_STACKS : int = 3              # 基础上限 3 层（epic/legendary 变体可 +1）
@@ -38,7 +39,7 @@ const QUALITY_ORDER : Array = ["common", "rare", "epic", "legendary"]
 const VULN_PER_STACK : Dictionary = {
 	TYPE_BURN: 0.03,    # 灼烧：每层 +3%，3 层 +9%
 	TYPE_FROST: 0.03,   # 冻寒：每层 +3%，3 层 +9%
-	TYPE_ASH: 0.02,     # 灰烬附着：每层 +2%，3 层 +6%
+	TYPE_POISON: 0.02,  # 中毒：每层 +2%，3 层 +6%（v7.27）
 }
 const FROST_VULN_EPIC_BONUS : float = 0.02   # 寒霜护甲 epic+：冻寒易伤每层额外 +2%
 const FROST_MOVE_PENALTY : int = 1           # 冻寒每层移动 -1
@@ -49,18 +50,17 @@ const THAW_SLOW_ROUNDS : int = 2             # 融雪 epic+：融化后目标减
 const CONSUME_BASE_RATIO : Dictionary = {
 	TYPE_BURN: 0.12,    # 引爆：每层 12% 攻击，3 层 36%
 	TYPE_FROST: 0.10,   # 融化：每层 10% 攻击火焰伤害，3 层 30%
+	TYPE_POISON: 0.10,  # 降解：每层 10% 攻击，3 层 30%（v7.27）
 }
 const CONSUME_LEVEL_STEP : float = 0.02
 const BURN_HEAL_BAN_ROUNDS : int = 1         # 引爆 epic+：禁疗 1 回合
-## 魂火汲取：每层回 1 魂火；治疗最低血队友按品质 × 最大 HP 的百分比
-const SOUL_DRAIN_HEAL_BY_QUALITY : Dictionary = {
-	"common": 0.0, "rare": 0.03, "epic": 0.05, "legendary": 0.07,
-}
+## 中毒「降解」：消费后按层数回血（每层回 施加者最大HP 的 2%）
+const POISON_CONSUME_HEAL_PER_STACK : float = 0.02
 
 ## ---- DOT：每层每回合基础伤害（冻寒不跳伤害） ----
-const DOT_BASE_PER_STACK : Dictionary = {TYPE_BURN: 2, TYPE_ASH: 1}
+const DOT_BASE_PER_STACK : Dictionary = {TYPE_BURN: 2, TYPE_POISON: 2}
 
-## ---- 献祭收益者：对带异常目标额外攻击 ----
+## ---- 暴击流派收益者：对带异常目标额外攻击 ----
 const SACRIFICE_VULN_ATTACK_BONUS : float = 0.05
 
 
@@ -98,6 +98,12 @@ static func get_profile(unit: Unit) -> Dictionary:
 			var role : String = str(ab.get("role", ""))
 			var lvl : int = BuildManager.get_effective_school_level(unit, school)
 			var val : int = int((a as Dictionary).get("value", 0))
+			# ★ v7.27：异常词条按挂靠属性缩放（词条值 × 属性 ÷ 10）。
+			#   原 val 保留给品质反推，scaled_val 用于施加概率/消费强度。
+			var scaled_val : int = val
+			if bool(d.get("scale_by_attr", false)):
+				var attr : String = str(d.get("attr", "intelligence"))
+				scaled_val = maxi(1, int(float(val) * float(unit.unit_stats.get_effective_attr(attr)) / 10.0))
 			var quality : String = str((a as Dictionary).get("quality", ""))
 			if quality == "" or not QUALITY_ORDER.has(quality):
 				quality = _quality_from_value(d, val)
@@ -110,8 +116,8 @@ static func get_profile(unit: Unit) -> Dictionary:
 				}
 			var e : Dictionary = out[t]
 			if role == "apply":
-				# 施加概率 = 词条基础（品质分档）+ 流派有效 Lv × 5%
-				var chance : int = val + lvl * 5
+				# ★ v7.27：施加概率 = 词条属性缩放值 + 流派有效 Lv × 5%
+				var chance : int = scaled_val + lvl * 5
 				if chance > int(e["apply_chance"]):
 					e["apply_chance"] = chance
 					e["apply_quality"] = quality
@@ -122,9 +128,9 @@ static func get_profile(unit: Unit) -> Dictionary:
 				var cap : int = MAX_STACKS + (1 if quality in ["epic", "legendary"] else 0)
 				e["apply_cap"] = maxi(int(e["apply_cap"]), cap)
 			elif role == "consume":
-				# 消费强度分档值（引爆/融雪为伤害加成%，魂火汲取按品质映射治疗）
-				if val > int(e["consume_value"]):
-					e["consume_value"] = val
+				# ★ v7.27：消费强度 = 词条属性缩放值（引爆/融雪/降解伤害加成%）
+				if scaled_val > int(e["consume_value"]):
+					e["consume_value"] = scaled_val
 					e["consume_quality"] = quality
 					e["consume_school"] = school
 			e["level"] = maxi(int(e["level"]), lvl)
@@ -168,7 +174,7 @@ static func apply_from_attack(attacker: Unit, defender: Unit) -> void:
 				CombatManager._on_kill(attacker, defender)
 
 
-## 受击时按防守方「寒霜护甲」概率给攻击方上冻寒（守护流派：挨打上冻寒）。
+## 受击时按防守方「寒霜」概率给攻击方上冻寒（冰冻流派：挨打上冻寒）。
 static func apply_frost_on_hit(defender: Unit, attacker: Unit) -> void:
 	if not is_instance_valid(defender) or not is_instance_valid(attacker):
 		return
@@ -188,7 +194,7 @@ static func apply_burn_stacks(source: Unit, target: Unit, stacks: int) -> void:
 	if not is_instance_valid(source) or not is_instance_valid(target) or stacks <= 0:
 		return
 	_add_stack(target, TYPE_BURN, stacks, source,
-		BuildManager.get_effective_school_level(source, "烈焰"), "epic", MAX_STACKS)
+		BuildManager.get_effective_school_level(source, "灼烧"), "epic", MAX_STACKS)
 
 
 ## 给目标加层（外部也可直接调用，如受击触发的冻寒）。
@@ -248,8 +254,8 @@ static func clear_stacks(unit: Unit, type: String = "") -> void:
 	unit.refresh_abnormal_icons()
 
 
-## 回合开始结算：DOT（灼烧/灰烬附着，冻寒不跳伤害）+ 持续回合倒计时。
-## DOT 击杀归施加者：复用 CombatManager._on_kill(source, victim)，与灰烬地块口径一致。
+## 回合开始结算：DOT（灼烧/中毒，冻寒不跳伤害）+ 持续回合倒计时。
+## DOT 击杀归施加者：复用 CombatManager._on_kill(source, victim)。
 static func tick_dot(unit: Unit) -> void:
 	if not is_instance_valid(unit) or unit.hit_points <= 0:
 		return
@@ -290,7 +296,7 @@ static func tick_dot(unit: Unit) -> void:
 	# 禁疗/减速倒计时由 TurnManager 在「目标所属队伍回合结束」时统一递减（见 start_turn）。
 
 
-## 消费端：攻击时对目标身上的异常做引爆/融化/魂火汲取。
+## 消费端：攻击时对目标身上的异常做引爆/融化/降解。
 ## 伤害按「施加者攻击 × 每层比例 × 层数」计算，消费后清该异常层。
 static func consume_on_attack(attacker: Unit, defender: Unit) -> int:
 	if not is_instance_valid(attacker) or not is_instance_valid(defender):
@@ -310,7 +316,7 @@ static func consume_on_attack(attacker: Unit, defender: Unit) -> int:
 		var q : String = str(pd.get("consume_quality", "common"))
 		var lvl : int = int(pd.get("level", 0))
 		var skip_consume : bool = false
-		if t == TYPE_BURN or t == TYPE_FROST:
+		if t == TYPE_BURN or t == TYPE_FROST or t == TYPE_POISON:
 			var base_ratio : float = float(CONSUME_BASE_RATIO.get(t, 0.10)) + float(lvl) * CONSUME_LEVEL_STEP
 			var quality_bonus : float = float(consume_value) / 100.0
 			var atk : float = float(attacker.unit_stats.attack) + float(attacker.buff_attack_flat)
@@ -320,14 +326,21 @@ static func consume_on_attack(attacker: Unit, defender: Unit) -> int:
 			if dead:
 				CombatManager._on_kill(attacker, defender)   # 消费击杀归消费流派
 			total += dmg
+			# ★ v7.27：中毒「降解」——消费后按层数回血（信仰流派的续航收益）
+			if t == TYPE_POISON:
+				var heal : int = maxi(1, int(float(attacker.unit_stats.max_hp) * POISON_CONSUME_HEAL_PER_STACK * float(n)))
+				CombatHeal.apply(attacker, heal)
 			# epic+ 特殊效果（锦上添花，不是唯一价值）
 			if q in ["epic", "legendary"]:
 				if t == TYPE_BURN:
 					# 引爆：目标禁疗 1 回合
 					defender.no_heal_rounds = maxi(defender.no_heal_rounds, BURN_HEAL_BAN_ROUNDS)
-				else:
+				elif t == TYPE_FROST:
 					# 融化：目标减速 2 回合（移动 -1，仍不跳过行动）
 					defender.abnormal_slow_rounds = maxi(defender.abnormal_slow_rounds, THAW_SLOW_ROUNDS)
+				elif t == TYPE_POISON:
+					# 降解 epic+：中毒层数转化为 1 层灼烧
+					_add_stack(defender, TYPE_BURN, 1, attacker, lvl, "legendary", MAX_STACKS)
 			# legendary 融雪：融化后刷新 1 层灼烧
 			if t == TYPE_FROST and q == "legendary":
 				_add_stack(defender, TYPE_BURN, 1, attacker, lvl, "legendary", MAX_STACKS)
@@ -335,19 +348,6 @@ static func consume_on_attack(attacker: Unit, defender: Unit) -> int:
 			if t == TYPE_BURN and q == "legendary" and not attacker.abnormal_free_detonate_used:
 				attacker.abnormal_free_detonate_used = true
 				skip_consume = true
-		elif t == TYPE_ASH:
-			# 轮回「魂火汲取」：每层回 1 魂火 + 治疗最低血队友（按品质比例）
-			var gained : int = SoulFireManager.add(n)
-			total += gained
-			var heal_ratio : float = float(SOUL_DRAIN_HEAL_BY_QUALITY.get(q, 0.0))
-			if heal_ratio > 0.0:
-				var ally : Unit = find_lowest_hp_ally(attacker)
-				if is_instance_valid(ally) and ally.hit_points < ally.unit_stats.max_hp:
-					var heal : int = maxi(1, int(float(ally.unit_stats.max_hp) * heal_ratio * float(n)))
-					_heal_unit(ally, heal)
-					# legendary 魂火汲取：额外治疗 1 次
-					if q == "legendary":
-						_heal_unit(ally, heal)
 		if not skip_consume:
 			defender.abnormal_stacks.erase(t)
 			defender.refresh_abnormal_icons()
@@ -379,7 +379,7 @@ static func find_lowest_hp_ally(unit: Unit) -> Unit:
 
 
 ## 易伤层（全队通用）：目标身上每种异常的每层都让「所有伤害来源」多打一点。
-## 覆盖普攻、技能、DOT、反击、溅射、灰烬地块——凡走 CombatManager 伤害公式的都吃。
+## 覆盖普攻、技能、DOT、反击、溅射——凡走 CombatManager 伤害公式的都吃。
 static func get_damage_taken_bonus(defender: Unit) -> float:
 	if not is_instance_valid(defender):
 		return 0.0
@@ -397,17 +397,16 @@ static func get_damage_taken_bonus(defender: Unit) -> float:
 	return total
 
 
-## 献祭收益者：目标带任意异常层时，献祭流派单位对其攻击额外 +5%。
+## ★ v7.27：暴击流派收益者——目标带任意异常层时，暴击流派单位对其攻击额外 +5%。
 static func get_sacrifice_abnormal_bonus(attacker: Unit, defender: Unit) -> float:
 	if not is_instance_valid(attacker) or not is_instance_valid(defender):
 		return 0.0
-	if BuildManager.get_effective_school_level(attacker, "献祭") <= 0:
+	if BuildManager.get_effective_school_level(attacker, "暴击") <= 0:
 		return 0.0
 	return SACRIFICE_VULN_ATTACK_BONUS if total_stacks(defender) > 0 else 0.0
 
 
-## 竞技场 1v1 无移动，灰烬附着不生效；只保留灼烧+引爆（冻寒只减速不硬控）。
-static func is_type_active(type: String, arena_mode: bool) -> bool:
-	if arena_mode and type == TYPE_ASH:
-		return false
+## 异常类型是否生效（v7.27：三种异常均全场景生效）。
+## _arena_mode 保留参数位兼容旧调用方；不再区分竞技场/战场。
+static func is_type_active(type: String, _arena_mode: bool) -> bool:
 	return ALL_TYPES.has(type)

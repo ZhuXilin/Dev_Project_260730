@@ -266,14 +266,10 @@ func _apply_aura_passive(unit : Unit, aura_id : String) -> void:
 func _apply_affix_buffs() -> void:
 	for unit in UnitManager.unit_list:
 		if unit.unit_stats.team_id != 0: continue
-		var hp_bonus : int = 0
-		var move_bonus : int = 0
-		var shield : int = 0
-		for slot in unit.armor_slots:
-			if slot == null: continue
-			hp_bonus += slot.get_affix_value("hp_flat")
-			move_bonus += slot.get_affix_value("move_flat")
-			shield += slot.get_affix_value("start_shield")
+		# ★ v7.28：统一走缩放词条聚合（守护护盾随力量 / 余温 HP 随信仰 / 疾行保持原值）
+		var hp_bonus : int = int(BuildManager.get_scaled_affix_total(unit, "hp_flat"))
+		var move_bonus : int = int(BuildManager.get_scaled_affix_total(unit, "move_flat"))
+		var shield : int = int(BuildManager.get_scaled_affix_total(unit, "start_shield"))
 		if hp_bonus > 0:
 			unit.unit_stats.max_hp += hp_bonus
 			unit.battle_temp_hp_bonus += hp_bonus

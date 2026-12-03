@@ -18,7 +18,7 @@ var used_move : int = 0
 var is_gray : bool = false
 var bleed_stacks : int = 0
 ## ★ v6.62x：异常状态层数（战斗内临时，不写存档）。
-##   结构 {type: {"stacks": int, "source": Unit}}；type ∈ {灼烧, 冻寒, 灰烬附着}。
+##   结构 {type: {"stacks": int, "source": Unit}}；type ∈ {灼烧, 冻寒, 中毒}。
 ##   异常是防具词条的运行时表现，详见 AbnormalManager。
 var abnormal_stacks : Dictionary = {}
 ## ★ v6.62y：异常品质变体的战斗内临时状态（同样不写存档）。
@@ -62,9 +62,9 @@ var buff_damage_reduction : float = 0.0
 var buff_attack_flat : int = 0
 var buff_magic_attack_flat : int = 0
 var buff_lifesteal_percent : float = 0.0
-## ★ v6.66：守护团队减伤——守护受击给全队 1 回合减伤（独立字段，不并入 buff_damage_reduction）
-var guard_team_dr : float = 0.0
-var guard_team_dr_rounds : int = 0
+## 守护自身减伤——守护单位受击时给自己加 2 回合减伤（独立字段，不并入 buff_damage_reduction）
+var guard_self_dr : float = 0.0
+var guard_self_dr_rounds : int = 0
 
 # ---- v6.2 流派机制临时状态（只在本场战斗有效） ----
 ## 献祭：本回合攻击加成，TurnManager 每回合重算，不写存档
@@ -203,7 +203,7 @@ func update_hp_bar():
 
 
 ## ★ v6.62x：刷新头顶异常状态小标记（敌我单位共用此场景，都会显示）。
-##   每种异常一个小色块：焰(灼烧)/霜(冻寒)/烬(灰烬附着)，后缀层数；无层则隐藏。
+##   每种异常一个小色块：焰(灼烧)/霜(冻寒)/毒(中毒)，后缀层数；无层则隐藏。
 func refresh_abnormal_icons() -> void:
 	if not is_instance_valid(abnormal_icons_root):
 		return
@@ -211,9 +211,9 @@ func refresh_abnormal_icons() -> void:
 	var cfg : Dictionary = {
 		"灼烧": ["焰", Color(0.95, 0.42, 0.18)],
 		"冻寒": ["霜", Color(0.45, 0.75, 0.95)],
-		"灰烬附着": ["烬", Color(0.60, 0.55, 0.50)],
+		"中毒": ["毒", Color(0.45, 0.80, 0.30)],
 	}
-	var order : Array = ["灼烧", "冻寒", "灰烬附着"]
+	var order : Array = ["灼烧", "冻寒", "中毒"]
 	var slot : int = 0
 	for t in order:
 		var stacks : int = int(abnormal_stacks.get(t, {}).get("stacks", 0))
@@ -481,6 +481,19 @@ func get_total_affix_value(affix_type: String) -> int:
 
 func get_total_affix_value_float(affix_type: String) -> float:
 	return float(get_total_affix_value(affix_type)) / 100.0
+
+
+## ★ v7.27：特性词条按单位属性缩放聚合——词条值 × 挂靠属性 ÷ 10。
+##   词条 JSON 带 scale_by_attr=true + attr 字段时走缩放；其余词条保持固定值。
+##   返回词条原值量纲（如暴击率百分点），消费方自行 /100 转比例。
+func get_scaled_affix_value(affix_type: String) -> float:
+	# ★ v7.28：聚合逻辑收口到 BuildManager，Unit / UnitData / 竞技场同口径。
+	return BuildManager.get_scaled_affix_total(self, affix_type)
+
+
+## ★ v7.27：缩放版比例（/100），供暴击/吸血等按比例的消费点直接调用。
+func get_scaled_affix_value_float(affix_type: String) -> float:
+	return get_scaled_affix_value(affix_type) / 100.0
 
 
 func has_core_trait(trait_id: String) -> bool:
@@ -1147,8 +1160,8 @@ func reset_combat_buffs():
 	buff_physical_reduction = 0.0
 	buff_magic_reduction = 0.0
 	buff_damage_reduction = 0.0
-	guard_team_dr = 0.0
-	guard_team_dr_rounds = 0
+	guard_self_dr = 0.0
+	guard_self_dr_rounds = 0
 	buff_attack_flat = 0
 	buff_magic_attack_flat = 0
 	buff_defense_flat = 0
