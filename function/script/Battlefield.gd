@@ -91,7 +91,9 @@ var _danger_indicators : Array[Node] = []
 var _cached_info_unit: Unit = null
 var _cached_info_cell: Vector2i = Vector2i(-999, -999)
 var _cached_info_has_orb: bool = false   ## 该格掉落物缓存，避免静止时 tooltip 不刷新
-var _ash_tile_layer : Node2D = null      ## ★ v7.22：灰烬地块图标层（fire001.png）
+var _ash_tile_layer : Node2D = null      ## ★ v7.22：灰烬地块图标层（fire001.png 序列帧循环特效）
+var _ash_fx_nodes : Dictionary = {}      ## cell -> LoopingEffectSprite；差异更新用，避免每次同步重置动画
+var _looping_effect_scene : PackedScene = null
 
 var _terrain_info_panel : PanelContainer = null
 var _terrain_info_label : Label = null
@@ -161,6 +163,7 @@ func _ready():
 	#   ★ v7.40：地块会投放在敌人所站格子，单位精灵 z_index=2；若火焰层在单位下方
 	#   会被完全盖住（居中后尤其是这样）。提到 z_index=3 让灼烧标记浮在单位之上、
 	#   状态图标(11)之下，确保站在地块上的敌人也能看到火焰。
+	_looping_effect_scene = load(Config.PATHS.LOOPING_EFFECT_SCENE) as PackedScene
 	_ash_tile_layer = Node2D.new()
 	_ash_tile_layer.name = "AshTileLayer"
 	_ash_tile_layer.z_index = 3
@@ -1677,26 +1680,37 @@ func _move_ash_layer_on_top() -> void:
 		move_child(_ash_tile_layer, get_child_count() - 1)
 
 
-## ★ v7.22：同步灰烬地块图标——fire001.png(16×16)，地形层上方/单位层下方。
+## ★ v7.22：同步灰烬地块火焰（fire001 已改为 3 帧序列图，循环播放）。
+## ★ 差异更新：只增删变化的格子，已有地块不重建 → 动画不会每次同步都从头开始。
 func _sync_ash_tile_visuals() -> void:
 	if _ash_tile_layer == null or not is_instance_valid(_ash_tile_layer): return
 	# 每次同步把火焰层移到子节点末尾，确保盖在地图装饰物/单位之上
 	if get_child(get_child_count() - 1) != _ash_tile_layer:
 		move_child(_ash_tile_layer, get_child_count() - 1)
-	for child in _ash_tile_layer.get_children():
-		child.queue_free()
-	var tex : Texture2D = load("res://content/images/effect/fire001.png")
-	if tex == null: return
-	for cell in CombatManager.ash_tiles.keys():
-		var sprite := Sprite2D.new()
-		sprite.texture = tex
-		# ★ v7.39：fire001 是 16×16（与格子同尺寸）。grid_to_world 返回格子中心，
-		#   centered=false 会把图片左上角放在中心 → 整体偏移半格、落在四格交叉点。
-		#   改 centered=true 让火焰居中于伤害格正中心。
-		sprite.centered = true
-		sprite.position = grid_to_world(cell)
-		sprite.z_index = 3   # 双保险：精灵自身也设高 z，防止父层相对 z 被地图装饰物覆盖
-		_ash_tile_layer.add_child(sprite)
+	if _looping_effect_scene == null:
+		_looping_effect_scene = load(Config.PATHS.LOOPING_EFFECT_SCENE) as PackedScene
+	if _looping_effect_scene == null: return
+
+	var live_cells : Array = CombatManager.ash_tiles.keys()
+
+	# 清掉已失效 / 地块已消失的节点
+	for cell in _ash_fx_nodes.keys():
+		var node = _ash_fx_nodes[cell]
+		if not live_cells.has(cell) or not is_instance_valid(node):
+			if is_instance_valid(node):
+				node.queue_free()
+			_ash_fx_nodes.erase(cell)
+
+	# 新增新地块；已有地块保留原节点，动画继续播
+	for cell in live_cells:
+		if _ash_fx_nodes.has(cell) and is_instance_valid(_ash_fx_nodes[cell]):
+			continue
+		var fx := _looping_effect_scene.instantiate() as LoopingEffectSprite
+		if fx == null: continue
+		fx.position = grid_to_world(cell)   # grid_to_world 返回格中心；场景里已设 centered=true
+		_ash_tile_layer.add_child(fx)
+		fx.setup("fire001")
+		_ash_fx_nodes[cell] = fx
 
 
 func _on_soul_fire_changed(current: int, max_carried: int):

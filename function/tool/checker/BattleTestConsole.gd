@@ -349,9 +349,8 @@ func _rebuild_equip_list() -> void:
 		# 按词条 school / tag 筛选（Resource 属性直接访问，不用 .get()）
 		if _equip_filter < 4:
 			var want: String = ["灼烧", "冰冻", "中毒", "守护"][_equip_filter]
-			var schools: Array = data.affix_schools
 			var tags: Array = data.tags
-			if not schools.has(want) and not tags.has(want):
+			if not tags.has(want):
 				continue
 		var item_id: String = data.id
 		var b := _btn("%s [%s]" % [data.name, data.quality], _toggle_equip.bind(item_id))

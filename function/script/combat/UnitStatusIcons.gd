@@ -6,7 +6,8 @@ extends Node2D
 ##   数据驱动——后续新增图标只需在 ICON_SPECS 加一项 + 在 _eval_condition 加一条。
 ##
 ##   挂在 Unit.tscn 的 AbnormalIcons 节点下，由 Unit 调用 refresh(unit, global_visible)。
-##   异常状态色块（焰/霜/烬 Label）仍由 Unit.refresh_abnormal_icons 管理，不在此列。
+##   灼烧/冻寒色块（焰/霜 Label）仍由 Unit.refresh_abnormal_icons 管理；
+##   中毒改用本模块的 8bit_poison_icon.png 绿色图标显示，不再叠文字色块。
 
 # ---- 布局常量 ----
 const ICON_SIZE : float = 6.0          # 每图标边长（与 8bit_soulfire_icon 一致 6×6）
@@ -19,6 +20,7 @@ const NUMBER_OFFSET_X : float = 6.0    # 倒数相对魂火图标左边缘的 x 
 const COLOR_SOULFIRE_READY : Color = Color(0.9098, 0.4902, 0.2667)  # #e87d44 就绪橙
 const COLOR_SOULFIRE_IDLE : Color = Color(1, 1, 1, 1)               # 未就绪白
 const COLOR_SHELL : Color = Color(0.35, 0.65, 1.0, 1.0)             # 护甲蓝
+const COLOR_POISON : Color = Color(0.45, 0.80, 0.30, 1.0)           # 中毒毒绿（与 UIConst 六流派一致）
 const COLOR_PALE : Color = Color(0.75, 0.75, 0.75, 1.0)             # 眩晕/隐藏/圣伤/蓄力 浅灰
 const COLOR_NUMBER : Color = Color(1, 1, 1, 1)                      # 倒数白
 
@@ -35,6 +37,8 @@ const ICON_SPECS : Dictionary = {
 		"hint": "眩晕"},
 	"shell":     {"texture": "res://content/images/ui/element/8bit_shell_icon.png",     "color": COLOR_SHELL, "order": 4,
 		"hint": "护甲"},
+	"poison":    {"texture": "res://content/images/ui/element/8bit_poison_icon.png",    "color": COLOR_POISON, "order": 5,
+		"hint": "中毒"},
 	"soulfire":  {"texture": "res://content/images/ui/element/8bit_soulfire_icon.png",  "color": COLOR_SOULFIRE_IDLE, "order": 99,
 		"hint": "魂火技能"},
 }
@@ -152,6 +156,14 @@ func _eval_condition(id: String, unit: Node2D) -> bool:
 			return int(unit.get("holy_wound_rounds")) > 0
 		"stockpile":
 			return bool(unit.get("stockpile_ready"))
+		"poison":
+			# 中毒层数 > 0 即显示；敌我单位共用同一套异常字典
+			var stacks_v : Variant = unit.get("abnormal_stacks")
+			if stacks_v is Dictionary:
+				var poison_v : Variant = (stacks_v as Dictionary).get(AbnormalManager.TYPE_POISON, null)
+				if poison_v is Dictionary:
+					return int((poison_v as Dictionary).get("stacks", 0)) > 0
+			return false
 	return false
 
 

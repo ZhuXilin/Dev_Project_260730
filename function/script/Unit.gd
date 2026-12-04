@@ -203,17 +203,19 @@ func update_hp_bar():
 
 
 ## ★ v6.62x：刷新头顶异常状态小标记（敌我单位共用此场景，都会显示）。
-##   每种异常一个小色块：焰(灼烧)/霜(冻寒)/毒(中毒)，后缀层数；无层则隐藏。
+##   灼烧/冻寒用小色块：焰/霜，后缀层数；中毒改由 UnitStatusIcons 的绿色毒图标显示。
 func refresh_abnormal_icons() -> void:
 	if not is_instance_valid(abnormal_icons_root):
 		return
-	# 三种状态的显示配置：字 / 底色
+	# 文字色块只保留灼烧/冻寒；中毒走图标模块，旧文字节点若存在则隐藏，避免重复显示
 	var cfg : Dictionary = {
 		"灼烧": ["焰", Color(0.95, 0.42, 0.18)],
 		"冻寒": ["霜", Color(0.45, 0.75, 0.95)],
-		"中毒": ["毒", Color(0.45, 0.80, 0.30)],
 	}
-	var order : Array = ["灼烧", "冻寒", "中毒"]
+	var order : Array = ["灼烧", "冻寒"]
+	var stale_poison : Label = _abnormal_icon_nodes.get("中毒", null) as Label
+	if stale_poison != null and is_instance_valid(stale_poison):
+		stale_poison.visible = false
 	var slot : int = 0
 	for t in order:
 		var stacks : int = int(abnormal_stacks.get(t, {}).get("stacks", 0))

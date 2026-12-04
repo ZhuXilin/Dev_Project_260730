@@ -45,16 +45,6 @@
 	],
 	"once": true
   },
-  "direct_get_speed_boots": {
-	"actions": [
-	  {
-		"count": 1.0,
-		"item_id": "speed_boots",
-		"type": "give_item"
-	  }
-	],
-	"once": true
-  },
   "direct_get_steel_armor": {
 	"actions": [
 	  {

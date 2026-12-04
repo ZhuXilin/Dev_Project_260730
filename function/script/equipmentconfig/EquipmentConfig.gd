@@ -419,7 +419,7 @@ func _build_unit_columns():
 	unit_container.alignment = BoxContainer.ALIGNMENT_CENTER
 	# 三个单位之间改为 1px 间距（原 ITEM_GRID_GAP=6 太宽）
 	unit_container.add_theme_constant_override("separation", 1)
-	# ★ v6.48：按全队实际最大防具槽数补齐（不再固定4格）。双列布局下 2 槽=1 行，
+	# ★ 按全队实际最大防具槽数补齐（不再固定4格）。双列布局下 2 槽=1 行，
 	#   避免每单位显示 4 个格子（2真+2占位）让人误以为槽位很多。三列技能仍同一排。
 	_unit_column_armor_rows = 2
 	for u in party:
@@ -640,13 +640,12 @@ func _create_unit_column(unit_idx: int, is_preview: bool = false) -> Control:
 		if unit.is_dead: _disable_button(level_btn)
 		head_group.add_child(level_btn)
 
-	# 防具槽位 ★ v6.41：由每单位每行 1 个改为每行 2 个（GridContainer 双列，节约纵向空间）
+	# 防具槽位：每单位每行 2 个（GridContainer 双列）
 	var armor_group := GridContainer.new()
 	armor_group.name = "ArmorGroup"
 	armor_group.columns = 2
 	armor_group.add_theme_constant_override("h_separation", Style.ITEM_GRID_GAP)
 	armor_group.add_theme_constant_override("v_separation", Style.ITEM_GRID_GAP)
-	# ★ v6.42：按内容宽度收拢并居中，使防具槽区对齐在头像正下方（默认 FILL 会左对齐）
 	armor_group.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	col.add_child(armor_group)
 
@@ -667,7 +666,7 @@ func _create_unit_column(unit_idx: int, is_preview: bool = false) -> Control:
 		spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		armor_group.add_child(spacer)
 
-	# ★ v6.49：技能槽与防具一致——每行 2 个（GridContainer 双列）
+	# 技能槽与防具一致——每行 2 个（GridContainer 双列）
 	var talent_group := GridContainer.new()
 	talent_group.columns = 2
 	talent_group.add_theme_constant_override("h_separation", Style.ITEM_GRID_GAP)
@@ -1953,17 +1952,20 @@ func _create_item_button(inst: ItemInstance, slot_type: String, unit_idx: int, s
 	btn.add_theme_stylebox_override("disabled", empty_sb)
 	
 	if inst:
-		var base_name : String = _get_item_name(inst)
 		var data = ItemManager.get_item_data(inst.item_id)
-		if data and data.icon:
-			btn.icon = data.icon
+		var icon_tex : Texture2D = data.icon if data != null and data.icon is Texture2D else null
+		if data == null:
+			# 存档/测试注入的无效 item_id：按空槽显示，避免把裸 id 当名字漏出来
+			btn.text = "空"
+		elif icon_tex != null:
+			btn.icon = icon_tex
 			btn.text = ""
+			# ★ v5.1：防具图标背后 20x20 Build 方向色块（取第一个标签配色）
+			if slot_type == "armor" or data.type == "armor":
+				_draw_build_tag_backdrop(btn, data)
 		else:
-			btn.text = base_name
-
-		# ★ v5.1：防具图标背后 24x24 Build 方向色块（取第一个标签配色）
-		if slot_type == "armor" or (data and data.type == "armor"):
-			_draw_build_tag_backdrop(btn, data)
+			# 无图标的物品：只显示名字，不画灰色底块（否则会出现灰框+文字叠在一起的槽）
+			btn.text = data.name if data.name != "" else "空"
 
 		var dir = inst.direction
 		if is_shop:

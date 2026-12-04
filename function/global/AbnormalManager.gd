@@ -165,6 +165,12 @@ static func apply_from_attack(attacker: Unit, defender: Unit) -> void:
 		var stacks : int = maxi(1, int(e.get("apply_stacks", 1)))
 		_add_stack(defender, t, stacks, attacker, int(e.get("level", 0)),
 				str(e.get("apply_quality", "common")), int(e.get("apply_cap", MAX_STACKS)))
+		# ★ v7.41 机制反应：灼烧施加命中带冻寒/中毒层的敌人 → 蒸汽爆裂 / 剧毒增殖。
+		#   带词条即触发（聚合值>0），多带叠加增强；白给无消耗，不做反应链。
+		if t == TYPE_BURN and defender.hit_points > 0:
+			ElementalReactions.on_burn_applied(attacker, defender)
+			if defender.hit_points > 0:
+				ElementalReactions.on_burn_applied_poison(attacker, defender)
 		# legendary 灼热之刃：施加时立即跳一次易伤（即时小额伤害，让 legendary 单件就有感）
 		if t == TYPE_BURN and str(e.get("apply_quality", "common")) == "legendary" \
 				and defender.hit_points > 0:
@@ -195,6 +201,28 @@ static func apply_burn_stacks(source: Unit, target: Unit, stacks: int) -> void:
 		return
 	_add_stack(target, TYPE_BURN, stacks, source,
 		BuildManager.get_effective_school_level(source, "灼烧"), "epic", MAX_STACKS)
+
+
+## ★ v7.41：反应专用——强制挂中毒层（剧毒增殖）。
+static func apply_poison_stacks(source: Unit, target: Unit, stacks: int) -> void:
+	if not is_instance_valid(source) or not is_instance_valid(target) or stacks <= 0:
+		return
+	_add_stack(target, TYPE_POISON, stacks, source,
+		BuildManager.get_effective_school_level(source, "中毒"), "epic", MAX_STACKS)
+
+
+## ★ v7.41：反应专用——清除指定类型的 1 层（致命一击震碎异常）。
+static func clear_one_stack(unit: Unit, type: String) -> void:
+	if not is_instance_valid(unit) or not ALL_TYPES.has(type):
+		return
+	var e : Dictionary = unit.abnormal_stacks.get(type, {})
+	var n : int = int(e.get("stacks", 0)) - 1
+	if n <= 0:
+		unit.abnormal_stacks.erase(type)
+	else:
+		e["stacks"] = n
+		unit.abnormal_stacks[type] = e
+	unit.refresh_abnormal_icons()
 
 
 ## 给目标加层（外部也可直接调用，如受击触发的冻寒）。
@@ -341,6 +369,9 @@ static func consume_on_attack(attacker: Unit, defender: Unit) -> int:
 				elif t == TYPE_POISON:
 					# 降解 epic+：中毒层数转化为 1 层灼烧
 					_add_stack(defender, TYPE_BURN, 1, attacker, lvl, "legendary", MAX_STACKS)
+			# ★ v7.41 机制反应：碎冰消费且攻击者带护盾 → 碎冰封印（眩晕1回合）
+			if t == TYPE_FROST and defender.hit_points > 0:
+				ElementalReactions.on_frost_consumed(attacker, defender)
 			# legendary 融雪：融化后刷新 1 层灼烧
 			if t == TYPE_FROST and q == "legendary":
 				_add_stack(defender, TYPE_BURN, 1, attacker, lvl, "legendary", MAX_STACKS)

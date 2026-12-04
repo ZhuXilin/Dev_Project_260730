@@ -1,0 +1,9 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://function/script/combat/LoopingEffectSprite.gd" id="1_fx"]
+
+[node name="LoopingEffect" type="AnimatedSprite2D"]
+z_index = 3
+z_as_relative = false
+centered = true
+script = ExtResource("1_fx")

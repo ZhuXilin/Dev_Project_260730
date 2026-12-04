@@ -177,19 +177,8 @@ func _refresh_forge_action_btns():
 		var d : ItemData = ItemManager.get_item_data(inst.item_id)
 		if d == null: return
 		
-		if not d.no_affix:
-			var forge_btn := Style.create_styled_button(Style.FONT_SMALL, Style.BTN_ITEM_SIZE)
-			forge_btn.clip_text = false # ★ 取消裁切以允许换行
-			forge_btn.custom_minimum_size = Vector2(36, 28) # ★ 宽度定死，高度增加
-			forge_btn.text = "重铸词条\n(%dG)" % REFORGE_COST # ★ v6.38：明确是重掷词条，非已移除的重铸流派
-			forge_btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
-			forge_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			
-			var can_afford : bool = panel._context.get_gold() >= REFORGE_COST
-			forge_btn.disabled = not can_afford
-			forge_btn.modulate = Color(0.8, 0.6, 1.0) if can_afford else Color(0.5, 0.5, 0.5)
-			forge_btn.pressed.connect(_on_forge_action_single.bind(inst))
-			_forge_btn_row.add_child(forge_btn)
+		# ★ v7.31：固定效果体系——防具效果固定不可洗练，重铸功能下线。
+		#   保留分支结构但不生成按钮；效果由 fixed_effect_id 唯一决定。
 			
 		if inst.direction != Direction.Value.NONE and not d.no_fusion:
 			var dir_btn := Style.create_styled_button(Style.FONT_SMALL, Style.BTN_ITEM_SIZE)
@@ -233,32 +222,8 @@ func _refresh_forge_action_btns():
 # ============================================================
 #  操作逻辑
 # ============================================================
-func _on_forge_action_single(inst : ItemInstance):
-	if panel._context.get_gold() < REFORGE_COST:
-		panel._show_buy_failure_message("not_enough_gold"); return
-	if not panel._context.subtract_gold(REFORGE_COST):
-		return
-
-	var d = ItemManager.get_item_data(inst.item_id)
-	inst.affixes = AffixManager.roll_affixes(d.quality, d.tags, d.affix_schools)
-
-	# 直接进待领取区
-	GameState.pending_forge_rewards.append(inst)
-	for i in range(forge_slots.size()):
-		var entry : Variant = forge_slots[i]
-		if entry != null and entry["inst"] == inst:
-			forge_slots[i] = null
-			break
-
-	SaveManager.auto_save()
-	panel._sync_all()
-	panel._build_unit_columns()
-	panel._build_pending_slots()
-	panel._update_gold_display()
-	panel._show_detail_in_zone("★ %s 词条已重铸\n（请在上方领取）" % d.name)
-	SoundManager.play_select_sound()
-	panel._schedule_build_ui()
-
+func _on_forge_action_single(_inst : ItemInstance):
+	pass   # ★ v7.31：固定效果体系下重铸已下线，效果由 fixed_effect_id 唯一决定
 
 func _on_forge_action_reroll_dir(inst : ItemInstance):
 	if panel._context.get_gold() < REROLL_DIR_COST:

@@ -28,26 +28,15 @@ func setup(effect_id : String, world_pos : Vector2, max_duration : float = 0.0) 
 		queue_free()
 		return false
 
-	var tex : Texture2D = info["texture"]
-	var fw : int = int(info["frame_width"])
-	var fh : int = int(info["frame_height"])
 	var frame_count : int = int(info["frame_count"])
 	var frame_duration : float = float(info["frame_duration"])
 	var fx_scale : float = float(info["scale"])
 
-	# 动态切帧：AtlasTexture 按列取 region，帧数完全由配置/图片决定。
-	var frames := SpriteFrames.new()
-	if frames.has_animation(&"default"):
-		frames.remove_animation(&"default")
-	frames.add_animation(&"play")
-	frames.set_animation_loop(&"play", false)
-	frames.set_animation_speed(&"play", 1.0 / frame_duration)
-	for i in range(frame_count):
-		var atlas := AtlasTexture.new()
-		atlas.atlas = tex
-		atlas.region = Rect2(float(i * fw), 0.0, float(fw), float(fh))
-		frames.add_frame(&"play", atlas)
-
+	# 切帧逻辑与地图循环特效共用（见 AttackEffectCatalog.build_sprite_frames）。
+	var frames := AttackEffectCatalog.build_sprite_frames(info)
+	if frames == null:
+		queue_free()
+		return false
 	sprite.sprite_frames = frames
 	sprite.scale = Vector2(fx_scale, fx_scale)
 	sprite.centered = true

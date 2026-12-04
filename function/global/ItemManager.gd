@@ -68,13 +68,10 @@ func load_items():
 				if t is String:
 					item.tags.append(t)
 
-		# ★ v6.54：可选的词条流派池（专精防具）；空则跟随 tags
-		item.affix_schools.clear()
-		var affix_schools_raw : Variant = dict.get("affix_schools", [])
-		if affix_schools_raw is Array:
-			for s in affix_schools_raw:
-				if s is String:
-					item.affix_schools.append(s)
+		# ★ v7.31：固定效果体系——不再有随机词条池，效果由标签+稀有度唯一决定
+		item.fixed_effect_id = str(dict.get("fixed_effect_id", ""))
+		item.fixed_effect_desc = str(dict.get("fixed_effect_desc", ""))
+		item.upgrade_tier = int(dict.get("upgrade_tier", 0))
 
 		item.fusion_id = dict.get("fusion_id", "")
 		item.fusion_effect = dict.get("fusion_effect", "")
@@ -133,12 +130,23 @@ func create_instance_with_affixes(item_id: String) -> ItemInstance:
 	var inst := ItemInstance.new()
 	inst.item_id = item_id
 	inst.count = 1
-	inst.upgrade_level = 0
+	# ★ v7.31：升级层级（普通/金/钻）由防具定义注入实例，与稀有度解耦，只乘防御数值
+	inst.upgrade_level = data.upgrade_tier
 	if data.type == "armor":
-		if data.no_affix:
+		# ★ v7.31：固定效果——按 fixed_effect_id 取词条，值取该稀有度档位（完全确定性）
+		if data.fixed_effect_id != "":
+			var eff : Dictionary = AffixManager.get_affix(data.fixed_effect_id)
+			if not eff.is_empty():
+				var qvals : Dictionary = eff.get("quality_values", {})
+				var val : int = int(qvals.get(data.quality, int(eff.get("value_max", 1))))
+				inst.affixes = [{"id": data.fixed_effect_id, "value": val, "quality": data.quality}]
+			else:
+				inst.affixes = []
+		elif data.no_affix:
 			inst.affixes = []
 		else:
-			inst.affixes = AffixManager.roll_affixes(data.quality, data.tags, data.affix_schools)
+			# 兼容旧数据（无固定效果字段）：不再随机，留空
+			inst.affixes = []
 
 		if data.enable_direction:
 			inst.direction = Direction.roll_birth_direction(data.quality)

@@ -1,74 +1,92 @@
 {
   "steel_armor": {
     "inputs": [
-      "iron_armor",
-      "wooden_shield"
-    ]
-  },
-  "mage_robe": {
-    "inputs": [
-      "leather_armor",
-      "iron_helmet"
-    ]
-  },
-  "ember_ring": {
-    "inputs": [
-      "wooden_shield",
-      "sacrificial_mask"
-    ]
-  },
-  "speed_boots": {
-    "inputs": [
-      "leather_armor",
-      "wooden_shield"
+      "iron_armor"
     ]
   },
   "knight_armor": {
     "inputs": [
-      "steel_armor",
-      "iron_armor"
-    ]
-  },
-  "power_ring": {
-    "inputs": [
-      "steel_armor",
-      "ember_ring"
-    ]
-  },
-  "guard_ring": {
-    "inputs": [
-      "iron_armor",
-      "ember_ring"
-    ]
-  },
-  "traveler_boots": {
-    "inputs": [
-      "leather_armor",
-      "speed_boots"
+      "steel_armor"
     ]
   },
   "soul_guardian_plate": {
     "inputs": [
-      "knight_armor",
-      "guard_ring"
+      "knight_armor"
     ]
   },
-  "dragon_scale_armor": {
+  "ember_ring": {
     "inputs": [
-      "knight_armor",
-      "steel_armor"
+      "ember_shard"
     ]
   },
-  "phoenix_cloak": {
+  "power_ring": {
     "inputs": [
-      "knight_armor",
-      "speed_boots"
+      "ember_ring"
     ]
   },
-  "arcane_crown": {
+  "eternal_flame": {
     "inputs": [
-      "knight_armor",
-      "mage_robe"
+      "power_ring"
+    ]
+  },
+  "flame_glaive_armor": {
+    "inputs": [
+      "ash_cloak"
+    ]
+  },
+  "flamebrand_plate": {
+    "inputs": [
+      "flame_glaive_armor"
+    ]
+  },
+  "flame_sovereign": {
+    "inputs": [
+      "flamebrand_plate"
+    ]
+  },
+  "traveler_boots": {
+    "inputs": [
+      "leather_armor"
+    ]
+  },
+  "cinder_boots": {
+    "inputs": [
+      "traveler_boots"
+    ]
+  },
+  "burning_core": {
+    "inputs": [
+      "cinder_boots"
+    ]
+  },
+  "sacrificial_bracer": {
+    "inputs": [
+      "sacrificial_mask"
+    ]
+  },
+  "blood_oath_mask": {
+    "inputs": [
+      "sacrificial_bracer"
+    ]
+  },
+  "ash_devourer": {
+    "inputs": [
+      "blood_oath_mask"
+    ]
+  },
+  "samsara_beads": {
+    "inputs": [
+      "novice_robe"
+    ]
+  },
+  "samsara_robe": {
+    "inputs": [
+      "samsara_beads"
+    ]
+  },
+  "wheel_of_samsara": {
+    "inputs": [
+      "samsara_robe"
     ]
   }
 }

@@ -40,6 +40,7 @@ const PATHS : Dictionary = {
 	"BATTLEFIELD_SCENE":    "res://content/scenes/levels/Battlefield.tscn",
 	"ATTACK_EFFECT_SCENE":  "res://content/scenes/combat/AttackEffect.tscn",
 	"ATTACK_EFFECT_LAYER_SCENE": "res://content/scenes/combat/AttackEffectLayer.tscn",
+	"LOOPING_EFFECT_SCENE":  "res://content/scenes/combat/LoopingEffect.tscn",
 
 	# 场景：UI
 	"MAIN_MENU":            "res://content/scenes/ui/MainMenu.tscn",

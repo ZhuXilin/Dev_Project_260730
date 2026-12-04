@@ -1,19 +1,13 @@
 {
   "default_unlocked": [
-    "wooden_shield",
     "iron_armor",
     "leather_armor",
-    "iron_helmet",
-    "mage_robe",
     "traveler_boots",
     "ember_ring",
     "sacrificial_mask",
     "steel_armor",
     "knight_armor",
     "power_ring",
-    "guard_ring",
-    "speed_boots",
-    "padded_coat",
     "ember_shard",
     "ash_cloak",
     "novice_robe",
@@ -23,13 +17,9 @@
     "ash_devourer",
     "flame_sovereign",
     "wheel_of_samsara",
-    "blood_moon_crown",
-    "eternal_flame_robe",
     "flamebrand_plate",
     "cinder_boots",
     "samsara_robe",
-    "blood_oath_mask",
-    "emberheart_plate",
-    "bulwark_helm"
+    "blood_oath_mask"
   ]
 }

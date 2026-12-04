@@ -39,8 +39,12 @@ class_name ItemData
 @export var price: int = 0
 
 @export var tags: Array[String] = []
-## ★ v6.54：允许的词条流派池。空=跟随 tags；非空=只允许这些流派的词条（专精防具）
-@export var affix_schools: Array[String] = []
+## ★ v7.31：固定效果体系——防具效果由标签+稀有度唯一决定，不再随机 roll。
+##   fixed_effect_id 指向 affixes.json 的一条词条；value 按该防具稀有度取 quality_values。
+@export var fixed_effect_id: String = ""
+@export var fixed_effect_desc: String = ""
+## ★ v7.31：升级层级（与稀有度解耦，只乘防御数值，不改效果身份）。0=普通 1=金 2=钻
+@export var upgrade_tier: int = 0
 
 @export var fusion_id: String = ""
 @export var fusion_effect: String = ""

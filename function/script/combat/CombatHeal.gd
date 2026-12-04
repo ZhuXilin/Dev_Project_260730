@@ -37,8 +37,15 @@ static func apply(unit, amount: int, respect_no_heal: bool = false,
 	unit.hit_points = mini(old + amount, unit.unit_stats.max_hp)
 	var actual : int = unit.hit_points - old
 	if actual <= 0:
+		# ★ v7.41 机制反应【血盾】：吸血/再生（respect_no_heal=false）溢出时转护盾。
+		#   目标已完全满血时也走这里——溢出量=amount，凝成护盾，白给不消耗。
+		if not respect_no_heal and amount > 0:
+			ElementalReactions.on_heal_overflow(null, unit, amount)
 		return 0
 	unit.update_hp_label()
+	# ★ v7.41 血盾：部分溢出（回血被打断在 max_hp）也转护盾
+	if not respect_no_heal and amount > actual:
+		ElementalReactions.on_heal_overflow(null, unit, amount - actual)
 	if show_popup:
 		SignalBus.request_damage_popup.emit(unit.global_position, actual, false, false, POPUP_IS_HEAL)
 	if play_sound:

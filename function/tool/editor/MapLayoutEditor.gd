@@ -1225,7 +1225,6 @@ func _show_type_picker_popup(node_idx: int):
 		wave_spin.value = 2
 		reinf_spin.value = 0
 		reward_spin.value = 1.5
-		enemy_hp_spin.value = 1.0
 	)
 	preset_row.add_child(preset_normal)
 
@@ -1238,7 +1237,6 @@ func _show_type_picker_popup(node_idx: int):
 		wave_spin.value = 3
 		reinf_spin.value = 0
 		reward_spin.value = 2.0
-		enemy_hp_spin.value = 1.2
 	)
 	preset_row.add_child(preset_elite)
 
@@ -1251,7 +1249,6 @@ func _show_type_picker_popup(node_idx: int):
 		wave_spin.value = 2
 		reinf_spin.value = 1
 		reward_spin.value = 2.0
-		enemy_hp_spin.value = 1.4
 	)
 	preset_row.add_child(preset_boss)
 
@@ -1264,7 +1261,6 @@ func _show_type_picker_popup(node_idx: int):
 		wave_spin.value = 1
 		reinf_spin.value = 0
 		reward_spin.value = 1.0
-		enemy_hp_spin.value = 1.0
 	)
 	preset_row.add_child(preset_clear)
 

@@ -233,7 +233,8 @@ static func do_sacrifice(_party: Array, unit: UnitData) -> Dictionary:
 	var melt_data: ItemData = ItemManager.get_item_data(melt_id)
 
 	if melt_data == null:
-		push_warning("[熔铸] 未找到 %s 的熔铸防具 %s，本次不产出防具" % [unit.unit_name, melt_id])
+		# ★ v7.31：熔铸专属防具体系已移除（现行献祭=给其他单位超极化）。
+		#   仅回收该单位防具，不再产出 melt 防具——静默返回，不报错。
 		SaveManager.auto_save()
 		return {
 			"melt_item_id": "",

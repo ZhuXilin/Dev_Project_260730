@@ -1,7 +1,7 @@
 {
   "_schema": "1",
   "_default": "sprite_attack001",
-  "_doc": "攻击特效注册表。effect_id -> 序列图配置。frame_count 不写死：运行时用图片宽度 / frame_width 自动推断，换任意帧数的图都不用改代码。_default 是单位未配置 attack_effects 时的兜底特效，空字符串表示不播。",
+  "_doc": "通用序列图特效注册表（攻击特效 + 地图火焰循环特效共用）。effect_id -> 序列图配置。frame_count 不写死：运行时用图片宽度 / frame_width 自动推断，换任意帧数的图都不用改代码。_default 是单位未配置 attack_effects 时的兜底特效，空字符串表示不播。是否循环由播放场景决定，不在这里配。",
   "effects": {
     "sprite_attack001": {
       "path": "res://content/images/effect/sprite_attack001.png",
@@ -10,6 +10,14 @@
       "frame_duration": 0.045,
       "scale": 1.0,
       "_note": "96x16 = 6帧 x 16x16；6*0.045=0.27s，落在受击表演窗口(PRE_DAMAGE_DELAY 0.10 + POST_DAMAGE_DELAY 0.28 = 0.38s)内"
+    },
+    "fire001": {
+      "path": "res://content/images/effect/fire001.png",
+      "frame_width": 16,
+      "frame_height": 16,
+      "frame_duration": 0.12,
+      "scale": 1.0,
+      "_note": "48x16 = 3帧 x 16x16；地图灰烬地块常驻火焰，由 LoopingEffectSprite 循环播放，3*0.12=0.36s 一轮"
     }
   }
 }

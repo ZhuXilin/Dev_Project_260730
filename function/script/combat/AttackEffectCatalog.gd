@@ -90,6 +90,31 @@ static func get_texture(path: String) -> Texture2D:
 	return tex
 
 
+## 用 resolve() 的结果构建可播放的 SpriteFrames —— 攻击特效与地图循环特效共用这一套切帧逻辑。
+## 动画名固定 "play"；是否 loop 由调用方决定（默认 false）。
+static func build_sprite_frames(info: Dictionary) -> SpriteFrames:
+	if info.is_empty():
+		return null
+	var tex : Texture2D = info["texture"]
+	var fw : int = int(info["frame_width"])
+	var fh : int = int(info["frame_height"])
+	var frame_count : int = int(info["frame_count"])
+	var frame_duration : float = float(info["frame_duration"])
+
+	var frames := SpriteFrames.new()
+	if frames.has_animation(&"default"):
+		frames.remove_animation(&"default")
+	frames.add_animation(&"play")
+	frames.set_animation_loop(&"play", false)
+	frames.set_animation_speed(&"play", 1.0 / frame_duration)
+	for i in range(frame_count):
+		var atlas := AtlasTexture.new()
+		atlas.atlas = tex
+		atlas.region = Rect2(float(i * fw), 0.0, float(fw), float(fh))
+		frames.add_frame(&"play", atlas)
+	return frames
+
+
 ## 解析出可直接播放的参数字典；无效 id / 缺图时返回空字典。
 ## 返回：{ texture, frame_width, frame_height, frame_count, frame_duration, scale }
 static func resolve(effect_id: String) -> Dictionary:

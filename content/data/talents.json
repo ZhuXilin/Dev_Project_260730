@@ -753,7 +753,7 @@
   "pass_ash_land": {
 	"id": "pass_ash_land",
 	"display_name": "灰烬之地",
-	"description": "占据过的格子下回合带伤害，敌方走上则受伤",
+	"description": "占据过的格子下回合带伤害（攻击力的60%），敌方走上则受伤",
 	"flavor": "",
 	"school": "信仰",
 	"rarity": "rare",
@@ -763,7 +763,7 @@
 	"effect_type": "passive",
 	"effect_params": {
 	  "ash_duration": 1,
-	  "ash_damage_percent": 0.3
+	  "ash_damage_percent": 0.6
 	},
 	"compatible_units": [],
 	"unlock_type": "default",
@@ -776,7 +776,7 @@
   "pass_ash_flame": {
 	"id": "pass_ash_flame",
 	"display_name": "灰烬火焰",
-	"description": "攻击过的格子下回合带伤害，敌方不挪开则受伤",
+	"description": "攻击过的格子下回合带伤害（本次伤害的60%），敌方不挪开则受伤",
 	"flavor": "",
 	"school": "信仰",
 	"rarity": "rare",
@@ -786,7 +786,7 @@
 	"effect_type": "passive",
 	"effect_params": {
 	  "ash_duration": 1,
-	  "ash_damage_percent": 0.3
+	  "ash_damage_percent": 0.6
 	},
 	"compatible_units": [],
 	"unlock_type": "default",

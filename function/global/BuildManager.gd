@@ -223,14 +223,7 @@ func get_school_of_affixes(affixes: Array, fallback_item_id: String = "") -> Str
 			var t : String = str(tag)
 			if is_school(t) and not found.has(t):
 				found.append(t)
-	# ★ v6.54 方案A：专精防具（affix_schools 非空）优先取锁定池内的流派，
-	#   避免"防具锁冰冻、词条跨流派"时判定打架。
-	var fallback_data : ItemData = ItemManager.get_item_data(fallback_item_id)
-	var locked : Array = fallback_data.affix_schools if fallback_data != null else []
-	if not locked.is_empty():
-		for school in SCHOOL_ORDER:
-			if found.has(school) and locked.has(school):
-				return school
+	# ★ v7.31：固定效果体系——流派直接由防具 tags 决定，不再有 affix_schools 专精池
 	for school in SCHOOL_ORDER:
 		if found.has(school):
 			return school
@@ -1239,9 +1232,8 @@ func roll_armor(quality_level: int) -> Dictionary:
 			var d: ItemData = ItemManager.get_item_data(iid)
 			if d == null:
 				continue
-			# ★ v6.72：sid 未使用（加权只用 tags），删除避免 UNUSED_VARIABLE 警告
-			var locked: Array = d.affix_schools if d.affix_schools is Array else []
-			var pool_tags: Array = locked if not locked.is_empty() else d.tags
+			# ★ v7.31：固定效果体系——流派由防具 tags 决定
+			var pool_tags: Array = d.tags
 			var fresh: bool = false
 			for t in pool_tags:
 				if is_school(str(t)) and not owned_schools.has(str(t)):
@@ -1258,7 +1250,13 @@ func roll_armor(quality_level: int) -> Dictionary:
 	else:
 		item_id = str(weighted[randi() % weighted.size()])
 	var idata : ItemData = ItemManager.get_item_data(item_id)
-	var affixes : Array = [] if idata != null and idata.no_affix else AffixManager.roll_affixes(quality, idata.tags if idata != null else [], idata.affix_schools if idata != null else [])
+	# ★ v7.31：固定效果——流派由防具标签决定，不再 roll 词条
+	var affixes : Array = []
+	if idata != null and idata.fixed_effect_id != "":
+		var eff : Dictionary = AffixManager.get_affix(idata.fixed_effect_id)
+		if not eff.is_empty():
+			var qv : Dictionary = eff.get("quality_values", {})
+			affixes = [{"id": idata.fixed_effect_id, "value": int(qv.get(quality, 1)), "quality": quality}]
 	var school := get_school_of_affixes(affixes, item_id)
 	# 更新连续未出新流派计数
 	if school != "" and not owned_schools.has(school):

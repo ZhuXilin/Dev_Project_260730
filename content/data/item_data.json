@@ -1,24 +1,4 @@
 {
-  "arcane_crown": {
-	"description": "蕴含奥术力量的王冠，魔防 +20",
-	"equipment_slot": "armor",
-	"flavor": "",
-	"icon": "item_065",
-	"id": "arcane_crown",
-	"magic_defense": 20,
-	"modifier": {},
-	"name": "奥术王冠",
-	"physical_defense": 8,
-	"price": 300.0,
-	"quality": "legendary",
-	"slot_count": 1.0,
-	"tags": [
-      "吸血"
-	],
-	"type": "armor",
-	"use_type": "equipment",
-	"affix_schools": []
-  },
   "ash_cloak": {
 	"description": "灰烬织就的披风，魔防 +6【异常专精：优先出该流派异常词条】",
 	"equipment_slot": "armor",
@@ -26,20 +6,18 @@
 	"icon": "item_036",
 	"id": "ash_cloak",
 	"magic_defense": 6,
-	"modifier": {},
 	"name": "灰烬披风",
 	"physical_defense": 2,
 	"price": 28.0,
 	"quality": "common",
-	"slot_count": 1.0,
 	"tags": [
-      "冰冻"
+      "灼烧"
 	],
 	"type": "armor",
 	"use_type": "equipment",
-	"affix_schools": [
-      "冰冻"
-	]
+	"fixed_effect_id": "affix_burn_thorns",
+	"fixed_effect_desc": "对敌造成额外 2 火焰伤害（随智力放大）",
+	"no_affix": true
   },
   "ash_devourer": {
 	"description": "吞噬灰烬的重铠，物防 +24、力量 +3",
@@ -48,38 +26,18 @@
 	"icon": "item_024",
 	"id": "ash_devourer",
 	"magic_defense": 8,
-	"modifier": {},
 	"name": "噬灰者",
 	"physical_defense": 24,
 	"price": 340.0,
 	"quality": "legendary",
-	"slot_count": 1.0,
 	"tags": [
       "中毒"
 	],
 	"type": "armor",
 	"use_type": "equipment",
-	"affix_schools": []
-  },
-  "blood_moon_crown": {
-	"description": "血月映照之王冠，魔防 +20、信仰 +3",
-	"equipment_slot": "armor",
-	"flavor": "",
-	"icon": "item_037",
-	"id": "blood_moon_crown",
-	"magic_defense": 20,
-	"modifier": {},
-	"name": "血月王冠",
-	"physical_defense": 8,
-	"price": 360.0,
-	"quality": "legendary",
-	"slot_count": 1.0,
-	"tags": [
-      "中毒"
-	],
-	"type": "armor",
-	"use_type": "equipment",
-	"affix_schools": []
+	"fixed_effect_id": "affix_poison_nova",
+	"fixed_effect_desc": "中毒伤害加深 +50%（随信仰放大）",
+	"no_affix": true
   },
   "blood_oath_mask": {
 	"description": "以血为誓，物防 +16、力量 +2",
@@ -88,38 +46,18 @@
 	"icon": "item_055",
 	"id": "blood_oath_mask",
 	"magic_defense": 4,
-	"modifier": {},
 	"name": "血誓面具",
 	"physical_defense": 16,
 	"price": 175.0,
 	"quality": "epic",
-	"slot_count": 1.0,
 	"tags": [
       "中毒"
 	],
 	"type": "armor",
 	"use_type": "equipment",
-	"affix_schools": []
-  },
-  "bulwark_helm": {
-	"description": "厚重壁垒，物防 +22、力量 +2",
-	"equipment_slot": "armor",
-	"flavor": "",
-	"icon": "item_023",
-	"id": "bulwark_helm",
-	"magic_defense": 6,
-	"modifier": {},
-	"name": "壁垒头盔",
-	"physical_defense": 22,
-	"price": 200.0,
-	"quality": "epic",
-	"slot_count": 1.0,
-	"tags": [
-      "守护"
-	],
-	"type": "armor",
-	"use_type": "equipment",
-	"affix_schools": []
+	"fixed_effect_id": "affix_poison_consume",
+	"fixed_effect_desc": "消费中毒层数造成大量伤害并回血（随信仰放大）",
+	"no_affix": true
   },
   "burning_core": {
 	"description": "熔合产物（灰烬）：魂火 < 3 时，主动技能伤害 ×1.5",
@@ -130,18 +68,18 @@
 	"icon": "item_062",
 	"id": "burning_core",
 	"magic_defense": 8,
-	"modifier": {},
 	"name": "爆燃之核",
 	"physical_defense": 15,
 	"price": 0.0,
 	"quality": "legendary",
-	"slot_count": 1.0,
 	"tags": [
       "冰冻"
 	],
 	"type": "armor",
 	"use_type": "equipment",
-	"affix_schools": []
+	"fixed_effect_id": "affix_pierce_magic",
+	"fixed_effect_desc": "魔法穿透 +10%",
+	"no_affix": true
   },
   "cinder_boots": {
 	"description": "踏火而行，移动范围 +1、敏捷 +2",
@@ -150,38 +88,18 @@
 	"icon": "item_018",
 	"id": "cinder_boots",
 	"magic_defense": 5,
-	"modifier": {},
 	"name": "烬火战靴",
 	"physical_defense": 6,
 	"price": 170.0,
 	"quality": "epic",
-	"slot_count": 1.0,
 	"tags": [
       "冰冻"
 	],
 	"type": "armor",
 	"use_type": "equipment",
-	"affix_schools": []
-  },
-  "dragon_scale_armor": {
-	"description": "以龙鳞打造的重甲，物防 +22，魔防 +15",
-	"equipment_slot": "armor",
-	"flavor": "",
-	"icon": "item_014",
-	"id": "dragon_scale_armor",
-	"magic_defense": 15,
-	"modifier": {},
-	"name": "龙鳞甲",
-	"physical_defense": 22,
-	"price": 360.0,
-	"quality": "legendary",
-	"slot_count": 1.0,
-	"tags": [
-      "守护"
-	],
-	"type": "armor",
-	"use_type": "equipment",
-	"affix_schools": []
+	"fixed_effect_id": "affix_frost_consume",
+	"fixed_effect_desc": "消费冻寒层数造成大量伤害（随智力放大）",
+	"no_affix": true
   },
   "ember_ring": {
 	"description": "余烬的余温，物防 +8【异常专精：优先出该流派异常词条】",
@@ -190,20 +108,18 @@
 	"icon": "item_068",
 	"id": "ember_ring",
 	"magic_defense": 0,
-	"modifier": {},
 	"name": "余烬戒指",
 	"physical_defense": 8,
 	"price": 90.0,
 	"quality": "rare",
-	"slot_count": 1.0,
 	"tags": [
       "暴击"
 	],
 	"type": "armor",
 	"use_type": "equipment",
-	"affix_schools": [
-      "暴击"
-	]
+	"fixed_effect_id": "affix_crit_chance",
+	"fixed_effect_desc": "暴击率 +5%（随力量放大）",
+	"no_affix": true
   },
   "ember_shard": {
 	"description": "微弱的余烬，智力 +1",
@@ -212,60 +128,18 @@
 	"icon": "item_027",
 	"id": "ember_shard",
 	"magic_defense": 3,
-	"modifier": {},
 	"name": "余烬碎片",
 	"physical_defense": 3,
 	"price": 22.0,
 	"quality": "common",
-	"slot_count": 1.0,
 	"tags": [
       "暴击"
 	],
 	"type": "armor",
 	"use_type": "equipment",
-	"affix_schools": []
-  },
-  "emberheart_plate": {
-	"description": "余火不灭，物防 +15、魔防 +12",
-	"equipment_slot": "armor",
-	"flavor": "",
-	"icon": "item_022",
-	"id": "emberheart_plate",
-	"magic_defense": 12,
-	"modifier": {},
-	"name": "余烬之心",
-	"physical_defense": 15,
-	"price": 185.0,
-	"quality": "epic",
-	"slot_count": 1.0,
-	"tags": [
-      "守护"
-	],
-	"type": "armor",
-	"use_type": "equipment",
-	"affix_schools": []
-  },
-  "endless_cycle": {
-	"description": "熔合产物（轮回）：击杀 +1 魂火，魂火 < 3 时额外 +1",
-	"equipment_slot": "armor",
-	"flavor": "",
-	"fusion_effect": "cycle_soul_fire_bonus",
-	"fusion_id": "endless_cycle",
-	"icon": "item_063",
-	"id": "endless_cycle",
-	"magic_defense": 12,
-	"modifier": {},
-	"name": "无尽轮回",
-	"physical_defense": 8,
-	"price": 0.0,
-	"quality": "legendary",
-	"slot_count": 1.0,
-	"tags": [
-      "吸血"
-	],
-	"type": "armor",
-	"use_type": "equipment",
-	"affix_schools": []
+	"fixed_effect_id": "affix_attack",
+	"fixed_effect_desc": "攻击 +1（随力量放大）",
+	"no_affix": true
   },
   "eternal_flame": {
 	"description": "熔合产物（余烬）：魂火上限 +5，战斗开始 +2 魂火",
@@ -276,38 +150,18 @@
 	"icon": "item_030",
 	"id": "eternal_flame",
 	"magic_defense": 15,
-	"modifier": {},
 	"name": "不灭薪火",
 	"physical_defense": 12,
 	"price": 0.0,
 	"quality": "legendary",
-	"slot_count": 1.0,
 	"tags": [
       "暴击"
 	],
 	"type": "armor",
 	"use_type": "equipment",
-	"affix_schools": []
-  },
-  "eternal_flame_robe": {
-	"description": "永不熄灭的火焰长袍，物防 +12、魔防 +18",
-	"equipment_slot": "armor",
-	"flavor": "",
-	"icon": "item_028",
-	"id": "eternal_flame_robe",
-	"magic_defense": 18,
-	"modifier": {},
-	"name": "永焰长袍",
-	"physical_defense": 12,
-	"price": 350.0,
-	"quality": "legendary",
-	"slot_count": 1.0,
-	"tags": [
-      "暴击"
-	],
-	"type": "armor",
-	"use_type": "equipment",
-	"affix_schools": []
+	"fixed_effect_id": "affix_soul_fire_gain",
+	"fixed_effect_desc": "击杀回魂火 +1",
+	"no_affix": true
   },
   "flame_glaive_armor": {
 	"description": "焰刃护胸，物防 +12、力量 +2",
@@ -316,18 +170,18 @@
 	"icon": "item_008",
 	"id": "flame_glaive_armor",
 	"magic_defense": 3,
-	"modifier": {},
 	"name": "焰刃胸甲",
 	"physical_defense": 12,
 	"price": 110.0,
 	"quality": "rare",
-	"slot_count": 1.0,
 	"tags": [
       "灼烧"
 	],
 	"type": "armor",
 	"use_type": "equipment",
-	"affix_schools": []
+	"fixed_effect_id": "affix_flame_damage",
+	"fixed_effect_desc": "对敌造成额外 3 火焰伤害（随智力放大）",
+	"no_affix": true
   },
   "flame_sovereign": {
 	"description": "焚天之志所铸，物防 +24、魔防 +15",
@@ -336,18 +190,18 @@
 	"icon": "item_029",
 	"id": "flame_sovereign",
 	"magic_defense": 15,
-	"modifier": {},
 	"name": "焚天战铠",
 	"physical_defense": 24,
 	"price": 380.0,
 	"quality": "legendary",
-	"slot_count": 1.0,
 	"tags": [
       "灼烧"
 	],
 	"type": "armor",
 	"use_type": "equipment",
-	"affix_schools": []
+	"fixed_effect_id": "affix_burn_consume",
+	"fixed_effect_desc": "消费灼烧层数造成大量伤害（随智力放大）",
+	"no_affix": true
   },
   "flamebrand_plate": {
 	"description": "烙印着火焰纹路的板甲，物防 +18、魔防 +10【异常专精：优先出该流派异常词条】",
@@ -356,42 +210,18 @@
 	"icon": "item_017",
 	"id": "flamebrand_plate",
 	"magic_defense": 10,
-	"modifier": {},
 	"name": "焰纹铠",
 	"physical_defense": 18,
 	"price": 180.0,
 	"quality": "epic",
-	"slot_count": 1.0,
 	"tags": [
       "灼烧"
 	],
 	"type": "armor",
 	"use_type": "equipment",
-	"affix_schools": [
-      "灼烧"
-	]
-  },
-  "guard_ring": {
-	"description": "物防 +8，力量+1【异常专精：优先出该流派异常词条】",
-	"equipment_slot": "armor",
-	"flavor": "",
-	"icon": "item_020",
-	"id": "guard_ring",
-	"magic_defense": 0,
-	"modifier": {},
-	"name": "守护戒指",
-	"physical_defense": 8,
-	"price": 80.0,
-	"quality": "rare",
-	"slot_count": 1.0,
-	"tags": [
-      "守护"
-	],
-	"type": "armor",
-	"use_type": "equipment",
-	"affix_schools": [
-      "守护"
-	]
+	"fixed_effect_id": "affix_burn_apply",
+	"fixed_effect_desc": "攻击施加灼烧（随智力放大）",
+	"no_affix": true
   },
   "iron_armor": {
 	"description": "物防 +15",
@@ -400,40 +230,18 @@
 	"icon": "item_007",
 	"id": "iron_armor",
 	"magic_defense": 0,
-	"modifier": {},
 	"name": "铁甲",
 	"physical_defense": 15,
 	"price": 60.0,
 	"quality": "common",
-	"slot_count": 1.0,
 	"tags": [
       "守护"
 	],
 	"type": "armor",
 	"use_type": "equipment",
-	"affix_schools": [
-      "守护"
-	]
-  },
-  "iron_helmet": {
-	"description": "防护头部的铁盔，物防 +8",
-	"equipment_slot": "armor",
-	"flavor": "",
-	"icon": "item_002",
-	"id": "iron_helmet",
-	"magic_defense": 0,
-	"modifier": {},
-	"name": "铁盔",
-	"physical_defense": 8,
-	"price": 45.0,
-	"quality": "common",
-	"slot_count": 1.0,
-	"tags": [
-      "守护"
-	],
-	"type": "armor",
-	"use_type": "equipment",
-	"affix_schools": []
+	"fixed_effect_id": "affix_defense_flat",
+	"fixed_effect_desc": "防御 +1（随力量放大）",
+	"no_affix": true
   },
   "knight_armor": {
 	"description": "物防 +22，魔防 +8",
@@ -442,40 +250,18 @@
 	"icon": "item_004",
 	"id": "knight_armor",
 	"magic_defense": 8,
-	"modifier": {},
 	"name": "骑士甲",
 	"physical_defense": 22,
 	"price": 100.0,
 	"quality": "epic",
-	"slot_count": 1.0,
 	"tags": [
       "守护"
 	],
 	"type": "armor",
 	"use_type": "equipment",
-	"affix_schools": []
-  },
-  "lava_bastion": {
-	"description": "熔合产物（守护）：高防御，优先 roll 守护词条（防御/护盾/回血随力量放大）",
-	"equipment_slot": "armor",
-	"flavor": "",
-	"fusion_effect": "guard_defense_regen",
-	"fusion_id": "lava_bastion",
-	"icon": "item_076",
-	"id": "lava_bastion",
-	"magic_defense": 12,
-	"modifier": {},
-	"name": "熔岩壁垒",
-	"physical_defense": 22,
-	"price": 0.0,
-	"quality": "legendary",
-	"slot_count": 1.0,
-	"tags": [
-      "守护"
-	],
-	"type": "armor",
-	"use_type": "equipment",
-	"affix_schools": []
+	"fixed_effect_id": "affix_guard_regen",
+	"fixed_effect_desc": "每回合回复 5% 最大 HP（随力量放大）",
+	"no_affix": true
   },
   "leather_armor": {
 	"description": "物防 +8，敏捷+1",
@@ -484,290 +270,18 @@
 	"icon": "item_006",
 	"id": "leather_armor",
 	"magic_defense": 0,
-	"modifier": {},
 	"name": "皮甲",
 	"physical_defense": 8,
 	"price": 25.0,
 	"quality": "common",
-	"slot_count": 1.0,
 	"tags": [
       "冰冻"
 	],
 	"type": "armor",
 	"use_type": "equipment",
-	"affix_schools": []
-  },
-  "mage_robe": {
-	"description": "魔防 +20，智力+1，信仰+1",
-	"equipment_slot": "armor",
-	"flavor": "法袍。袖口绣着一行看不懂的符文。\n\n穿它的人说：那是名字，我的名字。",
-	"icon": "item_012",
-	"id": "mage_robe",
-	"magic_defense": 20,
-	"modifier": {},
-	"name": "法袍",
-	"physical_defense": 5,
-	"price": 70.0,
-	"quality": "rare",
-	"slot_count": 1.0,
-	"tags": [
-      "吸血"
-	],
-	"type": "armor",
-	"use_type": "equipment",
-	"affix_schools": []
-  },
-  "melt_archer": {
-	"description": "熔铸弓兵残留的羽毛护甲。攻击 +5，暴击伤害 +20%",
-	"equipment_slot": "armor",
-	"flavor": "弓弦断了。缠在护甲上的，是她最后一次拉弓的姿势。",
-	"icon": "item_031",
-	"id": "melt_archer",
-	"magic_defense": 8,
-	"melt_armor_effect": {
-	  "attack_flat": 5.0,
-	  "special_type": "crit_damage_bonus",
-	  "special_value": 0.2
-	},
-	"modifier": {},
-	"name": "残羽护甲",
-	"no_affix": true,
-	"no_fusion": true,
-	"no_sell": true,
-	"physical_defense": 8,
-	"price": 0.0,
-	"quality": "legendary",
-	"slot_count": 1.0,
-	"tags": [
-      "暴击"
-	],
-	"type": "armor",
-	"use_type": "equipment",
-	"affix_schools": []
-  },
-  "melt_armored": {
-	"description": "熔铸重甲兵残留的残铠。攻击 +5，防御 +3",
-	"equipment_slot": "armor",
-	"flavor": "胸甲上那道裂缝，不是战斗留下的。是他自己不想再补的。",
-	"icon": "item_007",
-	"id": "melt_armored",
-	"magic_defense": 8,
-	"melt_armor_effect": {
-	  "attack_flat": 5.0,
-	  "special_type": "defense_flat",
-	  "special_value": 3.0
-	},
-	"modifier": {},
-	"name": "残余重铠",
-	"no_affix": true,
-	"no_fusion": true,
-	"no_sell": true,
-	"physical_defense": 12,
-	"price": 0.0,
-	"quality": "legendary",
-	"slot_count": 1.0,
-	"tags": [
-      "暴击"
-	],
-	"type": "armor",
-	"use_type": "equipment",
-	"affix_schools": []
-  },
-  "melt_axeman": {
-	"description": "熔铸斧兵残留的胸甲。攻击 +5，暴击伤害 +40%",
-	"equipment_slot": "armor",
-	"flavor": "斧头没有名字。但火焰记得每一次挥砍的轨迹。",
-	"icon": "item_072",
-	"id": "melt_axeman",
-	"magic_defense": 8,
-	"melt_armor_effect": {
-	  "attack_flat": 5.0,
-	  "special_type": "crit_damage_bonus",
-	  "special_value": 0.4
-	},
-	"modifier": {},
-	"name": "残焰胸甲",
-	"no_affix": true,
-	"no_fusion": true,
-	"no_sell": true,
-	"physical_defense": 8,
-	"price": 0.0,
-	"quality": "legendary",
-	"slot_count": 1.0,
-	"tags": [
-      "暴击"
-	],
-	"type": "armor",
-	"use_type": "equipment",
-	"affix_schools": []
-  },
-  "melt_cleric": {
-	"description": "熔铸修女残留的法袍。攻击 +5，治疗量 +40%",
-	"equipment_slot": "armor",
-	"flavor": "光比咒语更快。即使施法的人已经不在了，光还在。",
-	"icon": "item_046",
-	"id": "melt_cleric",
-	"magic_defense": 12,
-	"melt_armor_effect": {
-	  "attack_flat": 5.0,
-	  "special_type": "heal_bonus",
-	  "special_value": 0.4
-	},
-	"modifier": {},
-	"name": "残光法袍",
-	"no_affix": true,
-	"no_fusion": true,
-	"no_sell": true,
-	"physical_defense": 8,
-	"price": 0.0,
-	"quality": "legendary",
-	"slot_count": 1.0,
-	"tags": [
-      "暴击"
-	],
-	"type": "armor",
-	"use_type": "equipment",
-	"affix_schools": []
-  },
-  "melt_dragonborn": {
-	"description": "熔铸龙人残留的鳞甲。攻击 +5，全队减伤 +15%",
-	"equipment_slot": "armor",
-	"flavor": "龙血不冷。只是没人听得到它还在烧。",
-	"icon": "item_066",
-	"id": "melt_dragonborn",
-	"magic_defense": 10,
-	"melt_armor_effect": {
-	  "attack_flat": 5.0,
-	  "special_type": "damage_reduction",
-	  "special_value": 0.15
-	},
-	"modifier": {},
-	"name": "残鳞鳞甲",
-	"no_affix": true,
-	"no_fusion": true,
-	"no_sell": true,
-	"physical_defense": 10,
-	"price": 0.0,
-	"quality": "legendary",
-	"slot_count": 1.0,
-	"tags": [
-      "暴击"
-	],
-	"type": "armor",
-	"use_type": "equipment",
-	"affix_schools": []
-  },
-  "melt_mage": {
-	"description": "熔铸法师残留的长袍。攻击 +5，攻击 +25%",
-	"equipment_slot": "armor",
-	"flavor": "书页被烧掉了。但读过的字，会留在读的人身上。",
-	"icon": "item_049",
-	"id": "melt_mage",
-	"magic_defense": 10,
-	"melt_armor_effect": {
-	  "attack_flat": 5.0,
-	  "special_type": "attack_percent",
-	  "special_value": 0.25
-	},
-	"modifier": {},
-	"name": "残智长袍",
-	"no_affix": true,
-	"no_fusion": true,
-	"no_sell": true,
-	"physical_defense": 8,
-	"price": 0.0,
-	"quality": "legendary",
-	"slot_count": 1.0,
-	"tags": [
-      "暴击"
-	],
-	"type": "armor",
-	"use_type": "equipment",
-	"affix_schools": []
-  },
-  "melt_pegasus": {
-	"description": "熔铸飞马残留的轻羽。攻击 +5，反击伤害 +25%",
-	"equipment_slot": "armor",
-	"flavor": "天马嘶鸣后，风会留下一阵。只有站得近的人能感觉到。",
-	"icon": "item_005",
-	"id": "melt_pegasus",
-	"magic_defense": 8,
-	"melt_armor_effect": {
-	  "attack_flat": 5.0,
-	  "special_type": "counter_damage_bonus",
-	  "special_value": 0.25
-	},
-	"modifier": {},
-	"name": "残风轻羽",
-	"no_affix": true,
-	"no_fusion": true,
-	"no_sell": true,
-	"physical_defense": 8,
-	"price": 0.0,
-	"quality": "legendary",
-	"slot_count": 1.0,
-	"tags": [
-      "暴击"
-	],
-	"type": "armor",
-	"use_type": "equipment",
-	"affix_schools": []
-  },
-  "melt_spearman": {
-	"description": "熔铸枪兵残留的枪甲。攻击 +5，反击伤害 +40%",
-	"equipment_slot": "armor",
-	"flavor": "「向前，不要回头。」刻在枪尖的字，也刻在了甲上。",
-	"icon": "item_016",
-	"id": "melt_spearman",
-	"magic_defense": 8,
-	"melt_armor_effect": {
-	  "attack_flat": 5.0,
-	  "special_type": "counter_damage_bonus",
-	  "special_value": 0.4
-	},
-	"modifier": {},
-	"name": "残锋长枪甲",
-	"no_affix": true,
-	"no_fusion": true,
-	"no_sell": true,
-	"physical_defense": 10,
-	"price": 0.0,
-	"quality": "legendary",
-	"slot_count": 1.0,
-	"tags": [
-      "暴击"
-	],
-	"type": "armor",
-	"use_type": "equipment",
-	"affix_schools": []
-  },
-  "melt_swordsman": {
-	"description": "熔铸剑士残留的战甲。攻击 +5，攻击 +20%",
-	"equipment_slot": "armor",
-	"flavor": "剑还在。剑柄上那块褪色的布也还在。",
-	"icon": "item_001",
-	"id": "melt_swordsman",
-	"magic_defense": 8,
-	"melt_armor_effect": {
-	  "attack_flat": 5.0,
-	  "special_type": "attack_percent",
-	  "special_value": 0.2
-	},
-	"modifier": {},
-	"name": "残锋战甲",
-	"no_affix": true,
-	"no_fusion": true,
-	"no_sell": true,
-	"physical_defense": 10,
-	"price": 0.0,
-	"quality": "legendary",
-	"slot_count": 1.0,
-	"tags": [
-      "暴击"
-	],
-	"type": "armor",
-	"use_type": "equipment",
-	"affix_schools": []
+	"fixed_effect_id": "affix_move",
+	"fixed_effect_desc": "移动力 +1",
+	"no_affix": true
   },
   "novice_robe": {
 	"description": "学徒的法袍，信仰 +1",
@@ -776,82 +290,18 @@
 	"icon": "item_037",
 	"id": "novice_robe",
 	"magic_defense": 6,
-	"modifier": {},
 	"name": "学徒法袍",
 	"physical_defense": 2,
 	"price": 26.0,
 	"quality": "common",
-	"slot_count": 1.0,
 	"tags": [
       "吸血"
 	],
 	"type": "armor",
 	"use_type": "equipment",
-	"affix_schools": []
-  },
-  "padded_coat": {
-	"description": "基础物防 +6",
-	"equipment_slot": "armor",
-	"flavor": "",
-	"icon": "item_059",
-	"id": "padded_coat",
-	"magic_defense": 0,
-	"modifier": {},
-	"name": "棉甲",
-	"physical_defense": 6,
-	"price": 25.0,
-	"quality": "common",
-	"slot_count": 1.0,
-	"tags": [
-      "冰冻"
-	],
-	"type": "armor",
-	"use_type": "equipment",
-	"affix_schools": []
-  },
-  "phoenix_cloak": {
-	"description": "轻灵的披风，物防 +12，魔防 +12，敏捷+2，移动+1",
-	"equipment_slot": "armor",
-	"flavor": "",
-	"icon": "item_009",
-	"id": "phoenix_cloak",
-	"magic_defense": 12,
-	"modifier": {},
-	"name": "凤凰披风",
-	"physical_defense": 12,
-	"price": 280.0,
-	"quality": "legendary",
-	"slot_count": 1.0,
-	"tags": [
-      "灼烧"
-	],
-	"type": "armor",
-	"use_type": "equipment",
-	"affix_schools": [
-      "灼烧"
-	]
-  },
-  "phoenix_feather": {
-	"description": "熔合产物（烈焰）：击杀时消耗 1 魂火，对相邻敌人造成 3 火焰伤害",
-	"equipment_slot": "armor",
-	"flavor": "",
-	"fusion_effect": "phoenix_flame_splash",
-	"fusion_id": "phoenix_feather",
-	"icon": "item_027",
-	"id": "phoenix_feather",
-	"magic_defense": 8,
-	"modifier": {},
-	"name": "烈焰之羽",
-	"physical_defense": 12,
-	"price": 0.0,
-	"quality": "legendary",
-	"slot_count": 1.0,
-	"tags": [
-      "灼烧"
-	],
-	"type": "armor",
-	"use_type": "equipment",
-	"affix_schools": []
+	"fixed_effect_id": "affix_hp_flat",
+	"fixed_effect_desc": "最大 HP +3（随信仰放大）",
+	"no_affix": true
   },
   "power_ring": {
 	"description": "力量+2【异常专精：优先出该流派异常词条】",
@@ -860,20 +310,18 @@
 	"icon": "item_033",
 	"id": "power_ring",
 	"magic_defense": 0,
-	"modifier": {},
 	"name": "力量戒指",
 	"physical_defense": 0,
 	"price": 80.0,
-	"quality": "rare",
-	"slot_count": 1.0,
+	"quality": "epic",
 	"tags": [
-      "灼烧"
+      "暴击"
 	],
 	"type": "armor",
 	"use_type": "equipment",
-	"affix_schools": [
-      "灼烧"
-	]
+	"fixed_effect_id": "affix_crit_damage",
+	"fixed_effect_desc": "暴击伤害 +20%（随力量放大）",
+	"no_affix": true
   },
   "sacrificial_bracer": {
 	"description": "献祭护腕，力量 +2",
@@ -882,18 +330,18 @@
 	"icon": "item_040",
 	"id": "sacrificial_bracer",
 	"magic_defense": 2,
-	"modifier": {},
 	"name": "祭刃护腕",
 	"physical_defense": 6,
 	"price": 95.0,
 	"quality": "rare",
-	"slot_count": 1.0,
 	"tags": [
       "中毒"
 	],
 	"type": "armor",
 	"use_type": "equipment",
-	"affix_schools": []
+	"fixed_effect_id": "affix_poison_apply",
+	"fixed_effect_desc": "攻击施加中毒（随信仰放大）",
+	"no_affix": true
   },
   "sacrificial_mask": {
 	"description": "以血为墨，物防 +5，信仰+1",
@@ -902,18 +350,18 @@
 	"icon": "item_010",
 	"id": "sacrificial_mask",
 	"magic_defense": 0,
-	"modifier": {},
 	"name": "献祭面具",
 	"physical_defense": 5,
 	"price": 85.0,
-	"quality": "rare",
-	"slot_count": 1.0,
+	"quality": "common",
 	"tags": [
       "中毒"
 	],
 	"type": "armor",
 	"use_type": "equipment",
-	"affix_schools": []
+	"fixed_effect_id": "affix_poison_drain",
+	"fixed_effect_desc": "吸血 +5%（随信仰放大）",
+	"no_affix": true
   },
   "samsara_beads": {
 	"description": "流转的念珠，魔防 +12、信仰 +2",
@@ -922,18 +370,18 @@
 	"icon": "item_019",
 	"id": "samsara_beads",
 	"magic_defense": 12,
-	"modifier": {},
 	"name": "轮回念珠",
 	"physical_defense": 2,
 	"price": 100.0,
 	"quality": "rare",
-	"slot_count": 1.0,
 	"tags": [
       "吸血"
 	],
 	"type": "armor",
 	"use_type": "equipment",
-	"affix_schools": []
+	"fixed_effect_id": "affix_turn_regen",
+	"fixed_effect_desc": "每回合回复 3% 最大 HP（随信仰放大）",
+	"no_affix": true
   },
   "samsara_robe": {
 	"description": "流转不息的法衣，魔防 +18、信仰 +2",
@@ -942,18 +390,18 @@
 	"icon": "item_058",
 	"id": "samsara_robe",
 	"magic_defense": 18,
-	"modifier": {},
 	"name": "轮回法衣",
 	"physical_defense": 6,
 	"price": 190.0,
 	"quality": "epic",
-	"slot_count": 1.0,
 	"tags": [
       "吸血"
 	],
 	"type": "armor",
 	"use_type": "equipment",
-	"affix_schools": []
+	"fixed_effect_id": "affix_heal_boost",
+	"fixed_effect_desc": "治疗量 +25%（随信仰放大）",
+	"no_affix": true
   },
   "soul_guardian_plate": {
 	"description": "以魂力浇筑的守护铠甲，物防 +25，魔防 +20",
@@ -962,38 +410,18 @@
 	"icon": "item_015",
 	"id": "soul_guardian_plate",
 	"magic_defense": 20,
-	"modifier": {},
 	"name": "魂守铠",
 	"physical_defense": 25,
 	"price": 320.0,
 	"quality": "legendary",
-	"slot_count": 1.0,
 	"tags": [
       "守护"
 	],
 	"type": "armor",
 	"use_type": "equipment",
-	"affix_schools": []
-  },
-  "speed_boots": {
-	"description": "敏捷+1",
-	"equipment_slot": "armor",
-	"flavor": "",
-	"icon": "item_031",
-	"id": "speed_boots",
-	"magic_defense": 0,
-	"modifier": {},
-	"name": "疾风靴",
-	"physical_defense": 0,
-	"price": 100.0,
-	"quality": "rare",
-	"slot_count": 1.0,
-	"tags": [
-      "冰冻"
-	],
-	"type": "armor",
-	"use_type": "equipment",
-	"affix_schools": []
+	"fixed_effect_id": "affix_start_shield",
+	"fixed_effect_desc": "战斗开始获得 5 点护盾（随力量放大）",
+	"no_affix": true
   },
   "steel_armor": {
 	"description": "物防 +18",
@@ -1002,18 +430,18 @@
 	"icon": "item_001",
 	"id": "steel_armor",
 	"magic_defense": 0,
-	"modifier": {},
 	"name": "钢甲",
 	"physical_defense": 18,
 	"price": 120.0,
 	"quality": "rare",
-	"slot_count": 1.0,
 	"tags": [
       "守护"
 	],
 	"type": "armor",
 	"use_type": "equipment",
-	"affix_schools": []
+	"fixed_effect_id": "affix_guard_defense",
+	"fixed_effect_desc": "自身防御 +3（随力量放大）",
+	"no_affix": true
   },
   "traveler_boots": {
 	"description": "物防 +5，敏捷+1，移动力+1",
@@ -1022,40 +450,18 @@
 	"icon": "item_026",
 	"id": "traveler_boots",
 	"magic_defense": 0,
-	"modifier": {},
 	"name": "旅行靴",
 	"physical_defense": 5,
 	"price": 55.0,
 	"quality": "rare",
-	"slot_count": 1.0,
 	"tags": [
       "冰冻"
 	],
 	"type": "armor",
 	"use_type": "equipment",
-	"affix_schools": []
-  },
-  "undying_ember": {
-	"description": "熔合产物（献祭）：每回合开始若魂火 = 0，+1 魂火",
-	"equipment_slot": "armor",
-	"flavor": "",
-	"fusion_effect": "sacrifice_zero_recover",
-	"fusion_id": "undying_ember",
-	"icon": "item_072",
-	"id": "undying_ember",
-	"magic_defense": 15,
-	"modifier": {},
-	"name": "不灭余烬",
-	"physical_defense": 8,
-	"price": 0.0,
-	"quality": "legendary",
-	"slot_count": 1.0,
-	"tags": [
-      "中毒"
-	],
-	"type": "armor",
-	"use_type": "equipment",
-	"affix_schools": []
+	"fixed_effect_id": "affix_frost_apply",
+	"fixed_effect_desc": "攻击施加冻寒（随智力放大）",
+	"no_affix": true
   },
   "wheel_of_samsara": {
 	"description": "轮回不息之轮，物防 +10、魔防 +22",
@@ -1064,59 +470,17 @@
 	"icon": "item_032",
 	"id": "wheel_of_samsara",
 	"magic_defense": 22,
-	"modifier": {},
 	"name": "轮回之轮",
 	"physical_defense": 10,
 	"price": 370.0,
 	"quality": "legendary",
-	"slot_count": 1.0,
 	"tags": [
       "吸血"
 	],
 	"type": "armor",
 	"use_type": "equipment",
-	"affix_schools": []
-  },
-  "wooden_shield": {
-	"description": "物防 +10",
-	"equipment_slot": "armor",
-	"flavor": "木盾。木头是从某个村庄的老树上砍的。\n\n村里的人不知道。",
-	"icon": "item_075",
-	"id": "wooden_shield",
-	"magic_defense": 0,
-	"modifier": {},
-	"name": "木盾",
-	"physical_defense": 10,
-	"price": 30.0,
-	"quality": "common",
-	"slot_count": 1.0,
-	"tags": [
-      "守护"
-	],
-	"type": "armor",
-	"use_type": "equipment",
-	"affix_schools": []
-  },
-  "soulfire_ring": {
-	"description": "轮回的余响，魔防 +6【异常专精：优先出轮回异常词条】",
-	"equipment_slot": "armor",
-	"flavor": "",
-	"icon": "item_069",
-	"id": "soulfire_ring",
-	"magic_defense": 6,
-	"modifier": {},
-	"name": "轮回之戒",
-	"physical_defense": 0,
-	"price": 90.0,
-	"quality": "rare",
-	"slot_count": 1.0,
-	"tags": [
-      "吸血"
-	],
-	"type": "armor",
-	"use_type": "equipment",
-	"affix_schools": [
-      "吸血"
-	]
+	"fixed_effect_id": "affix_lifesteal",
+	"fixed_effect_desc": "吸血 +15%（随信仰放大）",
+	"no_affix": true
   }
 }

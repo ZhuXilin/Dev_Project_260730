@@ -1,6 +1,8 @@
 extends Node
 
 var QUALITY_MULT : Dictionary = {"common":1.0,"rare":1.25,"epic":1.5,"legendary":1.8}
+## ★ v7.31：升级层级倍率（与稀有度解耦，只乘防御基础值，不改效果身份）。0=普通 1=金 2=钻
+var UPGRADE_TIER_MULT : Dictionary = {"0":1.0,"1":1.5,"2":2.0}
 # ★ v7.17：裸暴击常量已删——暴击率只来自遗物/防具词条 crit_chance + crit天赋 + 首攻必暴击。
 var CRIT_DAMAGE_MULT : float = 1.5
 var CRIT_DAMAGE_CAP : float = 2.0
@@ -61,6 +63,7 @@ func _on_ash_tile_kill(killer, victim) -> void:
 func reload_config():
 	var cfg := GameConfigManager.get_file("combat_config.json")
 	QUALITY_MULT = cfg.get("quality_mult", QUALITY_MULT).duplicate()
+	UPGRADE_TIER_MULT = cfg.get("upgrade_tier_mult", UPGRADE_TIER_MULT).duplicate()
 	CRIT_DAMAGE_MULT = float(cfg.get("crit_damage_mult", CRIT_DAMAGE_MULT))
 	CRIT_DAMAGE_CAP = float(cfg.get("crit_damage_cap", CRIT_DAMAGE_CAP))
 	REDUCTION_CAP = float(cfg.get("reduction_cap", REDUCTION_CAP))
@@ -206,7 +209,9 @@ func calculate_reduction(defender, is_magic: bool, current_hp: int = -1, opts: D
 				continue
 			var d : ItemData = ItemManager.get_item_data(slot.item_id)
 			if d:
-				armor_bonus += d.get_defense_points(is_magic) * 0.01 * QUALITY_MULT.get(d.quality, 1.0)
+				# ★ v7.31：防御 = 基础点 × 品质倍率 × 升级层级倍率（金1.5/钻2.0）
+				var tier_mult : float = float(UPGRADE_TIER_MULT.get(str(slot.upgrade_level), 1.0))
+				armor_bonus += d.get_defense_points(is_magic) * 0.01 * QUALITY_MULT.get(d.quality, 1.0) * tier_mult
 	# ★ v7.28：守护流派「铁壁」按力量放大（词条值 × 力量 ÷ 10）；非缩放词条保持原值。
 	#   Unit / UnitData 都走统一聚合口，竞技场与模拟器同样吃到守护收益。
 	affix_bonus += BuildManager.get_scaled_affix_total(defender, "defense_flat") * 0.01
@@ -581,6 +586,8 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 	elif _roll_crit(attacker):
 		is_crit = true
 	if is_crit:
+		# ★ v7.41 机制反应：暴击命中带异常层的敌人 → 致命一击（震碎1层+眩晕1回合）
+		ElementalReactions.on_crit_hit(attacker, defender)
 		crit_mult = minf(crit_mult, CRIT_DAMAGE_CAP)
 		# 抗暴词条（defender 的 anti_crit 减免暴伤；v7.28 守护流派按力量放大）
 		var anti_crit : float = clampf(BuildManager.get_scaled_affix_total(defender, "anti_crit") / 100.0, 0.0, 0.8)
@@ -635,7 +642,7 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 		# ★ v7.45：灰烬火焰——击杀/boss 复活分支都会提前 return，跳过下方第 715 行的投放。
 		#   这里先投放，保证"攻击过的格子"在目标死亡后仍留下火焰；取击退/变形前的当前格，
 		#   与目标存活路径的落点一致。
-		drop_ash_flame_tile(attacker, defender)
+		drop_ash_flame_tile(attacker, defender, damage)
 		if _try_boss_revive(defender, attacker):
 			# ★ v5.0：boss 变形复活 → 算命中不算击杀
 			attacker.set_meta("burst_reset_pending", false)
@@ -716,7 +723,7 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 		SignalBus.request_hint_override.emit("寂静 · %s 眩晕 %d 回合" % [defender.unit_stats.display_name, sr], 0.9)
 
 	# ★ v7.22：灰烬吐息者【灰烬火焰】——攻击过的格子下回合还有伤害（内部检查被动）
-	drop_ash_flame_tile(attacker, defender)
+	drop_ash_flame_tile(attacker, defender, damage)
 
 	# ★ v7.16：技能范围/双伤效果——AOE(震地十字5格/龙息九宫9格)、直线(冲击)、物法双伤(陨石球)。
 	#   只在技能攻击且目标仍存活时结算；伤害与本次主伤害 damage 同源（含技能倍率）。
@@ -1697,17 +1704,25 @@ func drop_ash_land_tile(unit: Unit) -> void:
 	if not is_instance_valid(unit) or not TalentManager.has_passive(unit, "pass_ash_land"): return
 	var origin : Vector2i = unit.previous_grid_cell
 	if origin == unit.grid_cell or origin == Vector2i(-1, -1): return
-	var p : Dictionary = TalentManager.get_passive_params(unit, "pass_ash_land")
+	# 移动触发没有"本次伤害"，用面板攻击力作为统一 base
 	var atk : int = maxi(1, int(unit.unit_stats.attack * QUALITY_MULT.get(unit.unit_stats.weapon_quality, 1.0)))
-	place_ash_tile_at(origin, unit, maxi(1, int(float(atk) * float(p.get("ash_damage_percent", 0.3)))), int(p.get("ash_duration", 1)))
+	_place_passive_ash_tile(unit, origin, "pass_ash_land", atk)
 
 
-func drop_ash_flame_tile(attacker: Unit, target: Unit) -> void:
+func drop_ash_flame_tile(attacker: Unit, target: Unit, dealt_damage: int = -1) -> void:
 	if not is_instance_valid(attacker) or not is_instance_valid(target): return
 	if not TalentManager.has_passive(attacker, "pass_ash_flame"): return
-	var p : Dictionary = TalentManager.get_passive_params(attacker, "pass_ash_flame")
-	var dmg : int = maxi(1, int(float(calculate_damage(attacker, target)) * float(p.get("ash_damage_percent", 0.3))))
-	place_ash_tile_at(target.grid_cell, attacker, dmg, int(p.get("ash_duration", 1)))
+	# 攻击触发按本次实际伤害（含技能倍率/暴击）作为 base
+	var base : int = dealt_damage if dealt_damage > 0 else calculate_damage(attacker, target)
+	_place_passive_ash_tile(attacker, target.grid_cell, "pass_ash_flame", base)
+
+
+## ★ v7.47：灰烬之地 / 灰烬火焰共用同一套地块伤害计算与结算参数，
+##   两者只在「释放位置」（起点格 vs 目标格）与「base 来源」（移动无伤害时用攻击力 vs 本次伤害）上不同。
+func _place_passive_ash_tile(tile_owner: Unit, cell: Vector2i, passive_id: String, base_damage: int) -> void:
+	var p : Dictionary = TalentManager.get_passive_params(tile_owner, passive_id)
+	var dmg : int = maxi(1, int(float(maxi(1, base_damage)) * float(p.get("ash_damage_percent", 0.6))))
+	place_ash_tile_at(cell, tile_owner, dmg, int(p.get("ash_duration", 1)))
 
 
 func drop_ash_tile(_unit: Unit) -> void:
