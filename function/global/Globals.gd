@@ -204,15 +204,35 @@ func _load_unlock_config():
 
 	if data and data is Dictionary:
 		unlock_config = data
-		var raw = data.get("default_unlocked", default_units)
 		var arr: Array = []
-		for item in raw:
-			if item is String:
-				arr.append(item)
+		# ★ 测试期：开关开启时默认解锁全部非 boss 单位（动态取，新增单位自动纳入）
+		if bool(data.get("unlock_all_non_boss", false)):
+			arr = get_all_unlockable_unit_keys()
+		else:
+			var raw = data.get("default_unlocked", default_units)
+			for item in raw:
+				if item is String:
+					arr.append(item)
 		unlocked_units = _filter_valid_unit_keys(arr)
 	else:
 		unlock_config = { "default_unlocked": default_units }
 		unlocked_units = _filter_valid_unit_keys(default_units)
+
+
+## ★ 测试期：返回全部可解锁单位 key（排除 is_boss 单位）。
+## 动态读取 unit_data，新增非 boss 单位会自动纳入；boss 永不计入。
+func get_all_unlockable_unit_keys() -> Array:
+	var result : Array = []
+	for key in UnitDataManager.get_all_unit_ids():
+		if not (key is String):
+			continue
+		var data : Dictionary = UnitDataManager.get_unit_data(key)
+		if data.is_empty():
+			continue
+		if bool(data.get("is_boss", false)):
+			continue
+		result.append(key)
+	return result
 
 
 func _filter_valid_unit_keys(keys: Array) -> Array:
@@ -221,8 +241,12 @@ func _filter_valid_unit_keys(keys: Array) -> Array:
 		if not (k is String) or k == "":
 			continue
 		var key : String = UnitDataManager.normalize_unit_key(k)
-		if UnitDataManager.get_unit_data(key).is_empty():
+		var data : Dictionary = UnitDataManager.get_unit_data(key)
+		if data.is_empty():
 			print("[Globals] 忽略未定义单位：%s" % k)
+			continue
+		# ★ boss 单位永不解锁（配置/存档/GM 均过滤）
+		if bool(data.get("is_boss", false)):
 			continue
 		if key not in result:
 			result.append(key)
@@ -238,8 +262,11 @@ func unlock_unit(unit_name: String):
 	var key : String = UnitDataManager.normalize_unit_key(unit_name)
 	if key == "":
 		return
-	if UnitDataManager.get_unit_data(key).is_empty():
+	var data : Dictionary = UnitDataManager.get_unit_data(key)
+	if data.is_empty():
 		print("[Globals] unlock_unit 忽略未定义单位：%s" % key)
+		return
+	if bool(data.get("is_boss", false)):
 		return
 	if key not in unlocked_units:
 		unlocked_units.append(key)

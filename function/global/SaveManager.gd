@@ -251,6 +251,12 @@ func _apply_save_data(save: SaveData):
 		print("[SaveManager] unlocked_units 为空，回退默认解锁")
 		Globals._load_unlock_config()
 
+	# ★ 测试期：开关开启时，旧存档也补齐全部非 boss 单位（boss 永不解锁）
+	if bool(Globals.unlock_config.get("unlock_all_non_boss", false)):
+		for key in Globals.get_all_unlockable_unit_keys():
+			if key not in Globals.unlocked_units:
+				Globals.unlocked_units.append(key)
+
 	GameState.tutorial_stage = save.tutorial_stage
 	if save.unlocked_talents.is_empty():
 		Globals.reload_talent_unlock()
@@ -342,7 +348,11 @@ static func _filter_valid_unit_keys(keys: Array) -> Array:
 		if not (k is String) or k == "":
 			continue
 		var key : String = UnitDataManager.normalize_unit_key(k)
-		if UnitDataManager.get_unit_data(key).is_empty():
+		var data : Dictionary = UnitDataManager.get_unit_data(key)
+		if data.is_empty():
+			continue
+		# ★ boss 单位永不解锁
+		if bool(data.get("is_boss", false)):
 			continue
 		if key not in result:
 			result.append(key)

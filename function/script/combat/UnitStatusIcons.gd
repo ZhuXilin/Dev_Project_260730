@@ -95,14 +95,17 @@ func refresh(unit: Node2D, global_visible: bool = true) -> void:
 
 	var alive : bool = _is_alive(unit)
 	var is_player : bool = unit.unit_stats != null and unit.unit_stats.team_id == 0
-	var base_show : bool = alive and is_player and global_visible
+	# ★ v7.34：状态图标（眩晕/护盾/圣伤/隐藏/蓄力）敌我双方都要显示——
+	#   飞马俯冲眩晕敌方、敌方被上盾等，玩家都需要在头顶看到状态；
+	#   只有魂火倒数（↯N）是我方专属（敌方不持有魂火）。
+	var base_show : bool = alive and global_visible
 
-	# 魂火技能差额（↯N）：就绪=橙无数字；未就绪=白+N；无技能=隐藏
+	# 魂火技能差额（↯N）：就绪=橙无数字；未就绪=白+N；无技能=隐藏（仅我方）
 	var lack : int = SoulFireManager.get_skill_lack(unit)
 	var has_skill : bool = lack >= 0
 	_soulfire_ready = has_skill and lack == 0
 	_soulfire_lack = maxi(0, lack)
-	var soulfire_show : bool = base_show and has_skill
+	var soulfire_show : bool = base_show and is_player and has_skill
 
 	# 逐图标求值 + 排列
 	var visible_ids : Array[String] = []

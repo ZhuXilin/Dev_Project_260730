@@ -1,10 +1,15 @@
 {
+  "unlock_all_non_boss": true,
   "default_unlocked": [
-    "swordsman",
-    "spearman",
-    "axeman",
     "archer",
-    "cleric"
+    "armored",
+    "axeman",
+    "cleric",
+    "dragonborn",
+    "mage",
+    "pegasus",
+    "spearman",
+    "swordsman"
   ],
   "initial_candidates": [
     "mage",

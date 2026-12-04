@@ -380,8 +380,9 @@ func _validate_talents():
 			_warn(fname, "%s.unlock_type" % tid, "未知解锁类型: %s" % ut)
 
 		if bool(td.get("is_active_skill", false)):
-			if int(td.get("skill_cooldown", 0)) <= 0:
-				_warn(fname, "%s.skill_cooldown" % tid, "主动技能冷却 ≤ 0")
+			# ★ v7.34：允许无冷却主动技能（如砥石），0 表示每回合可用，不再是警告
+			if int(td.get("skill_cooldown", 0)) < 0:
+				_warn(fname, "%s.skill_cooldown" % tid, "主动技能冷却为负")
 
 		if ut == "soul" and int(td.get("soul_cost", 0)) <= 0:
 			_warn(fname, "%s.soul_cost" % tid, "soul 类型词条 soul_cost ≤ 0")

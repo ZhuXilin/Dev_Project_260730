@@ -1414,8 +1414,12 @@ func _apply_aoe(attacker: Unit, center: Unit, base_damage: int, percent: float, 
 ##   溅射 / AOE / 追击 / 反击只算附加伤害，不触发异常（体系的统一出口约束）。
 func _apply_damage_with_effects(defender: Unit, damage: int, attacker: Unit, is_crit: bool = false, trigger_abnormal: bool = true, show_popup: bool = true) -> bool:
 	# ★ v7.24：护甲免疫一次物理受击（统一走 CombatStatus）
+	# ★ v7.34：消耗成功时补一条文字提示，避免"图标没了但不知道发生了什么"的困惑；
+	#   魔法攻击按设计不消耗物理护甲（盾牌挡法术无效），此时护甲图标保留是正确的。
 	if attacker != null and not _is_magic_attack(attacker.unit_stats) and CombatStatus.consume_shield(defender):
 		SignalBus.request_damage_popup.emit(defender.global_position, 0, false, false, false)
+		var shield_name : String = defender.unit_stats.display_name if defender.unit_stats != null and defender.unit_stats.display_name != "" else "单位"
+		SignalBus.request_hint_override.emit("护甲抵挡 · %s 免疫本次物理受击" % shield_name, 0.9)
 		return false
 	if defender.unit_stats.team_id == 0 and defender.get_meta("gm_god", false):
 		damage = 0
@@ -1856,10 +1860,26 @@ func _post_attack_check(unit: Unit):
 	if TurnManager.current_turn_team != TurnManager.Team.PLAYER: return
 	if unit.unit_stats.team_id != 0: return
 	if unit.remaining_move < 0: unit.remaining_move = 0
+	# ★ v7.34：战斗已结束（如击杀最后敌人触发胜利）时，绝不保留选中态——
+	#   胜利表演期间光标会锁成紫红选中、看起来像卡在正常操作之外。
+	if TurnManager.is_game_over:
+		TurnManager.finish_unit_action(unit)
+		InputManager.selected_unit = null
+		InputManager.interaction_phase = InputManager.Phase.IDLE
+		return
 	if unit.has_acted or not unit.can_act_this_turn:
 		TurnManager.finish_unit_action(unit)
 		InputManager.selected_unit = null
 		InputManager.interaction_phase = InputManager.Phase.IDLE
+		return
+	# ★ v7.35：攻击结束后 has_attacked 正常必为 true（mark_attacked 设置）。
+	#   若此处为 false，只可能是 _try_burst_extra_action() 为了给"爆发再动"重置了它。
+	#   这种情况下保持选中会让光标锁成紫红选中态、看起来卡住——改为清除选中回到正常操作。
+	#   注意：只清选中，不 finish_unit_action / 不灰显，飞马仍保有这次再动能力，玩家可自行点选继续操作。
+	if not unit.has_attacked:
+		InputManager.selected_unit = null
+		InputManager.interaction_phase = InputManager.Phase.IDLE
+		SignalBus.request_clear_highlight.emit()
 		return
 	InputManager.selected_unit = unit
 	InputManager.interaction_phase = InputManager.Phase.IDLE

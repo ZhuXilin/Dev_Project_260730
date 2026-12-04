@@ -682,6 +682,11 @@ func mark_non_attack_action():
 func _try_burst_extra_action() -> void:
 	if unit_stats == null or unit_stats.team_id != 0:
 		return
+	# ★ v7.34：击杀最后一个敌人导致战斗结束时，不再触发再动——
+	#   否则 has_acted 被重置为 false，_post_attack_check 会保持选中态（紫红光标），
+	#   在胜利表演等待期间表现为"卡在选中我方单位、无法回到正常操作"。
+	if TurnManager.is_game_over:
+		return
 	if not SoulFireManager.is_bursting(unit_stats.unit_name, unit_stats.advanced_class):
 		return
 	var bt : Dictionary = SoulFireIdentity.get_burst_trait(unit_stats.unit_name, unit_stats.advanced_class)
@@ -720,6 +725,9 @@ func reset_turn():
 	relic_turn_first_hit_regen_used = false
 	set_gray(stun_rounds > 0)
 	play_animation("idle")
+	# ★ v7.34：回合开始状态变化后必须刷新头顶图标——
+	#   否则敌方被眩晕后，灰显/回合切换时眩晕图标不更新，看起来像"修复没生效"。
+	refresh_burst_ready_icon()
 
 
 func apply_level_up() -> bool:
