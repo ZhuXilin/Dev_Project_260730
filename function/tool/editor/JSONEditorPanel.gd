@@ -42,6 +42,9 @@ const FIELD_TRANSLATIONS : Dictionary = {
 	"fixed_effect_desc": "固定效果描述",
 	"upgrade_tier": "升级层级（0普通/1金/2钻）",
 	"icon": "图标",
+	"icon_id": "图标 ID（战场掉落物）",
+	"drop_chance": "掉落概率（0~1）",
+	"heal_percent": "回复最大 HP 比例（0~1）",
 	"tags": "标签",
 	"affix_schools": "词条流派池（v7.31 已移除）",
 	"stats": "属性",
@@ -72,6 +75,11 @@ const FIELD_TRANSLATIONS : Dictionary = {
 	"tier2_effects": "质变效果（含史诗+触发）",
 	"min_each": "每标签最少件数",
 	"cross_bonuses": "交叉套装（全队辅助层）",
+	"item_sets": "指定防具组合（单位内 2 件）",
+	"item_ids": "组合所需防具 ID",
+	"trigger": "机制反应触发事件",
+	"handler": "机制反应处理函数",
+	"requires_fusion": "所需传说特质",
 	# v5.1 防具系统：词条 / 套装效果枚举值
 	"crit_damage": "暴击伤害加成",
 	"defense_flat": "防御词条（1 点 = 1% 减伤）",
@@ -932,7 +940,8 @@ func _is_icon_picker_file() -> bool:
 	return _path.contains("item_data") \
 		or _path.contains("relic_data") \
 		or _path.contains("talents") \
-		or _path.contains("auras")
+		or _path.contains("auras") \
+		or _path.contains("item_battlefield_data")
 
 
 func _render_icon_picker_row(row : HBoxContainer, target_dict : Dictionary, key : String, current : String):
@@ -1086,7 +1095,7 @@ func _render_simple_row(parent : Node, target_dict : Dictionary, key : String, v
 		TYPE_STRING:
 			# ★ v5.1：icon 字段做成图片下拉 + 预览（仿单位 avatar 配置体验）
 			# v5.5：防具/遗物/特技的 icon 都走 item_* 图标下拉，不再只限防具
-			if key == "icon" and _is_icon_picker_file():
+			if key in ["icon", "icon_id"] and _is_icon_picker_file():
 				_render_icon_picker_row(row, target_dict, key, str(value))
 			# ★ v6.62n：遗物的 lifetime 用中文下拉（持续型/消耗型），避免手输 persistent/consumable 出错
 			elif key == "lifetime" and _path.contains("relic_data"):

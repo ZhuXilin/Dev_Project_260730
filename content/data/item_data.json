@@ -184,7 +184,8 @@
 	"no_affix": true
   },
   "flame_sovereign": {
-	"description": "焚天之志所铸，物防 +24、魔防 +15",
+	"description": "焚天之志所铸，物防 +24、魔防 +15；传说特质：引爆灼烧时借冻寒追加火焰伤害",
+	"fusion_effect": "legendary_ember_frost",
 	"equipment_slot": "armor",
 	"flavor": "",
 	"icon": "item_029",
@@ -404,7 +405,8 @@
 	"no_affix": true
   },
   "soul_guardian_plate": {
-	"description": "以魂力浇筑的守护铠甲，物防 +25，魔防 +20",
+	"description": "以魂力浇筑的守护铠甲，物防 +25，魔防 +20；传说特质：未受伤的回合防御成长",
+	"fusion_effect": "legendary_guard_growth",
 	"equipment_slot": "armor",
 	"flavor": "",
 	"icon": "item_015",
@@ -464,7 +466,8 @@
 	"no_affix": true
   },
   "wheel_of_samsara": {
-	"description": "轮回不息之轮，物防 +10、魔防 +22",
+	"description": "轮回不息之轮，物防 +10、魔防 +22；传说特质：魂火归零时回血并获得护盾",
+	"fusion_effect": "legendary_soul_zero",
 	"equipment_slot": "armor",
 	"flavor": "",
 	"icon": "item_032",

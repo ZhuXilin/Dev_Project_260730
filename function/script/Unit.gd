@@ -27,6 +27,8 @@ var abnormal_stacks : Dictionary = {}
 var no_heal_rounds : int = 0
 var abnormal_slow_rounds : int = 0
 var abnormal_free_detonate_used : bool = false
+## ★ v7.52：传说特质「守御成长」用——上次我方回合开始以来是否受伤（战斗内状态，不写存档）
+var damage_taken_this_turn : bool = false
 ## ★ v6.67：击退撞墙眩晕（只在本场战斗有效，跳过行动）
 var stun_rounds : int = 0
 ## ★ v7.16：砥石护甲——免疫一次物理受击，击破后消失；头顶显示蓝色贝壳图标。
@@ -853,6 +855,8 @@ func apply_damage(damage_amount : int) -> bool:
 	if get_meta("gm_god", false):
 		return hit_points <= 0
 	var was_alive : bool = hit_points > 0
+	if damage_amount > 0:
+		damage_taken_this_turn = true
 	hit_points -= damage_amount
 	if hit_points < 0: hit_points = 0
 	update_hp_label()

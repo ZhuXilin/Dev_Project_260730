@@ -8,6 +8,20 @@ var _processing : bool = false
 var _turn_manager : TurnManager = null
 var first_ai_unit : Unit = null
 
+## ★ v7.54：猎杀者【隐藏】——上回合未攻击的单位本回合对敌方不可见。
+##   所有 AI 的敌情遍历统一走这里；AOE 伤害不走本过滤（仍可命中隐藏单位）。
+func _visible_enemies(observer: Unit) -> Array:
+	var out : Array = []
+	if not is_instance_valid(observer) or observer.unit_stats == null:
+		return out
+	for e in UnitManager.unit_list:
+		if not is_instance_valid(e) or e.unit_stats == null: continue
+		if e.hit_points <= 0: continue
+		if e.unit_stats.team_id == observer.unit_stats.team_id: continue
+		if bool(e.get("hide_ready")): continue
+		out.append(e)
+	return out
+
 ## ★ v6.68b：敌方队列看门狗与序列校验，防止 await 卡住 / 旧协程跨回合改状态。
 const AI_WATCHDOG_MS : int = 15000
 var _run_serial : int = 0
@@ -73,7 +87,7 @@ func _get_cell_danger_score(cell: Vector2i, unit: Unit) -> int:
 	# ★ v6.68：危险地形（敌方灰烬地块）按潜在伤害计入落点风险
 	if PositionManager.is_danger_cell(cell):
 		danger += PositionManager.danger_damage(cell) * 4
-	for enemy in UnitManager.unit_list:
+	for enemy in _visible_enemies(unit):
 		if not is_instance_valid(enemy) or enemy.unit_stats.team_id == unit.unit_stats.team_id:
 			continue
 		if enemy.hit_points <= 0: continue
@@ -90,7 +104,7 @@ func _get_cell_danger_score(cell: Vector2i, unit: Unit) -> int:
 # ============================================================
 func _evaluate_self_danger(unit: Unit) -> int:
 	var danger := 0
-	for enemy in UnitManager.unit_list:
+	for enemy in _visible_enemies(unit):
 		if not is_instance_valid(enemy): continue
 		if enemy.unit_stats.team_id == unit.unit_stats.team_id: continue
 		if enemy.hit_points <= 0: continue
@@ -135,7 +149,7 @@ func _is_desperate(unit: Unit) -> bool:
 		if not is_instance_valid(u) or u.hit_points <= 0: continue
 		if u.unit_stats.team_id == unit.unit_stats.team_id:
 			ally_count += 1
-		else:
+		elif not bool(u.get("hide_ready")):
 			enemy_count += 1
 
 	if ally_count > 1:
@@ -155,7 +169,7 @@ func _decide_desperate_action(unit: Unit) -> Dictionary:
 
 	var best_target : Unit = null
 	var best_dist : int = 9999
-	for enemy in UnitManager.unit_list:
+	for enemy in _visible_enemies(unit):
 		if not is_instance_valid(enemy) or enemy.hit_points <= 0: continue
 		if enemy.unit_stats.team_id == unit.unit_stats.team_id: continue
 		var dist : int = abs(unit.grid_cell.x - enemy.grid_cell.x) \
@@ -170,7 +184,7 @@ func _decide_desperate_action(unit: Unit) -> Dictionary:
 
 	var nearest_enemy : Unit = null
 	var nearest_dist : int = 9999
-	for enemy in UnitManager.unit_list:
+	for enemy in _visible_enemies(unit):
 		if not is_instance_valid(enemy) or enemy.hit_points <= 0: continue
 		if enemy.unit_stats.team_id == unit.unit_stats.team_id: continue
 		var dist : int = abs(unit.grid_cell.x - enemy.grid_cell.x) \
@@ -254,6 +268,13 @@ func run_enemy_ai():
 #  决策统一入口
 # ============================================================
 func _decide_action(unit: Unit):
+	# ★ v7.53：眩晕单位整回合跳过——此前 AI 决策没读 can_act_this_turn/stun_rounds，
+	#   导致 reset_turn 虽然灰显了单位，AI 队列仍让它攻击/移动。
+	if not is_instance_valid(unit) or unit.hit_points <= 0:
+		return null
+	if int(unit.stun_rounds) > 0 or not unit.can_act_this_turn:
+		return {"type": "wait", "unit": unit}
+
 	# ★ 新增：血量不满时，优先去捡血瓶
 	var hp_ratio = float(unit.hit_points) / float(unit.unit_stats.max_hp)
 	if hp_ratio < 0.9:
@@ -317,7 +338,7 @@ func _decide_action(unit: Unit):
 				return attack_action
 
 			var enemies_around = 0
-			for p in UnitManager.unit_list:
+			for p in _visible_enemies(unit):
 				if p.unit_stats.team_id != unit.unit_stats.team_id and p.hit_points > 0:
 					var d = abs(unit.grid_cell.x - p.grid_cell.x) + abs(unit.grid_cell.y - p.grid_cell.y)
 					if d <= 2:
@@ -378,7 +399,7 @@ func _is_ranged_unit(unit: Unit) -> bool:
 
 func _nearest_enemy_dist(unit: Unit, cell: Vector2i) -> int:
 	var best : int = 999
-	for p in UnitManager.unit_list:
+	for p in _visible_enemies(unit):
 		if p == unit: continue
 		if p.hit_points <= 0: continue
 		if p.unit_stats.team_id != unit.unit_stats.team_id:
@@ -502,7 +523,7 @@ func _evaluate_attack(unit: Unit, allow_healer: bool = false):
 
 	var candidates : Array = []
 
-	for enemy in UnitManager.unit_list:
+	for enemy in _visible_enemies(unit):
 		if enemy.unit_stats.team_id == unit.unit_stats.team_id or enemy.hit_points <= 0:
 			continue
 
@@ -669,7 +690,7 @@ func _flanking_setup_score(unit: Unit, cell: Vector2i) -> int:
 	var need: int = maxi(1, int(PositionManager.flanking_config().get("min_allies", 2)))
 	var weight: int = maxi(1, int(200.0 * float(PositionManager.flanking_config().get("damage_bonus", 0.15))))
 	var dirs := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
-	for enemy in UnitManager.unit_list:
+	for enemy in _visible_enemies(unit):
 		if not is_instance_valid(enemy) or enemy.hit_points <= 0 or enemy.unit_stats == null:
 			continue
 		if enemy.unit_stats.team_id == unit.unit_stats.team_id:
@@ -755,7 +776,7 @@ func _evaluate_move(unit: Unit):
 		for cell in reachable.keys():
 			var score : int = _terrain_score(cell)
 			var dist_to_enemy = 999
-			for p in UnitManager.unit_list:
+			for p in _visible_enemies(unit):
 				if p.unit_stats.team_id != unit.unit_stats.team_id and p.hit_points > 0:
 					var d = abs(cell.x - p.grid_cell.x) + abs(cell.y - p.grid_cell.y)
 					if d < dist_to_enemy:
@@ -841,7 +862,7 @@ func _evaluate_move(unit: Unit):
 			score += _flanking_setup_score(unit, cell)
 
 			var dist_to_enemy = 999
-			for p in UnitManager.unit_list:
+			for p in _visible_enemies(unit):
 				if p.unit_stats.team_id != unit.unit_stats.team_id and p.hit_points > 0:
 					var d = abs(cell.x - p.grid_cell.x) + abs(cell.y - p.grid_cell.y)
 					if d < dist_to_enemy:
@@ -923,7 +944,7 @@ func _find_threatened_backliner(unit: Unit) -> Unit:
 		if hp_ratio > 0.6: continue
 
 		var covered := 0
-		for enemy in UnitManager.unit_list:
+		for enemy in _visible_enemies(unit):
 			if not is_instance_valid(enemy): continue
 			if enemy.unit_stats.team_id == unit.unit_stats.team_id: continue
 			if enemy.hit_points <= 0: continue
@@ -944,7 +965,7 @@ func _can_attack_from_cell(unit: Unit, cell: Vector2i) -> bool:
 	var max_range : int = unit.get_effective_attack_range()
 	var min_range : int = unit.get_effective_min_attack_range()
 	
-	for enemy in UnitManager.unit_list:
+	for enemy in _visible_enemies(unit):
 		if enemy.unit_stats.team_id == unit.unit_stats.team_id: continue
 		if enemy.hit_points <= 0: continue
 		var dist = abs(cell.x - enemy.grid_cell.x) + abs(cell.y - enemy.grid_cell.y)
@@ -1037,7 +1058,7 @@ func _evaluate_survival_move(unit: Unit):
 		var mag_red : float = float(td.get("magic_reduction", 0.0))
 		var score : int = int((phys_red + mag_red) * 100.0)
 		var dist_to_enemy = 999
-		for p in UnitManager.unit_list:
+		for p in _visible_enemies(unit):
 			if p.unit_stats.team_id != unit.unit_stats.team_id and p.hit_points > 0:
 				var d = abs(cell.x - p.grid_cell.x) + abs(cell.y - p.grid_cell.y)
 				if d < dist_to_enemy:
@@ -1127,7 +1148,7 @@ func _retry_find_path(unit: Unit) -> Array:
 			continue
 
 		var nearest_enemy_dist : int = 9999
-		for enemy in UnitManager.unit_list:
+		for enemy in _visible_enemies(unit):
 			if enemy.unit_stats.team_id == unit.unit_stats.team_id:
 				continue
 			if enemy.hit_points <= 0:
@@ -1308,6 +1329,8 @@ func _pick_target_by_weight(candidates: Array) -> Dictionary:
 
 
 func _evaluate_taunt_attack(unit: Unit, taunter: Unit) -> Dictionary:
+	if not is_instance_valid(taunter) or bool(taunter.get("hide_ready")):
+		return {}
 	var min_range = unit.get_effective_min_attack_range()
 	var max_range = unit.get_effective_attack_range()
 

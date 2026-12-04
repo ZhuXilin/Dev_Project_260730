@@ -585,8 +585,8 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 	elif _roll_crit(attacker):
 		is_crit = true
 	if is_crit:
-		# ★ v7.41 机制反应：暴击命中带异常层的敌人 → 致命一击（震碎1层+眩晕1回合）
-		ElementalReactions.on_crit_hit(attacker, defender)
+		# ★ v7.52：致命一击条件由机制反应表判定
+		MechanicReactionManager.trigger("crit_hit", attacker, defender)
 		crit_mult = minf(crit_mult, CRIT_DAMAGE_CAP)
 		# 抗暴词条（defender 的 anti_crit 减免暴伤；v7.28 守护流派按力量放大）
 		var anti_crit : float = clampf(BuildManager.get_scaled_affix_total(defender, "anti_crit") / 100.0, 0.0, 0.8)
@@ -856,7 +856,8 @@ func _execute_heal(attacker: Unit, defender: Unit, forced_skill_id: String = "")
 		TalentManager.reset_talent(attacker, "heal_boost")
 
 	# ★ v7.26：回血表现统一走 CombatHeal（禁疗已在上面拦截；主动治疗出音效）
-	var actual_heal : int = CombatHeal.apply(defender, total_heal, false, true, true)
+	# ★ v7.56：治疗不触发血盾（血盾只来自吸血/再生溢出），守护者的圣盾另有 pass_holy_shield 钩子
+	var actual_heal : int = CombatHeal.apply(defender, total_heal, false, true, true, false)
 	# ★ v7.24：守护者【圣盾】——被普攻回复的我方单位产生一次护盾（技能治疗不算）
 	if forced_skill_id == "" and actual_heal > 0 and TalentManager.has_passive(attacker, "pass_holy_shield"):
 		CombatStatus.grant_shield(defender, false)
@@ -892,7 +893,7 @@ func _execute_heal(attacker: Unit, defender: Unit, forced_skill_id: String = "")
 						if u == defender or u.hit_points <= 0 or not is_instance_valid(u): continue
 						if heal_area == 9 and not area_cells.has(u.grid_cell):
 							continue
-						CombatHeal.apply(u, mass_heal)
+						CombatHeal.apply(u, mass_heal, false, true, false, false)
 					SoulFireManager.spend(cost)
 					SignalBus.request_hint_override.emit(
 						"%s 消耗 %d 魂火" % [skill_data.display_name, cost], 1.2)
@@ -912,7 +913,7 @@ func _execute_heal(attacker: Unit, defender: Unit, forced_skill_id: String = "")
 				Globals.is_performing_action = false
 				return true
 			var base_heal_val : int = _calc_staff_heal(attacker, defender)
-			CombatHeal.apply(defender, int(base_heal_val * mult))
+			CombatHeal.apply(defender, int(base_heal_val * mult), false, true, false, false)
 
 	var free_action : bool = _consume_first_spell_free(attacker)
 	_finish_attack(attacker, defender, free_action)
@@ -1280,7 +1281,7 @@ func _apply_burst_trait_effects(attacker: Unit, defender: Unit, _base_damage: in
 		for u in UnitManager.unit_list:
 			if not is_instance_valid(u) or u.hit_points <= 0: continue
 			if u.unit_stats.team_id != attacker.unit_stats.team_id: continue
-			CombatHeal.apply(u, int(u.unit_stats.max_hp * team_heal))
+			CombatHeal.apply(u, int(u.unit_stats.max_hp * team_heal), false, true, false, false)
 	var sf_gain : int = int(cfg.get("soulfire_gain", 0))
 	if sf_gain > 0:
 		SoulFireManager.add(sf_gain)
@@ -2019,7 +2020,7 @@ func execute_emergency_heal(attacker: Unit, target: Unit) -> bool:
 	heal_amount = int(heal_amount * (1.0 + heal_affix_bonus))
 
 	# ★ v7.26：回血表现统一走 CombatHeal（急救出音效）
-	var actual : int = CombatHeal.apply(target, heal_amount, false, true, true)
+	var actual : int = CombatHeal.apply(target, heal_amount, false, true, true, false)
 	SignalBus.request_hint_override.emit("急救 +%d（-%d 魂火）" % [actual, cost], 1.5)
 
 	attacker.mark_attacked()

@@ -366,7 +366,14 @@ func get_scaled_affix_total(unit, affix_type: String) -> float:
 			var raw : int = int((a as Dictionary).get("value", 0))
 			if bool(ad.get("scale_by_attr", false)):
 				var attr : String = str(ad.get("attr", "strength"))
-				total += float(raw) * float(ud.get_effective_attr(attr)) / 10.0
+				var attr_val : int = ud.get_effective_attr(attr)
+				# ★ v7.52：指定组合「灰烬同调」——灼烧/中毒施加按智力与信仰取高者缩放
+				var atype : String = str(ad.get("type", ""))
+				if SetBonusManager != null and atype in ["burn_apply", "poison_apply"] \
+						and SetBonusManager.has_item_set(unit, "ash_resonance"):
+					attr_val = maxi(attr_val, ud.get_effective_attr("intelligence"))
+					attr_val = maxi(attr_val, ud.get_effective_attr("faith"))
+				total += float(raw) * float(attr_val) / 10.0
 			else:
 				total += float(raw)
 	return total

@@ -133,6 +133,23 @@ static func on_crit_hit(attacker: Unit, defender: Unit) -> void:
 	_hint("%s！暴击震碎 %s，%s 眩晕 1 回合" % [REACTION_EXECUTE, t, defender.unit_stats.display_name])
 
 
+## ============ R6 余烬霜燃（焚天战铠传说特质）============
+## 触发：引爆灼烧结算时，目标仍带冻寒层，且攻击者装备焚天战铠。
+## 机制：高温引爆寒霜 → 追加一次火焰伤害；不消耗冻寒层，不引发反应链。
+static func on_burn_detonate_frost(attacker: Unit, defender: Unit, bonus_percent: float = 0.8) -> void:
+	if not _valid_pair(attacker, defender):
+		return
+	var frost_stacks : int = AbnormalManager.get_stacks(defender, AbnormalManager.TYPE_FROST)
+	if frost_stacks <= 0:
+		return
+	var atk : float = float(attacker.unit_stats.attack) + float(attacker.buff_attack_flat)
+	var extra : int = maxi(1, int(atk * float(frost_stacks) * maxf(bonus_percent, 0.1)))
+	SignalBus.request_damage_popup.emit(defender.global_position, extra, false, false, false)
+	if defender.apply_damage(extra):
+		CombatManager._on_kill(attacker, defender)
+	_hint("余烬霜燃！%s 的冻寒助燃，追加 %d 火焰伤害" % [defender.unit_stats.display_name, extra])
+
+
 ## ============ 工具 ============
 static func _valid_pair(a: Unit, b: Unit) -> bool:
 	return is_instance_valid(a) and is_instance_valid(b) \

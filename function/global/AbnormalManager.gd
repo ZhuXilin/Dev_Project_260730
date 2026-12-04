@@ -165,12 +165,9 @@ static func apply_from_attack(attacker: Unit, defender: Unit) -> void:
 		var stacks : int = maxi(1, int(e.get("apply_stacks", 1)))
 		_add_stack(defender, t, stacks, attacker, int(e.get("level", 0)),
 				str(e.get("apply_quality", "common")), int(e.get("apply_cap", MAX_STACKS)))
-		# ★ v7.41 机制反应：灼烧施加命中带冻寒/中毒层的敌人 → 蒸汽爆裂 / 剧毒增殖。
-		#   带词条即触发（聚合值>0），多带叠加增强；白给无消耗，不做反应链。
+		# ★ v7.52：机制反应条件移到 mechanic_reactions.json，由管理器统一判定。
 		if t == TYPE_BURN and defender.hit_points > 0:
-			ElementalReactions.on_burn_applied(attacker, defender)
-			if defender.hit_points > 0:
-				ElementalReactions.on_burn_applied_poison(attacker, defender)
+			MechanicReactionManager.trigger("burn_applied", attacker, defender)
 		# legendary 灼热之刃：施加时立即跳一次易伤（即时小额伤害，让 legendary 单件就有感）
 		if t == TYPE_BURN and str(e.get("apply_quality", "common")) == "legendary" \
 				and defender.hit_points > 0:
@@ -349,7 +346,10 @@ static func consume_on_attack(attacker: Unit, defender: Unit) -> int:
 			var quality_bonus : float = float(consume_value) / 100.0
 			var atk : float = float(attacker.unit_stats.attack) + float(attacker.buff_attack_flat)
 			var dmg : int = maxi(1, int(atk * base_ratio * (1.0 + quality_bonus) * float(n)))
-			SignalBus.request_damage_popup.emit(defender.global_position, dmg, true, false, false)
+			# ★ v7.56：这里以前硬写 is_crit=true，导致引爆红字被当成暴击（且数字不吃暴击倍率）。
+			#   改用专用反应跳字（白色带机制名），暴击红字只留给真正的暴击。
+			var rx_label : String = "引爆" if t == TYPE_BURN else ("融化" if t == TYPE_FROST else "降解")
+			SignalBus.request_reaction_popup.emit(defender.global_position, dmg, rx_label)
 			var dead : bool = defender.apply_damage(dmg)
 			if dead:
 				CombatManager._on_kill(attacker, defender)   # 消费击杀归消费流派
@@ -369,9 +369,12 @@ static func consume_on_attack(attacker: Unit, defender: Unit) -> int:
 				elif t == TYPE_POISON:
 					# 降解 epic+：中毒层数转化为 1 层灼烧
 					_add_stack(defender, TYPE_BURN, 1, attacker, lvl, "legendary", MAX_STACKS)
-			# ★ v7.41 机制反应：碎冰消费且攻击者带护盾 → 碎冰封印（眩晕1回合）
+			# ★ v7.52：碎冰封印条件由机制反应表判定
 			if t == TYPE_FROST and defender.hit_points > 0:
-				ElementalReactions.on_frost_consumed(attacker, defender)
+				MechanicReactionManager.trigger("frost_consumed", attacker, defender)
+			# ★ v7.52：传说特质「余烬霜燃」——引爆灼烧时借冻寒追加火伤
+			if t == TYPE_BURN and defender.hit_points > 0:
+				MechanicReactionManager.trigger("burn_detonate", attacker, defender)
 			# legendary 融雪：融化后刷新 1 层灼烧
 			if t == TYPE_FROST and q == "legendary":
 				_add_stack(defender, TYPE_BURN, 1, attacker, lvl, "legendary", MAX_STACKS)

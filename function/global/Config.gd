@@ -16,6 +16,7 @@ const PATHS : Dictionary = {
 	"AURA_DATA":        "res://content/data/auras.json",
 	"AFFIX_DATA":       "res://content/data/affixes.json",
 	"SET_BONUS_DATA":   "res://content/data/set_bonuses.json",
+	"MECHANIC_REACTION_DATA": "res://content/data/mechanic_reactions.json",
 	"NARRATIVE_DATA":   "res://content/data/narrative.json",
 	"ATTACK_EFFECT_DATA": "res://content/data/attack_effects.json",
 

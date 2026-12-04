@@ -1073,6 +1073,27 @@ func _on_request_damage_popup(world_pos: Vector2, damage: int, is_crit: bool, is
 	_process_popup_queue(key)
 
 
+## ★ v7.56：异常引爆/融化/降解跳字——白色带机制名，和暴击红字彻底区分。
+func _on_request_reaction_popup(world_pos: Vector2, damage: int, label: String):
+	if _damage_popup_layer == null:
+		return
+	var key := "%d_%d" % [int(world_pos.x / 4.0), int(world_pos.y / 4.0)]
+	if not _damage_popup_queue.has(key):
+		_damage_popup_queue[key] = []
+	_damage_popup_queue[key].append({
+		"world_pos": world_pos,
+		"damage": damage,
+		"is_crit": false,
+		"is_miss": false,
+		"is_heal": false,
+		"custom_text": "%s %d" % [label, damage],
+	})
+	if _damage_popup_busy.get(key, false):
+		return
+	_damage_popup_busy[key] = true
+	_process_popup_queue(key)
+
+
 func _process_popup_queue(key: String) -> void:
 	var queue : Array = _damage_popup_queue.get(key, [])
 	var index : int = 0
@@ -1087,7 +1108,7 @@ func _process_popup_queue(key: String) -> void:
 		popup.setup(
 			data.world_pos, data.damage,
 			data.is_crit, data.is_miss, data.is_heal,
-			offset
+			offset, str(data.get("custom_text", ""))
 		)
 		index += 1
 		await get_tree().create_timer(POPUP_QUEUE_INTERVAL, true, false, true).timeout

@@ -7,6 +7,7 @@ const TALENT_DATA_PATH : String = "res://content/data/talents.json"
 const RELIC_DATA_PATH : String = "res://content/data/relic_data.json"
 const AFFIX_DATA_PATH : String = "res://content/data/affixes.json"
 const SET_BONUS_PATH : String = "res://content/data/set_bonuses.json"
+const MECHANIC_REACTION_PATH : String = "res://content/data/mechanic_reactions.json"
 const AURA_DATA_PATH : String = "res://content/data/auras.json"
 const RECIPE_PATH : String = "res://content/data/recipes.json"
 const STORY_PATH : String = "res://content/data/stories.json"
@@ -21,7 +22,11 @@ const VALID_SET_TAGS : Array = ["暴击", "吸血", "冰冻", "灼烧", "中毒"
 const VALID_SET_EFFECTS : Array = [
 	"attack_percent", "defense_flat", "move_flat", "hp_flat",
 	"crit_damage", "turn_regen", "damage_lifesteal", "soul_fire_max",
-	"kill_soul_fire", "move_and_defense"
+	"kill_soul_fire", "move_and_defense",
+	# ★ v7.52：指定组合套装 / 机制反应 handler
+	"apply_attr_share", "soul_zero_recover",
+	"steam_burst", "poison_proliferation", "frost_seal", "blood_shield",
+	"crit_shatter", "ember_frost"
 ]
 
 const VALID_CORE_TRAITS : Array = ["charge", "dragon_might", "bulwark"]
@@ -62,6 +67,7 @@ var _talent_db : Dictionary = {}
 var _relic_db : Dictionary = {}
 var _affix_db : Dictionary = {}
 var _set_bonus_db : Dictionary = {}
+var _reaction_db : Dictionary = {}
 var _aura_db : Dictionary = {}
 var _recipe_db : Dictionary = {}
 var _story_db : Dictionary = {}
@@ -80,6 +86,7 @@ func validate_all() -> Array:
 	_validate_relics()
 	_validate_affixes()
 	_validate_set_bonuses()
+	_validate_mechanic_reactions()
 	_validate_auras()
 	_validate_recipes()
 	_validate_stories()
@@ -108,6 +115,7 @@ func _load_all():
 	_relic_db = _load_json(RELIC_DATA_PATH)
 	_affix_db = _load_json(AFFIX_DATA_PATH)
 	_set_bonus_db = _load_json(SET_BONUS_PATH)
+	_reaction_db = _load_json(MECHANIC_REACTION_PATH)
 	_aura_db = _load_json(AURA_DATA_PATH)
 	_recipe_db = _load_json(RECIPE_PATH)
 	_event_db = _load_json(EVENT_PATH)
@@ -442,6 +450,9 @@ func _validate_affixes():
 func _validate_set_bonuses():
 	var fname := "set_bonuses.json"
 	for tag in _set_bonus_db:
+		if tag == "item_sets":
+			_validate_item_sets(_set_bonus_db[tag])
+			continue
 		if tag == "cross_bonuses":
 			var cb : Variant = _set_bonus_db[tag]
 			if cb is Dictionary:
@@ -461,6 +472,37 @@ func _validate_set_bonuses():
 			# v5.1：tier1（effects）与 tier2（tier2_effects）效果枚举校验
 			_validate_set_effect_list(fname, "%s.effects" % tag, _collect_effect_ids(sb.get("effects", [])))
 			_validate_set_effect_list(fname, "%s.tier2_effects" % tag, _collect_effect_ids(sb.get("tier2_effects", [])))
+
+
+## ★ v7.52：指定组合套装——必须恰好 2 件（单位只有 2 个防具槽），且 item_id 存在
+func _validate_item_sets(raw: Variant) -> void:
+	var fname := "set_bonuses.json"
+	if not (raw is Dictionary):
+		_error(fname, "item_sets", "必须是对象")
+		return
+	for sid in (raw as Dictionary):
+		var s : Variant = (raw as Dictionary)[sid]
+		if not (s is Dictionary): continue
+		var ids : Array = (s as Dictionary).get("item_ids", [])
+		if ids.size() != 2:
+			_warn(fname, "item_sets.%s.item_ids" % sid, "指定组合必须为 2 件（当前 %d 件）" % ids.size())
+		for iid in ids:
+			if not _item_db.has(str(iid)):
+				_warn(fname, "item_sets.%s.item_ids" % sid, "未知防具: %s" % iid)
+		_validate_set_effect_list(fname, "item_sets.%s.effect" % sid,
+			[str((s as Dictionary).get("effect", ""))])
+
+
+## ★ v7.52：机制反应表——trigger / handler 必填，handler 在白名单内
+func _validate_mechanic_reactions() -> void:
+	var fname := "mechanic_reactions.json"
+	for rid in _reaction_db:
+		var r : Variant = _reaction_db[rid]
+		if not (r is Dictionary): continue
+		if str((r as Dictionary).get("trigger", "")) == "":
+			_warn(fname, "%s.trigger" % rid, "缺少触发事件")
+		_validate_set_effect_list(fname, "%s.handler" % rid,
+			[str((r as Dictionary).get("handler", ""))])
 
 
 ## v5.1：从效果字典数组里抽出 effect 字符串列表

@@ -22,6 +22,9 @@ signal request_clear_highlight_unit()
 signal request_screen_shake(duration: float, intensity: float, direction: Vector2)
 @warning_ignore("unused_signal")
 signal request_damage_popup(world_pos: Vector2, damage: int, is_crit: bool, is_miss: bool, is_heal: bool)
+@warning_ignore("unused_signal")
+## ★ v7.56：异常引爆/融化/降解的专用跳字（白色带文字前缀，避免被误认成暴击红字）
+signal request_reaction_popup(world_pos: Vector2, damage: int, label: String)
 
 @warning_ignore("unused_signal")
 ## 攻击命中特效：受击格世界坐标 + 该攻击的特效 id（由攻击者单位配置解析）

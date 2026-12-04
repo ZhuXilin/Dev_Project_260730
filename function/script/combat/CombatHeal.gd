@@ -27,8 +27,12 @@ const POPUP_IS_HEAL : bool = true    # 回血跳绿字（request_damage_popup �
 ##   show_popup      : 是否跳绿字
 ##   play_sound      : 是否播放治疗音效（仅主动治疗技能传 true，避免被动刷屏）
 ## 返回：实际回复的血量（actual_heal），供调用方做圣盾钩子/爆发特效等后续结算。
+## ★ v7.56：allow_blood_shield 显式控制是否把溢出转成护盾。
+##   血盾设计意图是「吸血/再生溢出」，不能拿 respect_no_heal 当代理——
+##   否则地图血瓶（同样不受禁疗影响）满血拾取也会白拿一层护盾。
 static func apply(unit, amount: int, respect_no_heal: bool = false,
-		show_popup: bool = true, play_sound: bool = false) -> int:
+		show_popup: bool = true, play_sound: bool = false,
+		allow_blood_shield: bool = true) -> int:
 	if not _valid(unit) or amount <= 0:
 		return 0
 	if respect_no_heal and int(unit.get("no_heal_rounds")) > 0:
@@ -39,13 +43,13 @@ static func apply(unit, amount: int, respect_no_heal: bool = false,
 	if actual <= 0:
 		# ★ v7.41 机制反应【血盾】：吸血/再生（respect_no_heal=false）溢出时转护盾。
 		#   目标已完全满血时也走这里——溢出量=amount，凝成护盾，白给不消耗。
-		if not respect_no_heal and amount > 0:
-			ElementalReactions.on_heal_overflow(null, unit, amount)
+		if allow_blood_shield and not respect_no_heal and amount > 0:
+			MechanicReactionManager.trigger("heal_overflow", unit, unit, amount)
 		return 0
 	unit.update_hp_label()
 	# ★ v7.41 血盾：部分溢出（回血被打断在 max_hp）也转护盾
-	if not respect_no_heal and amount > actual:
-		ElementalReactions.on_heal_overflow(null, unit, amount - actual)
+	if allow_blood_shield and not respect_no_heal and amount > actual:
+		MechanicReactionManager.trigger("heal_overflow", unit, unit, amount - actual)
 	if show_popup:
 		SignalBus.request_damage_popup.emit(unit.global_position, actual, false, false, POPUP_IS_HEAL)
 	if play_sound:

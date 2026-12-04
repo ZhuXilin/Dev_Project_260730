@@ -28,6 +28,8 @@ const EVENT_PATH_FOR_EDITOR : String = "res://content/data/events.json"
 ## ★ v6.70b：经济/战斗配置也纳入可视化编辑（软保底、轮盘速度、觉醒技成本与冷却）
 const ECONOMY_CONFIG_PATH : String = "res://content/data/config/economy_config.json"
 const COMBAT_CONFIG_PATH : String = "res://content/data/config/combat_config.json"
+## ★ v7.53：战场掉落物（血球）配置，编辑器内直接改图标与数值
+const ITEM_BATTLEFIELD_PATH : String = "res://content/data/item_battlefield_data.json"
 const AVATAR_DIR : String = "res://content/images/characters/avatar/"
 const MAP_ROOT_DIR : String = "res://content/scenes/maps/"
 const SPRITE_FRAMES_DIR : String = "res://content/images/characters/"
@@ -392,6 +394,12 @@ func _load_all_data():
 
 	_unit_unlock_data = _load_json(UNIT_UNLOCK_PATH)
 	_events_db = _load_json(EVENT_PATH_FOR_EDITOR)
+
+	# ★ v7.53：任何 JSON 页签保存后都刷新运行时缓存——
+	#   否则地图摆放编辑器 / 战斗里仍读旧单位和旧防具数据。
+	UnitDataManager.reload_all()
+	ItemManager.load_items()
+	ItemBattlefieldManager._load_config()
 
 	_armor_ids.clear()
 	for iid in ItemManager.get_all_item_ids():
@@ -2114,6 +2122,7 @@ func _build_cfg_tab(parent : Control) -> Control:
 		# ★ v6.70b：配置类文件也用同一个 JSONEditorPanel 打开（通用字典渲染）
 		{"name": "经济配置", "path": ECONOMY_CONFIG_PATH},
 		{"name": "战斗配置", "path": COMBAT_CONFIG_PATH},
+		{"name": "战场掉落物", "path": ITEM_BATTLEFIELD_PATH},
 	]
 	_cfg_tab_panels.clear()
 	var tabs : Array = []

@@ -1,0 +1,53 @@
+{
+  "steam_burst": {
+    "name": "蒸汽爆裂",
+    "trigger": "burn_applied",
+    "handler": "steam_burst",
+    "requires_affix": "burn_apply",
+    "target_stack": "冻寒",
+    "enabled": true,
+    "description": "灼烧施加命中带冻寒的敌人：冻寒汽化，十字范围溅射伤害"
+  },
+  "poison_proliferation": {
+    "name": "剧毒增殖",
+    "trigger": "burn_applied",
+    "handler": "poison_proliferation",
+    "requires_affix": "poison_apply",
+    "target_stack": "中毒",
+    "enabled": true,
+    "description": "灼烧施加命中带中毒的敌人：中毒层复制到相邻敌人"
+  },
+  "frost_seal": {
+    "name": "碎冰封印",
+    "trigger": "frost_consumed",
+    "handler": "frost_seal",
+    "requires_shield": true,
+    "enabled": true,
+    "description": "碎冰消费时攻击者有护盾：目标眩晕 1 回合"
+  },
+  "blood_shield": {
+    "name": "血盾",
+    "trigger": "heal_overflow",
+    "handler": "blood_shield",
+    "enabled": true,
+    "description": "治疗溢出：溢出量转为护盾"
+  },
+  "crit_shatter": {
+    "name": "致命一击",
+    "trigger": "crit_hit",
+    "handler": "crit_shatter",
+    "target_any_stack": true,
+    "enabled": true,
+    "description": "暴击命中带异常的敌人：消耗 1 层并眩晕 1 回合"
+  },
+  "ember_frost": {
+    "name": "余烬霜燃",
+    "trigger": "burn_detonate",
+    "handler": "ember_frost",
+    "requires_fusion": "legendary_ember_frost",
+    "target_stack": "冻寒",
+    "bonus_percent": 0.8,
+    "enabled": true,
+    "description": "焚天战铠传说特质：引爆灼烧时若目标带冻寒，追加一次火焰伤害"
+  }
+}

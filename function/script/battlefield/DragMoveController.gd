@@ -1082,7 +1082,6 @@ func _show_attack_menu(attacker: Unit, target: Unit, _is_after_move: bool) -> vo
 			# ★ v7.42：鼠标在菜单内移动 → 读当前焦点项索引，切换地图范围格。
 			#   PopupMenu 无 hover 信号，只能借 MouseMotion 读 get_focused_item()。
 			var idx : int = popup.get_focused_item()
-			print("[DBG_HOVER] mouse motion, focused_idx=%d count=%d" % [idx, popup.get_item_count()])
 			if idx >= 0 and idx < popup.get_item_count():
 				var item_id : int = popup.get_item_id(idx)
 				if item_id != _attack_menu_focus_id:

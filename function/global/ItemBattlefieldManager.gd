@@ -69,7 +69,7 @@ func try_pickup(unit: Unit) -> bool:
 		
 	# 回复 25% 最大 HP（★ v7.26：回血表现统一走 CombatHeal）
 	var heal : int = maxi(1, int(unit.unit_stats.max_hp * float(_config.get("heal_percent", 0.25))))
-	CombatHeal.apply(unit, heal, false, true, true)
+	CombatHeal.apply(unit, heal, false, true, true, false)  # ★ v7.56：血瓶回血不触发血盾（满血拾取白拿护盾）
 	return true
 
 func clear_all():
