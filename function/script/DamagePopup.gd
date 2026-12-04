@@ -4,6 +4,8 @@ const RISE_TIME : float = 0.3
 const RISE_DISTANCE : float = 12.0
 const HOLD_TIME : float = 0.15
 const POPUP_SIZE : Vector2 = Vector2(60, 24)
+## ★ v7.50：暴击跳字颜色（暴击预警感叹号统一取这里，改色只需改这一处）
+const CRIT_COLOR : Color = Color(1.0, 0.35, 0.35)
 
 var _world_pos : Vector2 = Vector2.ZERO
 var _rise_offset : float = 0.0
@@ -39,7 +41,7 @@ func setup(world_pos: Vector2, damage: int, is_crit: bool, is_miss: bool, is_hea
 		self_modulate = Color.WHITE
 	elif is_crit:
 		text = str(damage)
-		self_modulate = Color(1.0, 0.35, 0.35)
+		self_modulate = CRIT_COLOR
 	else:
 		text = str(damage)
 		self_modulate = Color(1.0, 0.95, 0.4)

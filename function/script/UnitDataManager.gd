@@ -401,7 +401,7 @@ static func get_avatar_by_speaker(speaker: String) -> String:
 # ============================================================
 #  ★ 统一生成带画框的单位 Avatar（比例一致，不缩放）
 # ============================================================
-static func create_unit_avatar_rect(unit_name: String, avatar_size: Vector2 = Vector2(48, 48), empowered: bool = false) -> TextureRect:
+static func create_unit_avatar_rect(unit_name: String, avatar_size: Vector2 = Vector2(48, 48), _empowered: bool = false) -> TextureRect:
 	var rect := TextureRect.new()
 	rect.custom_minimum_size = avatar_size
 	rect.size = avatar_size
@@ -411,11 +411,10 @@ static func create_unit_avatar_rect(unit_name: String, avatar_size: Vector2 = Ve
 	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	# ★ v6.62p：赋能单位统一用 overlord 纹理，跳过原头像/序列帧
-	var tex : Texture2D = get_empowered_idle_texture() if empowered else null
-	if tex == null:
-		var avatar_id = GameState.get_unit_avatar(unit_name)
-		tex = IconManager.get_icon_or_null(avatar_id)
+	# ★ v7.51：头像恒用该单位自己的头像；献祭/死亡单位的置灰由调用方 modulate 处理，
+	#   超极化也不再在这里换成 overlord 纹理（战场形象与头像保持一致）。
+	var avatar_id = GameState.get_unit_avatar(unit_name)
+	var tex : Texture2D = IconManager.get_icon_or_null(avatar_id)
 	if tex:
 		rect.texture = tex
 	else:
@@ -428,7 +427,7 @@ static func create_unit_avatar_rect(unit_name: String, avatar_size: Vector2 = Ve
 	return rect
 
 # 生成头像复合控件（★ v6.72z：移除垫底画框 Panel —— 头像图片不再垫 UI 块）
-static func create_unit_avatar_with_frame(unit_name: String, frame_size: Vector2 = Vector2(54, 54), avatar_size: Vector2 = Vector2(48, 48), empowered: bool = false) -> Control:
+static func create_unit_avatar_with_frame(unit_name: String, frame_size: Vector2 = Vector2(54, 54), avatar_size: Vector2 = Vector2(48, 48), _empowered: bool = false) -> Control:
 	var wrapper := Control.new()
 	wrapper.custom_minimum_size = frame_size
 	wrapper.size = frame_size
@@ -438,14 +437,14 @@ static func create_unit_avatar_with_frame(unit_name: String, frame_size: Vector2
 	#   用户要求头像图片下不垫任何 UI 块，只保留纯头像图。
 	
 	# 头像层（居中）
-	var tex_rect = create_unit_avatar_rect(unit_name, avatar_size, empowered)
+	var tex_rect = create_unit_avatar_rect(unit_name, avatar_size)
 	tex_rect.position = (frame_size - avatar_size) / 2.0
 	wrapper.add_child(tex_rect)
 	
 	return wrapper
 
 # 生成带画框的按钮（供列表使用）
-static func create_unit_avatar_button(unit_name: String, frame_size: Vector2 = Vector2(54, 54), avatar_size: Vector2 = Vector2(48, 48), empowered: bool = false) -> Button:
+static func create_unit_avatar_button(unit_name: String, frame_size: Vector2 = Vector2(54, 54), avatar_size: Vector2 = Vector2(48, 48), _empowered: bool = false) -> Button:
 	var btn := Button.new()
 	btn.custom_minimum_size = frame_size
 	btn.focus_mode = Control.FOCUS_NONE
@@ -462,7 +461,7 @@ static func create_unit_avatar_button(unit_name: String, frame_size: Vector2 = V
 	btn.add_theme_stylebox_override("focus", empty_sb)
 	btn.add_theme_stylebox_override("disabled", empty_sb)
 	
-	var framed_avatar = create_unit_avatar_with_frame(unit_name, frame_size, avatar_size, empowered)
+	var framed_avatar = create_unit_avatar_with_frame(unit_name, frame_size, avatar_size)
 	framed_avatar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	framed_avatar.set_anchors_preset(Control.PRESET_FULL_RECT)
 	btn.add_child(framed_avatar)

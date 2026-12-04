@@ -1905,8 +1905,8 @@ func _discard_pending_reward(data: Dictionary):
 func _create_unit_icon(unit: UnitData, unit_idx: int) -> Control:
 	# ★ v6.50：改用 create_unit_avatar_button（Button）——纯 Control 的 mouse_entered
 	#   在本场景不稳定，Button 的悬停信号可靠（遗物/技能也是 Button，故它们能显示信息）。
-	# ★ v6.62p：赋能单位头像统一用 overlord 图片
-	var wrapper = UnitDataManager.create_unit_avatar_button(unit.unit_name, Vector2(54, 54), Vector2(48, 48), unit.is_empowered)
+	# ★ v7.51：头像恒用自身图片；献祭/死亡单位的置灰在 _create_unit_row 里按 is_dead 处理
+	var wrapper = UnitDataManager.create_unit_avatar_button(unit.unit_name, Vector2(54, 54), Vector2(48, 48))
 	wrapper.set_meta("slot_type", "unit_icon")
 	wrapper.set_meta("unit_idx", unit_idx)
 	wrapper.size_flags_horizontal = Control.SIZE_SHRINK_CENTER

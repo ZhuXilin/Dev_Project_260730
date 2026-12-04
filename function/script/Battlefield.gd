@@ -2,6 +2,8 @@ extends Node2D
 class_name Battlefield
 
 const BOSS_NODE_TYPE = MapNode.NodeType.BOSS
+## ★ v7.50：暴击预警色统一取伤害跳字脚本的 CRIT_COLOR（改色只改 DamagePopup 一处）
+const DAMAGE_POPUP_SCRIPT := preload("res://function/script/DamagePopup.gd")
 
 @export var map_data : MapData = null
 @export var transition_delay_before_fade : float = 0.5
@@ -2557,6 +2559,31 @@ func _calc_enemy_danger_zones() -> Dictionary:
 							if u not in danger_map[t_cell]:
 								danger_map[t_cell].append(u)
 	return danger_map
+
+
+## ★ v7.50：暴击预警——攻击表演前在攻击单位头顶显示白描边感叹号，
+##   文字/大小复用敌方危险提示的 "!"，颜色与暴击跳字统一，短暂停留后消失。
+func show_crit_indicator(unit: Unit) -> void:
+	if not is_instance_valid(unit):
+		return
+	var lb := Label.new()
+	lb.text = "!"
+	lb.add_theme_font_size_override("font_size", 14)
+	lb.add_theme_color_override("font_color", DAMAGE_POPUP_SCRIPT.CRIT_COLOR)
+	lb.add_theme_color_override("font_outline_color", Color.WHITE)
+	lb.add_theme_constant_override("outline_size", 4)
+	lb.z_index = 100
+	lb.z_as_relative = false
+	lb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lb.size = Vector2(16, 16)
+	lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lb.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lb.position = unit.global_position + Vector2(-8, -18)
+	add_child(lb)
+	# 短暂停留，让玩家看清是哪个单位触发了暴击
+	await get_tree().create_timer(0.28, true, false, true).timeout
+	if is_instance_valid(lb):
+		lb.queue_free()
 
 
 func show_danger_indicators(attackers: Array) -> void:

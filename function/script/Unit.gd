@@ -258,15 +258,27 @@ func set_burst_icon_visible(v : bool) -> void:
 
 
 func _resolve_sprite_path() -> String:
-	# ★ v6.62p：赋能单位统一替换为 overlord 图片/动画（最高优先级，覆盖转职/override）
-	#   此处用路径字面量而非 UnitDataManager.EMPOWERED_FRAMES_PATH——后者是编译期常量，
-	#   与 UnitDataManager(引用 Unit 类型)形成 class_name 循环依赖，会导致全局类解析失败。
-	if unit_stats and unit_stats.is_empowered:
-		return "res://content/images/characters/unit_overlord_frames.tres"
+	# ★ v7.50：赋能单位不再替换为统一 overlord 图片/动画——保留被赋能单位自身图片和动画，
+	#   超极化状态改由魂火色描边 shader 表达（见 _apply_empowered_outline）。
 	if unit_stats and unit_stats.override_sprite_path != "":
 		if ResourceLoader.exists(unit_stats.override_sprite_path):
 			return unit_stats.override_sprite_path
 	return UnitDataManager.get_sprite_frames_path(unit_stats.unit_name)
+
+
+## ★ v7.51：献祭产生的超级单位——保留自身图片/动画，叠加魂火色描边表示超极化。
+##   描边参数直接设在 replace_color 的同一个 ShaderMaterial 上——之前单独换 pixel_outline
+##   材质会被紧随其后的 update_color() 覆盖，所以完全看不到描边。
+const EMPOWER_OUTLINE_COLOR : Color = Color(0.91, 0.49, 0.27, 1.0)  # 与 Battlefield.SF_COLOR_BURST / 魂火色统一
+
+func _apply_empowered_outline() -> void:
+	if _color_material == null or not is_instance_valid(_color_material):
+		return
+	var empowered : bool = unit_stats != null and unit_stats.is_empowered
+	_color_material.set_shader_parameter("outline_enabled", empowered)
+	_color_material.set_shader_parameter("outline_color", EMPOWER_OUTLINE_COLOR)
+	_color_material.set_shader_parameter("outline_width", 1.0)
+	_color_material.set_shader_parameter("outline_direction", 0)  # 只做外描边
 
 
 func setup_unit(stats_data: UnitData, start_cell: Vector2i, initial_items: Array[ItemEntry] = []):
@@ -973,6 +985,7 @@ func update_color():
 	mat.set_shader_parameter("assign_color_2", color2)
 	animated_sprite.material = mat
 	_color_material = mat
+	_apply_empowered_outline()  # ★ v7.51：描边必须挂在最终材质上（此处之后不能再换 material）
 	# ★ v6.72h-P0：转职身份外观色调（soulfire_identity.json advanced_overrides.tint）
 	var tint_hex : String = ""
 	if unit_stats != null and unit_stats.advanced_class != "":

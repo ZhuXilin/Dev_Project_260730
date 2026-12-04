@@ -517,8 +517,7 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 	if pending_kb > 0 and is_instance_valid(defender):
 		defender.set_meta("hurt_fx_deferred", true)
 
-	await _play_lunge_attack(attacker, defender)
-
+	# ★ v7.50：突进表演移到暴击判定之后——先算出是否暴击，再在表演前弹预警感叹号
 	var hp_cost_percent : float = 0.0
 	var taunt_rounds : int = 0
 	if active_skill_data:
@@ -596,6 +595,14 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 		if crit_talent_triggered:
 			# crit天赋破甲20%（写防守方下次受击生效）
 			defender.buff_defense_shred = minf(defender.buff_defense_shred + 0.2, 0.5)
+
+	# ★ v7.50：暴击预警——攻击单位头顶弹白描边黄色感叹号，短暂停留后开始突进表演。
+	#   敌我双方通用，玩家能看清是哪个单位触发了暴击。
+	if is_crit:
+		var bf = get_node_or_null("/root/Battlefield")
+		if bf != null and bf.has_method("show_crit_indicator"):
+			await bf.show_crit_indicator(attacker)
+	await _play_lunge_attack(attacker, defender)
 
 	if hp_cost_percent > 0.0:
 		var hp_cost = int(attacker.unit_stats.max_hp * hp_cost_percent)

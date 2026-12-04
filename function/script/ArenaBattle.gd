@@ -151,12 +151,8 @@ func setup(player_data: UnitData, enemy_data: UnitData, crystal_reward: int = 0,
 
 
 func _setup_unit_sprite(sprite: AnimatedSprite2D, unit_data: UnitData, team_id: int) -> ShaderMaterial:
-	# ★ v6.62p：赋能单位统一用 overlord 图片/动画
-	var frames : SpriteFrames = null
-	if unit_data != null and unit_data.is_empowered:
-		frames = load(UnitDataManager.EMPOWERED_FRAMES_PATH) as SpriteFrames
-	if frames == null:
-		frames = UnitDataManager.get_sprite_frames(unit_data.unit_name)
+	# ★ v7.51：赋能单位保留自身图片/动画，超极化改用魂火色描边
+	var frames : SpriteFrames = UnitDataManager.get_sprite_frames(unit_data.unit_name)
 
 	if frames:
 		sprite.sprite_frames = frames
@@ -176,6 +172,11 @@ func _setup_unit_sprite(sprite: AnimatedSprite2D, unit_data: UnitData, team_id: 
 		sprite.play("idle")
 
 	var mat = _apply_team_shader(sprite, team_id)
+	if mat != null and unit_data != null and unit_data.is_empowered:
+		mat.set_shader_parameter("outline_enabled", true)
+		mat.set_shader_parameter("outline_color", Color(0.91, 0.49, 0.27, 1.0))
+		mat.set_shader_parameter("outline_width", 1.0)
+		mat.set_shader_parameter("outline_direction", 0)
 	sprite.flip_h = (team_id == 1)
 	return mat
 

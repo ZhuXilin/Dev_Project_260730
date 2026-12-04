@@ -157,9 +157,16 @@ func _build_unit_card(unit_idx: int) -> PanelContainer:
 	vbox.add_theme_constant_override("separation", 2)
 	card.add_child(vbox)
 
-	# ★ v6.62p：赋能单位统一用 overlord 图片/动画
-	var idle_path : String = UnitDataManager.EMPOWERED_FRAMES_PATH if unit.is_empowered else unit.override_sprite_path
-	var texture_rect = UnitDataManager.create_idle_texture_rect(unit.unit_name, Vector2(32, 32), idle_path)
+	# ★ v7.51：赋能单位保留自身图片/动画，超极化用魂火色描边表示
+	var texture_rect = UnitDataManager.create_idle_texture_rect(unit.unit_name, Vector2(32, 32), unit.override_sprite_path)
+	if unit.is_empowered:
+		var outline_shader : Shader = load("res://content/resource/shader/pixel_outline.gdshader") as Shader
+		if outline_shader:
+			var outline_mat := ShaderMaterial.new()
+			outline_mat.shader = outline_shader
+			outline_mat.set_shader_parameter("outline_color", Color(0.91, 0.49, 0.27, 1.0))
+			outline_mat.set_shader_parameter("outline_width", 1)
+			texture_rect.material = outline_mat
 	texture_rect.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	vbox.add_child(texture_rect)
 
