@@ -632,6 +632,10 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 			await _apply_passive_aoe(attacker, defender, damage)
 
 	if defeated:
+		# ★ v7.45：灰烬火焰——击杀/boss 复活分支都会提前 return，跳过下方第 715 行的投放。
+		#   这里先投放，保证"攻击过的格子"在目标死亡后仍留下火焰；取击退/变形前的当前格，
+		#   与目标存活路径的落点一致。
+		drop_ash_flame_tile(attacker, defender)
 		if _try_boss_revive(defender, attacker):
 			# ★ v5.0：boss 变形复活 → 算命中不算击杀
 			attacker.set_meta("burst_reset_pending", false)
@@ -1678,7 +1682,7 @@ func tick_ash_tiles() -> void:
 
 
 func tick_ash_tile_damage() -> void:
-	AshTileSystem.tick_delayed_damage()
+	await AshTileSystem.tick_delayed_damage()
 
 
 func place_ash_tile_at(cell: Vector2i, tile_owner: Unit, damage: int, duration: int = 1) -> void:

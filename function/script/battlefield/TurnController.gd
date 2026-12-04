@@ -98,6 +98,14 @@ func handle_turn_change_async(team : int) -> void:
 			var player = MusicManager.player
 			if not player.playing or player.stream != music_stream: MusicManager.play_music(music_stream)
 
+	# ★ v7.43：灰烬地块结算移到这条 async 链，与地图功能格(HP回复/伤害)串行、
+	#   逐个展示，而不是在 start_turn 里同步结算与其他回合开始效果同时发生。
+	if team == TurnManager.Team.PLAYER:
+		await CombatManager.tick_ash_tile_damage()   # 逐个地块扣血+跳字，每格 0.28s
+		CombatManager.tick_ash_tiles()              # 结算后再推进时钟、清除过期地块
+		TurnManager.check_victory()                  # 灰烬伤害可能击杀最后敌人，补判胜
+		if TurnManager.is_game_over: return
+
 	await _bf._function_handler.apply_map_functions(team)
 	_bf._panel_manager.update_relic_icons()
 	

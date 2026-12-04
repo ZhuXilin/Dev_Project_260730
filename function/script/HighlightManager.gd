@@ -2,7 +2,13 @@ extends Node
 class_name HighlightManager
 
 var highlight_container : Node2D
-var _cells : Dictionary = {} 
+var _cells : Dictionary = {}
+
+## ★ v7.36：菜单范围格锁定。攻击方式菜单激活期间为 true，
+##   此时所有外部 clear_highlight / clear_highlight_split 一律忽略，
+##   防止鼠标移动/信息面板刷新等信号把菜单范围格清掉（"跳出一下就消失"）。
+##   show_enemy_preview 不受影响——菜单切项靠它内部淡出旧格、画新格。
+var range_locked : bool = false
 
 const DELAY_TIME : float = 0.08  
 const ANIM_TIME : float = 0.04   
@@ -28,6 +34,7 @@ func _get_cross_texture() -> ImageTexture:
 	return _cross_texture
 
 func clear_highlight(origin_cell: Vector2i = Vector2i(-1, -1)):
+	if range_locked: return
 	if not highlight_container: return
 	var m_center = origin_cell if origin_cell.x >= 0 else _last_move_center
 	var a_center = origin_cell if origin_cell.x >= 0 else _last_attack_center
@@ -56,6 +63,7 @@ func clear_highlight(origin_cell: Vector2i = Vector2i(-1, -1)):
 		data["speed"] = 1.0 / ANIM_TIME
 
 func clear_highlight_split(move_center: Vector2i, attack_center: Vector2i):
+	if range_locked: return
 	if not highlight_container: return
 	if move_center.x < 0 or move_center.y < 0: move_center = Vector2i.ZERO
 	if attack_center.x < 0 or attack_center.y < 0: attack_center = Vector2i.ZERO

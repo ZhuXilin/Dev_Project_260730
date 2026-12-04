@@ -157,11 +157,18 @@ func _ready():
 		SoulFireManager.soul_fire_changed.connect(_on_soul_fire_changed)
 	_on_soul_fire_changed(SoulFireManager.current, SoulFireManager.get_max_carried())
 
-	# ★ v7.22：灰烬地块图标层（fire001.png 16×16，地形层z=-1与单位层z=1之间）
+	# ★ v7.22/v7.40：灰烬地块图标层（fire001.png 16×16）。
+	#   ★ v7.40：地块会投放在敌人所站格子，单位精灵 z_index=2；若火焰层在单位下方
+	#   会被完全盖住（居中后尤其是这样）。提到 z_index=3 让灼烧标记浮在单位之上、
+	#   状态图标(11)之下，确保站在地块上的敌人也能看到火焰。
 	_ash_tile_layer = Node2D.new()
 	_ash_tile_layer.name = "AshTileLayer"
-	_ash_tile_layer.z_index = 0
+	_ash_tile_layer.z_index = 3
+	_ash_tile_layer.z_as_relative = false
 	add_child(_ash_tile_layer)
+	# 保证火焰层排在地图实例节点之后：地图加载时会 move_child(...,0) 置顶到索引0，
+	# 但显式再移一次到末尾，避免同 z 层级下被地图装饰物覆盖。
+	call_deferred("_move_ash_layer_on_top")
 	if not SignalBus.request_ash_tiles_changed.is_connected(_sync_ash_tile_visuals):
 		SignalBus.request_ash_tiles_changed.connect(_sync_ash_tile_visuals)
 
@@ -744,6 +751,7 @@ func _watchdog_check_input_lock() -> void:
 		Globals.is_confirm_ui_active or
 		Globals.is_reward_summary_active or
 		Globals.is_performing_action or
+		Globals.map_effect_focus_cell != Vector2i(-1, -1) or  # ★ v7.44：地图效果格聚焦展示中
 		TurnManager.is_moving or
 		TurnManager.is_ai_moving or
 		camera_controller.is_smooth_moving() or
@@ -792,6 +800,10 @@ func _input(event: InputEvent):
 	#   避免被攻击菜单、对话、await 链或过场标志吞掉。结算/确认页优先。
 	if event is InputEventKey and event.pressed and not event.echo \
 			and event.keycode == KEY_SPACE:
+		# ★ v7.44：地图效果格展示期间禁止一切玩家操作（空格是过场例外，这里补上）
+		if Globals.map_effect_focus_cell != Vector2i(-1, -1):
+			get_viewport().set_input_as_handled()
+			return
 		var focus = get_viewport().gui_get_focus_owner()
 		if focus is LineEdit or focus is TextEdit:
 			return
@@ -1445,6 +1457,11 @@ func _on_request_show_info(unit: Unit):
 	info_text_label.text = "\n".join(lines)
 	_adjust_info_panel(info_text_label, info_panel, unit, show_avatar, force_replay)
 
+	# ★ v7.36：攻击方式菜单激活时，鼠标在单位/菜单间移动会每帧发 request_show_info，
+	#   若在这里重算高亮会清掉/覆盖菜单项的范围格（表现为"范围框跳出一下就消失"）。
+	#   菜单自身负责范围格显示与切换，这里直接跳过。
+	if Globals.is_attack_menu_active:
+		return
 	if not is_dragging:
 		if unit == _suppressed_range_unit:
 			highlight_manager.clear_highlight()
@@ -1655,9 +1672,17 @@ func _on_request_hide_setting():
 		PanelRevealer.hide_panel(setting_menu_panel)
 
 
+func _move_ash_layer_on_top() -> void:
+	if _ash_tile_layer != null and is_instance_valid(_ash_tile_layer):
+		move_child(_ash_tile_layer, get_child_count() - 1)
+
+
 ## ★ v7.22：同步灰烬地块图标——fire001.png(16×16)，地形层上方/单位层下方。
 func _sync_ash_tile_visuals() -> void:
 	if _ash_tile_layer == null or not is_instance_valid(_ash_tile_layer): return
+	# 每次同步把火焰层移到子节点末尾，确保盖在地图装饰物/单位之上
+	if get_child(get_child_count() - 1) != _ash_tile_layer:
+		move_child(_ash_tile_layer, get_child_count() - 1)
 	for child in _ash_tile_layer.get_children():
 		child.queue_free()
 	var tex : Texture2D = load("res://content/images/effect/fire001.png")
@@ -1665,8 +1690,12 @@ func _sync_ash_tile_visuals() -> void:
 	for cell in CombatManager.ash_tiles.keys():
 		var sprite := Sprite2D.new()
 		sprite.texture = tex
-		sprite.centered = false
+		# ★ v7.39：fire001 是 16×16（与格子同尺寸）。grid_to_world 返回格子中心，
+		#   centered=false 会把图片左上角放在中心 → 整体偏移半格、落在四格交叉点。
+		#   改 centered=true 让火焰居中于伤害格正中心。
+		sprite.centered = true
 		sprite.position = grid_to_world(cell)
+		sprite.z_index = 3   # 双保险：精灵自身也设高 z，防止父层相对 z 被地图装饰物覆盖
 		_ash_tile_layer.add_child(sprite)
 
 

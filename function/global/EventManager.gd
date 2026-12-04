@@ -112,6 +112,8 @@ func trigger_event(event_id: String, unit: Unit = null, _default_music: AudioStr
 				var amt: int = int(action.get("amount", 0))
 				var is_pct_h : bool = bool(action.get("percent", false))
 				if amt > 0:
+					# ★ v7.44：和灰烬地块一样，先把镜头+光标移到该格并锁操作，再结算回血
+					await InputManager.begin_map_effect_focus(unit.grid_cell)
 					var heal_val : int = amt
 					if is_pct_h:
 						heal_val = maxi(1, int(unit.unit_stats.max_hp * float(amt) / 100.0))
@@ -120,6 +122,7 @@ func trigger_event(event_id: String, unit: Unit = null, _default_music: AudioStr
 					SignalBus.request_damage_popup.emit(unit.global_position, heal_val, false, false, true)
 					SoundManager.play_heal_sound()
 					await get_tree().create_timer(0.3).timeout
+					InputManager.end_map_effect_focus()
 
 			"damage":
 				if unit == null:
@@ -127,6 +130,8 @@ func trigger_event(event_id: String, unit: Unit = null, _default_music: AudioStr
 				var amt2: int = int(action.get("amount", 0))
 				var is_pct_d : bool = bool(action.get("percent", false))
 				if amt2 < 0:
+					# ★ v7.44：和灰烬地块一样，先把镜头+光标移到该格并锁操作，再结算伤害
+					await InputManager.begin_map_effect_focus(unit.grid_cell)
 					var dmg_val : int = abs(amt2)
 					if is_pct_d:
 						dmg_val = maxi(1, int(unit.unit_stats.max_hp * float(dmg_val) / 100.0))
@@ -135,6 +140,7 @@ func trigger_event(event_id: String, unit: Unit = null, _default_music: AudioStr
 					SignalBus.request_damage_popup.emit(unit.global_position, dmg_val, false, false, false)
 					SoundManager.play_hit_sound()
 					await get_tree().create_timer(0.3).timeout
+					InputManager.end_map_effect_focus()
 					if unit.hit_points <= 0:
 						UnitManager.unregister_unit(unit)
 						unit.queue_free()

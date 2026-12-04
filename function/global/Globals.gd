@@ -59,6 +59,11 @@ var current_map_day: int = -1
 
 var is_attack_menu_active : bool = false
 
+## ★ v7.44：地图效果格（HP 格 / 灰烬地块）聚焦展示中，光标与镜头锁定到该格。
+## Vector2i(-1,-1) 表示未展示；非该值时 CursorController 固定光标到该格，
+## 同时 is_transitioning 会被置 true 屏蔽玩家操作，展示结束后恢复。
+var map_effect_focus_cell : Vector2i = Vector2i(-1, -1)
+
 ## ★ 战斗测试台（GM 工具）全屏菜单弹出中：屏蔽战场输入，避免误操作
 var is_battle_test_console_active : bool = false
 

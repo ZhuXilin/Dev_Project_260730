@@ -26,6 +26,8 @@ var _is_show_original_range : bool = false
 ## ★ v6.68b：记录当前攻击菜单弹窗，供自动战斗开关强制收起。
 var _active_attack_popup : PopupMenu = null
 var _active_attack_blocker : Control = null
+## ★ v7.36：攻击菜单最近聚焦项的 id，供菜单弹出后显示默认范围格（-1=无聚焦）。
+var _attack_menu_focus_id : int = -1
 
 func _init(bf : Node2D):
 	_bf = bf
@@ -764,6 +766,49 @@ func _do_move_and_heal_async(unit : Unit, path : Array, target : Unit):
 			_bf.suppress_range_for_unit(target)
 			TurnManager.finish_unit_action(unit)
 
+## ★ v7.36：按菜单项高亮"当前选中方式打中目标格时波及的范围"。
+##   一切以选中的敌方目标格为中心（不是攻击者默认射程带）：
+##   - 普攻/急救/单体技能：目标格本身；
+##   - AOE/直线/群疗技能：该技能的实际影响格（与 CombatManager 结算同口径）。
+##   颜色统一用 MapConst.HIGHLIGHT_ATTACK，与默认攻击范围一致。
+func _apply_menu_item_range(attacker: Unit, target: Unit, meta_by_id: Dictionary, item_id: int) -> void:
+	if not Globals.is_attack_menu_active:
+		return   # 菜单已关闭，忽略迟到的聚焦信号，避免留下残留范围格
+	if not is_instance_valid(attacker) or not is_instance_valid(target):
+		return
+	var meta : Dictionary = meta_by_id.get(item_id, {})
+	if meta.is_empty():
+		return
+	var range_kind : String = str(meta.get("range_kind", ""))
+	# 与拖拽预览同配色：治疗用治疗色，其余（普攻/技能）用攻击红
+	var color : Color = MapConst.HIGHLIGHT_HEAL if range_kind == "heal" else MapConst.HIGHLIGHT_ATTACK
+
+	# 收集影响格：默认只有目标格本身
+	var cells : Array[Vector2i] = [target.grid_cell]
+	if range_kind == "skill":
+		var sid : String = str(meta.get("skill_id", ""))
+		var sdata = TalentManager.get_talent_data(sid)
+		if sdata == null:
+			return
+		var ep : Dictionary = sdata.effect_params
+		var area : int = int(ep.get("aoe_area", 0))
+		if area > 0:
+			cells = CombatManager.get_area_cells(target.grid_cell, area)
+		elif int(ep.get("line_attack", 0)) > 1:
+			cells = CombatManager.get_area_cells(target.grid_cell, 3, attacker.grid_cell)
+		elif int(ep.get("heal_area", 0)) == 9:
+			cells = CombatManager.get_area_cells(target.grid_cell, 9)
+		# 其余单体技能保持默认（目标格本身）
+	elif range_kind != "attack" and range_kind != "heal":
+		# 灰显项/未知项：清掉范围格，避免残留
+		_bf.highlight_manager.show_enemy_preview({}, {}, Color.WHITE, target.grid_cell, true)
+		return
+
+	var preview : Dictionary = {}
+	for c in cells: preview[c] = true
+	_bf.highlight_manager.show_enemy_preview({}, preview, color, target.grid_cell, true)
+
+
 # 攻击方式选择菜单
 func _show_attack_menu(attacker: Unit, target: Unit, _is_after_move: bool) -> void:
 	# ★ v6.81：自疗也走统一菜单——满血仍提示；受伤则继续往下弹"回复/急救"菜单。
@@ -849,6 +894,11 @@ func _show_attack_menu(attacker: Unit, target: Unit, _is_after_move: bool) -> vo
 			skill_block_text = "冷%d" % skill_inst.cooldown_remaining
 		elif not SoulFireManager.can_spend(need_cost):
 			skill_block_text = "需%d魂" % need_cost
+		elif not skill_inst.is_ready:
+			# ★ v7.38：零冷却技能释放后本回合未就绪（靠下回合积累恢复）。
+			#   没有这个文案，技能项会从菜单彻底消失，导致"第二次攻击看不到技能范围格"。
+			#   保留灰显项，既提示"本回合已用"，也让聚焦时仍能显示该技能影响范围。
+			skill_block_text = "待机"
 
 	var total_options : int = 0
 	if normal_available: total_options += 1
@@ -881,14 +931,11 @@ func _show_attack_menu(attacker: Unit, target: Unit, _is_after_move: bool) -> vo
 		call_deferred("_do_combat_async", attacker, target, "")
 		return
 
-	# ★ v6.81：治疗/急救也走菜单，只有「敌军方向的单选项」才保留一键直出。
-	#   修女点自己 / 拖拽到友军 → 至少弹出"回复/急救"菜单让玩家明确选择。
-	if total_options == 1 and not target_is_ally:
-		if available_skills.size() == 1:
-			var only_skill = available_skills[0]
-			var final_id : String = str(only_skill.id)
-			call_deferred("_do_combat_async", attacker, target, final_id)
-			return
+	# ★ v7.37：只有「纯普攻单选项」才一键直出。
+	#   只要存在可用主动技能（哪怕它是唯一选项，如龙人远距只有龙息够得着），
+	#   都必须弹菜单让玩家在普攻/技能间明确选择——不再自动释放技能。
+	#   友军方向（治疗/急救）本来就不走直出，继续弹菜单。
+	if total_options == 1 and not target_is_ally and available_skills.is_empty():
 		call_deferred("_do_combat_async", attacker, target, "")
 		return
 
@@ -901,6 +948,9 @@ func _show_attack_menu(attacker: Unit, target: Unit, _is_after_move: bool) -> vo
 	popup.add_theme_constant_override("h_separation", 4)
 	
 	Globals.is_attack_menu_active = true
+	# ★ v7.36：锁住高亮，防止菜单期间外部信号清掉范围格；菜单关闭时解锁。
+	if _bf.highlight_manager:
+		_bf.highlight_manager.range_locked = true
 	var blocker := Control.new()
 	blocker.set_anchors_preset(Control.PRESET_FULL_RECT)
 	blocker.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -913,34 +963,19 @@ func _show_attack_menu(attacker: Unit, target: Unit, _is_after_move: bool) -> vo
 	var next_id : int = 0
 	var meta_by_id : Dictionary = {}
 
-	# ★ v7.16/v7.30：菜单里悬停技能项时，地图高亮该技能的实际影响格；移开/取消恢复原攻击范围。
-	#   Godot 4.7 的 PopupMenu 用 id_focused(id) 信号表示当前聚焦/悬停项（旧 hover 信号与 get_item_at_position 均已不存在）。
-	var original_attack_cells : Dictionary = InputManager.current_move_attack_targets.duplicate() if InputManager.current_move_attack_targets != null else {}
-	popup.id_focused.connect(func(item_id: int):
-		var meta : Dictionary = meta_by_id.get(item_id, {})
-		var sid : String = str(meta.get("skill_id", ""))
-		if sid == "":
-			# 普攻/回复项或移出菜单 → 恢复原攻击格
-			_bf.highlight_manager.show_enemy_preview({}, original_attack_cells, Color(0.7, 0.1, 0.2, 0.7), attacker.grid_cell, true)
-			return
-		var sdata = TalentManager.get_talent_data(sid)
-		if sdata == null: return
-		var ep : Dictionary = sdata.effect_params
-		var cells : Array[Vector2i] = []
-		var area : int = int(ep.get("aoe_area", 0))
-		if area > 0:
-			cells = CombatManager.get_area_cells(target.grid_cell, area)
-		elif int(ep.get("line_attack", 0)) > 1:
-			cells = CombatManager.get_area_cells(target.grid_cell, 3, attacker.grid_cell)
-		elif int(ep.get("heal_area", 0)) == 9:
-			cells = CombatManager.get_area_cells(target.grid_cell, 9)
-		else:
-			cells = [target.grid_cell]
-		var preview : Dictionary = {}
-		for c in cells: preview[c] = true
-		# 范围技能用醒目的橙色高亮，区别于普通攻击格红色
-		_bf.highlight_manager.show_enemy_preview({}, preview, Color(0.95, 0.5, 0.15, 0.75), attacker.grid_cell, true)
-	)
+	# ★ v7.36：菜单出现即高亮"当前选中方式"的可作用范围；切换聚焦项时实时更新。
+	#   Godot 4.7 的 PopupMenu 用 id_focused(id) 信号表示当前聚焦/悬停项。
+	#   原来只在 id_focused 时才画，且普攻项恢复的 original_attack_cells 读的是
+	#   current_move_attack_targets（全项目从未赋值、恒为空）→ 菜单弹出时地图无任何范围格。
+	#   现在改为统一走 _apply_menu_item_range()，弹出后主动按默认项调用一次。
+	_attack_menu_focus_id = -1
+	# ★ v7.42：PopupMenu 没有 hover 信号、也没有 get_item_at_position（Godot 4.7 官方确认）。
+	#   id_focused 仅键盘 ui_up/ui_down 触发。鼠标悬停只能靠 window_input 的 MouseMotion
+	#   事件里读 get_focused_item()（Godot 内部鼠标移动会更新焦点索引）来刷新范围格。
+	var on_menu_item := func(item_id: int):
+		_attack_menu_focus_id = item_id
+		_apply_menu_item_range(attacker, target, meta_by_id, item_id)
+	popup.id_focused.connect(on_menu_item)
 
 	# ★ v6.81：爆发态特性短名（贴在普攻/回复数值前；无实际爆发效果时为空）。
 	var tag : String = ""
@@ -951,13 +986,13 @@ func _show_attack_menu(attacker: Unit, target: Unit, _is_after_move: bool) -> vo
 	if normal_attack_available:
 		var atk_dmg : int = CombatManager.calculate_damage(attacker, target)
 		popup.add_item("攻击 %s-%dHP" % [tag_prefix, atk_dmg], next_id)
-		meta_by_id[next_id] = {"kind": "attack", "skill_id": ""}
+		meta_by_id[next_id] = {"kind": "attack", "skill_id": "", "range_kind": "attack"}
 		next_id += 1
 
 	if normal_heal_available:
 		var heal_amt : int = CombatManager.get_expected_heal_preview(attacker, target)
 		popup.add_item("回复 %s+%dHP" % [tag_prefix, heal_amt], next_id)
-		meta_by_id[next_id] = {"kind": "attack", "skill_id": ""}
+		meta_by_id[next_id] = {"kind": "attack", "skill_id": "", "range_kind": "heal"}
 		next_id += 1
 
 	for sdata in available_skills:
@@ -978,15 +1013,17 @@ func _show_attack_menu(attacker: Unit, target: Unit, _is_after_move: bool) -> vo
 			var s_dmg : int = int(float(CombatManager.calculate_damage(attacker, target, false)) * maxf(s_mult, 0.01))
 			skill_text = "%s -%dHP 魂火-%d" % [sdata.display_name, s_dmg, skill_cost]
 		popup.add_item(skill_text, next_id)
-		meta_by_id[next_id] = {"kind": "attack", "skill_id": sdata.id, "is_skill": true}
+		meta_by_id[next_id] = {"kind": "attack", "skill_id": sdata.id, "is_skill": true, "range_kind": "skill"}
 		next_id += 1
 
 	# ★ v6.72：技能冷却/魂火不足时，技能位灰显并显示倒数（如「冲锋·冷2」/「火球·需3魂」）。
 	#   不可点，只让玩家看到还要等几回合；普攻仍可用。
 	if show_skill_gray and skill_data != null:
 		popup.add_item("%s %s" % [skill_data.display_name, skill_block_text], next_id)
-		popup.set_item_disabled(popup.item_count - 1, true)
-		meta_by_id[next_id] = {"kind": "disabled"}
+		popup.set_item_disabled(popup.get_item_count() - 1, true)
+		# ★ v7.38：灰显技能项也带 range_kind/skill_id，聚焦时仍能显示该技能影响范围格，
+		#   不再因为缺 range_kind 走"清空"分支导致冷却后第二次攻击范围格消失。
+		meta_by_id[next_id] = {"kind": "disabled", "range_kind": "skill", "skill_id": skill_data.id}
 		next_id += 1
 
 	# ★ 恢复急救菜单项：v6.68j 把急救改为「无其他动作时才自动走」，但 5d1c96f
@@ -997,7 +1034,7 @@ func _show_attack_menu(attacker: Unit, target: Unit, _is_after_move: bool) -> vo
 		var em_amt : int = CombatManager.get_expected_emergency_heal(attacker, target)
 		var actual_em : int = mini(target.hit_points + em_amt, target.unit_stats.max_hp) - target.hit_points
 		popup.add_item("急救 +%dHP 魂火-%d" % [actual_em, emergency_cost], next_id)
-		meta_by_id[next_id] = {"kind": "emergency_heal"}
+		meta_by_id[next_id] = {"kind": "emergency_heal", "range_kind": "heal"}
 		next_id += 1
 
 	# ★ v6.71：Build 觉醒技已删除，技能位不再有觉醒项/灰显倒数。
@@ -1010,6 +1047,9 @@ func _show_attack_menu(attacker: Unit, target: Unit, _is_after_move: bool) -> vo
 			return   # 灰显的冷却/魂火不足技能不可选
 		state["confirmed"] = true
 		Globals.is_attack_menu_active = false
+		if _bf.highlight_manager:
+			_bf.highlight_manager.range_locked = false
+			_bf.highlight_manager.clear_highlight()   # 解锁后清掉菜单范围格
 		var skill_id : String = str(meta.get("skill_id", ""))
 		popup.queue_free()
 		blocker.queue_free()
@@ -1025,6 +1065,8 @@ func _show_attack_menu(attacker: Unit, target: Unit, _is_after_move: bool) -> vo
 	popup.popup_hide.connect(func():
 		if not state["confirmed"]:
 			Globals.is_attack_menu_active = false
+			if _bf.highlight_manager:
+				_bf.highlight_manager.range_locked = false
 			popup.queue_free()
 			blocker.queue_free()
 			_active_attack_popup = null
@@ -1036,6 +1078,16 @@ func _show_attack_menu(attacker: Unit, target: Unit, _is_after_move: bool) -> vo
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
 			popup.hide()
 			get_viewport().set_input_as_handled()
+		elif event is InputEventMouseMotion and Globals.is_attack_menu_active:
+			# ★ v7.42：鼠标在菜单内移动 → 读当前焦点项索引，切换地图范围格。
+			#   PopupMenu 无 hover 信号，只能借 MouseMotion 读 get_focused_item()。
+			var idx : int = popup.get_focused_item()
+			print("[DBG_HOVER] mouse motion, focused_idx=%d count=%d" % [idx, popup.get_item_count()])
+			if idx >= 0 and idx < popup.get_item_count():
+				var item_id : int = popup.get_item_id(idx)
+				if item_id != _attack_menu_focus_id:
+					_attack_menu_focus_id = item_id
+					_apply_menu_item_range(attacker, target, meta_by_id, item_id)
 	)
 
 	blocker.gui_input.connect(func(event):
@@ -1048,6 +1100,16 @@ func _show_attack_menu(attacker: Unit, target: Unit, _is_after_move: bool) -> vo
 	var mouse_pos = _bf.get_viewport().get_mouse_position()
 	popup.position = Vector2i(mouse_pos)
 	popup.popup()
+	# ★ v7.36：菜单出现即显示当前选中项的作用范围格。
+	#   弹出瞬间 current_index 可能尚未就绪，延后一帧读聚焦项；无聚焦时回退第一项（普攻/回复）。
+	#   把 popup / meta_by_id 用强引用捕获，回调执行时 popup 仍有效。
+	var first_id : int = popup.get_item_id(0) if popup.get_item_count() > 0 else -1
+	# ★ v7.36：同步画默认项范围格，不走 call_deferred（传 PopupMenu 对象有已知坑）。
+	#   popup() 内若有悬停项，id_focused 已同步触发并写入 _attack_menu_focus_id；否则回退第一项。
+	var show_id : int = _attack_menu_focus_id if _attack_menu_focus_id >= 0 else first_id
+	# ★ v7.36：popup() 内若有悬停项，id_focused 已同步触发并写入 _attack_menu_focus_id；否则回退第一项。
+	if show_id >= 0:
+		_apply_menu_item_range(attacker, target, meta_by_id, show_id)
 
 
 ## ★ v6.68b：自动战斗开关强制收起攻击菜单，避免弹窗吞掉空格与阻塞流水线。
@@ -1057,6 +1119,8 @@ func force_close_attack_menu() -> void:
 	_active_attack_popup = null
 	_active_attack_blocker = null
 	Globals.is_attack_menu_active = false
+	if _bf.highlight_manager:
+		_bf.highlight_manager.range_locked = false
 	if popup != null and is_instance_valid(popup):
 		popup.hide()   # 触发 popup_hide 的清理回调
 	elif blocker != null and is_instance_valid(blocker):

@@ -68,6 +68,23 @@ func update_cursor_and_mouse() -> void:
 	if Input.mouse_mode != Input.MOUSE_MODE_VISIBLE:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
+	# ★ v7.44：地图效果格（HP 格 / 灰烬地块）展示中——光标固定在目标格。
+	#   即使回合链把光标锁住/置 is_transitioning，这里也必须让光标可见，
+	#   否则玩家看不到伤害/回血发生在哪一格；玩家操作由 is_transitioning 统一拦截。
+	if Globals.map_effect_focus_cell != Vector2i(-1, -1):
+		var focus_cell : Vector2i = Globals.map_effect_focus_cell
+		var world_pos : Vector2 = _bf.grid_to_world(focus_cell)
+		var focus_screen_pos : Vector2 = get_viewport().get_canvas_transform() * world_pos
+		_bf.cursor.visible = true
+		_bf.cursor.position = (focus_screen_pos - _bf.cursor.size / 2).floor()
+		_bf.cursor.modulate = Color.WHITE
+		var focus_unit : Unit = UnitManager.get_unit_at_cell(focus_cell)
+		if is_instance_valid(focus_unit) and focus_unit.hit_points > 0:
+			SignalBus.request_show_info.emit(focus_unit)
+		else:
+			SignalBus.request_show_info.emit(null)
+		return
+
 	# ★ 最高优先级拦截：如果正在过场、淡入淡出、或者有对话，直接隐藏光标并拦截一切交互
 	if Globals.is_transitioning or Globals.is_fading or Globals.is_dialogue_active:
 		_bf.cursor.visible = false

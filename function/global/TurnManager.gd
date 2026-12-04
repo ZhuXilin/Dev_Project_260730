@@ -180,8 +180,8 @@ func start_turn(team: Team):
 
 	if team == Team.PLAYER:
 		AnalyticsLogger.record_soul_fire_sample()
-		CombatManager.tick_ash_tile_damage()  # ★ v7.22：延迟型灰烬地块——站在上面的敌方下回合开始受伤
-		CombatManager.tick_ash_tiles()   # ★ v6.2 灰烬地块只活到下一次我方回合
+		# ★ v7.43：灰烬地块的「伤害结算 + 时钟推进/过期」已移到 TurnController.handle_turn_change_async
+		#   与地图功能格串成同一条 await 链，逐个展示（不再在此同步结算、与回血同时发生）。
 
 	for unit in UnitManager.unit_list:
 		if unit.hit_points > 0:

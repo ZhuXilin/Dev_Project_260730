@@ -242,6 +242,60 @@ func focus_unit(unit: Unit, lock_cursor: bool = false) -> void:
 	_delayed_warp_mouse_to_unit(unit, lock_cursor)
 
 
+# ============================================================
+#  ★ v7.44：地图效果格聚焦展示（地图 HP 格 / 灰烬地块伤害）
+#  把镜头和光标移到目标格，展示期间锁住玩家操作，结束后恢复。
+#  与 focus_unit 不同：这里走 Globals.map_effect_focus_cell 固定光标显示，
+#  不能用 is_focus_lock（那会让 CursorController 隐藏光标，玩家看不到位置）。
+#  用法：await begin_map_effect_focus(cell) → 播放跳字/音效 → await 展示时长 → end_map_effect_focus()
+# ============================================================
+var _map_effect_focus_depth : int = 0
+var _map_effect_focus_prev_transitioning : bool = false
+
+
+func begin_map_effect_focus(cell: Vector2i) -> void:
+	if cell == Vector2i(-1, -1):
+		return
+	if _map_effect_focus_depth == 0:
+		_map_effect_focus_prev_transitioning = Globals.is_transitioning
+	_map_effect_focus_depth += 1
+
+	# 清掉旧选中/高亮，避免上一格的残留把注意力拉走
+	selected_unit = null
+	interaction_phase = Phase.IDLE
+	current_highlight_cells = {}
+	current_empty_cell = Vector2i(-1, -1)
+	SignalBus.request_clear_highlight.emit()
+
+	Globals.map_effect_focus_cell = cell
+	Globals.is_transitioning = true
+
+	var bf = get_node_or_null("/root/Battlefield")
+	if bf == null:
+		return
+	var world_pos : Vector2 = bf.grid_to_world(cell)
+	var camera = bf.get_node_or_null("Camera2D")
+	if camera != null and camera.has_method("smooth_move_to"):
+		camera.smooth_move_to(world_pos, 0.18, true, true)  # 到位后恢复鼠标跟随，且不受倍速影响
+
+	# 等相机到位再 warp，保证光标落在目标格的屏幕中心
+	await get_tree().create_timer(0.2, true, false, true).timeout
+	if not is_instance_valid(self) or not is_instance_valid(bf) or Globals.map_effect_focus_cell != cell:
+		return
+	bf.get_viewport().warp_mouse(bf.get_viewport().get_canvas_transform() * world_pos)
+
+
+func end_map_effect_focus() -> void:
+	if _map_effect_focus_depth <= 0:
+		return
+	_map_effect_focus_depth -= 1
+	if _map_effect_focus_depth > 0:
+		return
+	Globals.map_effect_focus_cell = Vector2i(-1, -1)
+	# 只恢复自己改过的标志：回合切换链原本就锁着，不能在这里提前解锁
+	Globals.is_transitioning = _map_effect_focus_prev_transitioning
+
+
 func _wheel_cooldown_async():
 	await get_tree().create_timer(WHEEL_COOLDOWN_MS / 1000.0, true, false, true).timeout
 
