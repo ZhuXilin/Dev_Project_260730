@@ -196,6 +196,14 @@ func on_request_show_victory(winning_team: int) -> void:
 		print("当前地图节点类型: ", _bf.current_node_type, " 是否为BOSS: ", is_boss)
 
 		if is_win:
+			# ★ v7.48：胜利判定一出就立刻标记节点完成并落盘。
+			#   胜利面板、结算、防具抽取里都有 auto_save；若等玩家点完所有 UI 才标记，
+			#   中途关游戏会存下"节点未完成"的档，重开就要重打。
+			if GameState.current_node_key != "":
+				GameState.visited_nodes[GameState.current_node_key] = true
+				GameState.current_node_key = ""
+				SaveManager.auto_save()
+
 			var is_non_combat_node = _bf.current_node_type in [
 				MapNode.NodeType.TREASURE,
 				MapNode.NodeType.FORGE,
@@ -236,6 +244,8 @@ func on_request_show_victory(winning_team: int) -> void:
 				if is_win and mult > 1.0:
 					AnalyticsLogger.record_high_reward_win()
 
+				# ★ v7.48：资源入账后立即落盘，胜利面板/抽取界面中途退出不丢奖励
+				SaveManager.auto_save()
 				print("--- 资源累加完成 ---")
 				print("temp_gold: ", GameState.temp_gold)
 				print("soul: ", GameState.soul)
@@ -298,6 +308,15 @@ func on_map_victory_continue() -> void:
 	print("reward_items: ", GameState.reward_items)
 	print("current_node_key: ", GameState.current_node_key)
 	print("current_node_type: ", _bf.current_node_type)
+
+	# ★ v7.48：胜利确认后立刻把当前节点标记为已完成并落盘。
+	#   下方结算界面 / 防具抽取 / 遗物三选一 / 英灵殿里都有 auto_save，
+	#   若等到本函数末尾才标记 visited，中途关游戏会存下"节点未完成"的档，
+	#   重开后就要重打已经打过的关卡。末尾那段标记对这里做了幂等兜底。
+	if GameState.current_node_key != "":
+		GameState.visited_nodes[GameState.current_node_key] = true
+		GameState.current_node_key = ""
+		SaveManager.auto_save()
 
 	var reward_gold = GameState.current_reward_gold
 	var reward_soul = GameState.current_reward_soul

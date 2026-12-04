@@ -55,11 +55,21 @@ func get_battle_reward(node_type: int, is_boss: bool) -> Dictionary:
 	}
 
 
-func add_temp_gold(amount: int): GameState.temp_gold += amount
-func subtract_temp_gold(amount: int): GameState.temp_gold -= amount
+## ★ v7.48：金币/魂火统一出口即时落盘，避免调用方漏写 auto_save 导致重开丢资源
+func add_temp_gold(amount: int):
+	GameState.temp_gold += amount
+	SaveManager.auto_save()
+
+func subtract_temp_gold(amount: int):
+	GameState.temp_gold -= amount
+	SaveManager.auto_save()
+
 func get_temp_gold() -> int: return GameState.temp_gold
 
-func add_soul(amount: int): GameState.soul += amount
+func add_soul(amount: int):
+	GameState.soul += amount
+	SaveManager.auto_save()
+
 func get_soul() -> int: return GameState.soul
 
 func reset_temp_resources():

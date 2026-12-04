@@ -589,7 +589,9 @@ func abandon_and_return_to_camp():
 	abandon_cycle()
 	reset_all()
 	interrupt_state = InterruptState.CAMP
-	SaveManager.save_game(SaveManager.current_slot, false)
+	# ★ v7.48：没有当前槽时 save_game(-1) 只会报错并失败；此时跳过，避免误写 slot 0 覆盖别的存档
+	if SaveManager.current_slot != -1:
+		SaveManager.save_game(SaveManager.current_slot, false)
 	get_tree().change_scene_to_file(Config.PATHS.CAMP)
 
 func show_abandon_confirmation(parent: Node):

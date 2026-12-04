@@ -30,6 +30,8 @@ const CURRENT_VERSION = 11
 @export var selected_node_id: String = ""
 @export var main_unit_name: String = ""
 @export var current_node_key: String = ""
+## ★ v7.48：Boss 胜利后待在下一天推进的标志（关闭游戏不应丢失）
+@export var should_advance_day: bool = false
 
 # ---- 资源 ----
 @export var soul: int = 0

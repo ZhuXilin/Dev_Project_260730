@@ -77,6 +77,7 @@ func _build_save_data() -> SaveData:
 	save.main_unit_name = GameState.main_unit_name
 	save.current_faction = GameState.current_faction
 	save.current_node_key = GameState.current_node_key
+	save.should_advance_day = GameState.should_advance_day
 	save.map_snapshot = GameState.map_snapshot.duplicate(true)
 	save.shop_level = GameState.shop_level
 
@@ -188,6 +189,7 @@ func _apply_save_data(save: SaveData):
 	GameState.resume_node_id = save.selected_node_id
 	GameState.current_faction = save.current_faction
 	GameState.current_node_key = save.current_node_key
+	GameState.should_advance_day = save.should_advance_day
 	GameState.map_snapshot = _safe_dict(save.map_snapshot)
 	GameState.shop_level = save.shop_level
 
