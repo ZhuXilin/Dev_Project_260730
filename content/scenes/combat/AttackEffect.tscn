@@ -1,0 +1,8 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://function/script/combat/AttackEffectPlayer.gd" id="1_player"]
+
+[node name="AttackEffect" type="Node2D"]
+script = ExtResource("1_player")
+
+[node name="Sprite" type="AnimatedSprite2D" parent="."]

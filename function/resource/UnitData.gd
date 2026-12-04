@@ -87,6 +87,20 @@ var zeal_stacks : int = 0
 @export var advanced_class: String = ""
 @export var override_sprite_path: String = ""
 
+# ★ 攻击特效配置（v1）：普攻 + 按技能 id 映射的技能特效。
+#   结构：{ "normal": "effect_id", "skills": { "skill_id": "effect_id" } }
+#   effect_id 指向 attack_effects.json 的注册项；空值 = 不播放。
+@export var attack_effects: Dictionary = {}
+
+
+## 解析本次攻击该播哪个特效。skill_id 非空且配置了技能映射则优先，否则用普攻特效。
+func get_attack_effect_id(skill_id: String = "") -> String:
+	var cfg : Dictionary = attack_effects if attack_effects is Dictionary else {}
+	var skills : Dictionary = cfg.get("skills", {}) if cfg.get("skills", {}) is Dictionary else {}
+	if skill_id != "" and skills.has(skill_id):
+		return str(skills[skill_id])
+	return str(cfg.get("normal", ""))
+
 @export var level: int = 1
 ## 该单位被击杀时提供的经验值（来自 unit_data.json 的 exp 字段，按强度配置）
 ## 注意：变量名不能叫 exp（GDScript 内置 exp() 函数会 SHADOWED_GLOBAL_IDENTIFIER）
@@ -342,6 +356,8 @@ static func from_dict(d: Dictionary) -> UnitData:
 
 	data.advanced_talent_id = d.get("advanced_talent_id", "")
 	data.override_sprite_path = d.get("override_sprite_path", "")
+	var ae_raw : Variant = d.get("attack_effects", {})
+	data.attack_effects = (ae_raw as Dictionary).duplicate(true) if ae_raw is Dictionary else {}
 	data.avatar_override = d.get("avatar_override", "")
 	data.is_dead = d.get("is_dead", false)
 	data.is_empowered = bool(d.get("is_empowered", false))

@@ -495,6 +495,9 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 	# ★ 攻击上下文：标记本次是否为主动技能攻击，供 _on_kill 等子流程判定
 	#   ★ v7.16：修正——必须在 has_skill 赋值之后设置（之前放在前面导致永远是 false）。
 	attacker.set_meta("skill_attack_active", has_skill)
+	# ★ 攻击特效：把本次技能 id 存入上下文，_play_hurt_effect 据此选择对应特效；
+	#   魂火不足回退普攻时 active_skill_id 已清空，自然回落到普攻特效。
+	attacker.set_meta("current_attack_skill_id", active_skill_id)
 
 	# ★ v7.31 口径修正：魂火爆发的攻击增益/攻击方式增益只作用于普攻。
 	#   击退属于 burst_trait 的攻击方式增益，故只在「爆发态普攻」触发；
@@ -939,6 +942,22 @@ func _play_hurt_effect(defender: Unit, attacker: Unit) -> void:
 		if d.length() > 0.001: hit_dir = d.normalized()
 	# ★ 屏幕震动与音效属于打击感，无论是否延后都立即触发
 	SignalBus.request_screen_shake.emit(0.15, 4.0, hit_dir)
+	# ★ 攻击序列帧特效：在受击单位所在格播放一次，属于受击表演的一部分。
+	#   由攻击者的单位配置决定用普攻还是技能特效；此处只发信号，不依赖特效实现。
+	#   与受击 shader 不同：击退导致 shader 延后时，本特效仍随命中立即演出。
+	if is_instance_valid(attacker) and attacker.unit_stats != null:
+		var stats : UnitData = attacker.unit_stats
+		var effect_id : String = ""
+		# 单位没配 attack_effects 时用注册表全局默认；配了但值为空 = 该单位/该技能刻意不播。
+		if stats.attack_effects.is_empty():
+			effect_id = AttackEffectCatalog.get_default_effect_id()
+		else:
+			var skill_id : String = str(attacker.get_meta("current_attack_skill_id", ""))
+			effect_id = stats.get_attack_effect_id(skill_id)
+			if effect_id == "" and skill_id != "":
+				effect_id = stats.get_attack_effect_id("")   # 技能未单独配 → 回落到该单位普攻特效
+		if effect_id != "":
+			SignalBus.request_attack_effect.emit(effect_id, defender.global_position)
 	var snd_tween = defender.create_tween()
 	snd_tween.set_ignore_time_scale(true)
 	snd_tween.tween_callback(func(): SoundManager.play_hit_sound()).set_delay(MapConst.HIT_OFFSET_DURATION * 0.35)
@@ -1747,6 +1766,9 @@ func _execute_counter(attacker: Unit, defender: Unit) -> void:
 	await _play_lunge_attack(defender, attacker)
 	await get_tree().create_timer(PRE_DAMAGE_DELAY, true, false, true).timeout
 	var attacker_dead = attacker.apply_damage(counter_damage)
+	# ★ 反击按普攻表现：清掉反击方上次主动攻击残留的技能 id，避免误播技能特效
+	if defender.has_meta("current_attack_skill_id"):
+		defender.remove_meta("current_attack_skill_id")
 	_play_hurt_effect(attacker, defender)
 	SignalBus.request_damage_popup.emit(attacker.global_position, counter_damage, false, false, false)
 	await get_tree().create_timer(POST_DAMAGE_DELAY, true, false, true).timeout

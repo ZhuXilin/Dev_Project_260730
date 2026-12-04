@@ -155,6 +155,9 @@ var _edit_boss_phase_cards : Array = []
 # ---- 新增：头像 / SpriteFrames / 战斗属性 ----
 var _edit_sprite_frames_path : LineEdit = null
 var _edit_sprite_frames_preview : TextureRect = null
+## ★ 攻击特效配置：普攻特效下拉 + 技能特效映射（skill_id -> effect_id，JSON）
+var _edit_normal_effect_opt : OptionButton = null
+var _edit_skill_effects_edit : LineEdit = null
 var _edit_ignore_terrain_cb : CheckBox = null
 var _edit_max_armor_spin : SpinBox = null
 var _edit_max_talent_spin : SpinBox = null
@@ -842,6 +845,16 @@ func _build_edit_tab(parent : Control) -> Control:
 	var sf_row : Dictionary = _add_sprite_frames_path_row(content, "SpriteFrames")
 	_edit_sprite_frames_path = sf_row["le"]
 	_edit_sprite_frames_preview = sf_row["preview"]
+
+	# ★ 攻击特效：effect_id 来自 attack_effects.json 注册表，帧数/时长也在那里配
+	content.add_child(_section("— 攻击特效（受击格播放）—"))
+	var effect_ids : Array = []
+	for eid in AttackEffectCatalog.list_effect_ids():
+		effect_ids.append(eid)
+	_edit_normal_effect_opt = _add_option_row(content, "普攻特效", effect_ids, "（无特效）")
+	_edit_skill_effects_edit = _add_edit_row(content, "技能特效")
+	_edit_skill_effects_edit.placeholder_text = 'JSON，如 {"active_snipe":"sprite_attack001"}；空=沿用普攻特效'
+	content.add_child(_lbl("提示：特效图帧数由图片宽度/帧宽自动推断，改帧数只需换图或改注册表，无需改代码。", 0))
 
 	content.add_child(HSeparator.new())
 	content.add_child(_section("— 属性上限（净增）—"))
@@ -1687,6 +1700,15 @@ func _select_edit_unit(key : String):
 		if _edit_sprite_frames_preview:
 			_update_sprite_frames_preview(_edit_sprite_frames_preview, sf_path)
 
+	# ★ 攻击特效回填
+	var ae : Dictionary = d.get("attack_effects", {})
+	if not (ae is Dictionary): ae = {}
+	if _edit_normal_effect_opt:
+		_select_option_by_meta(_edit_normal_effect_opt, str(ae.get("normal", "")))
+	if _edit_skill_effects_edit:
+		var skill_map = ae.get("skills", {})
+		_edit_skill_effects_edit.text = JSON.stringify(skill_map) if skill_map is Dictionary and not (skill_map as Dictionary).is_empty() else ""
+
 	_fill_attr_cap_levels(d.get("attr_cap_levels", []))
 	_fill_level_mechanics(d.get("level_mechanics", []))   # ★ 步 5
 	_rebuild_branches(d.get("advanced_branches", []))
@@ -1820,6 +1842,21 @@ func _apply_unit_edits(key : String, _write : bool):
 			d["sprite_frames_path"] = sf_path
 		else:
 			d.erase("sprite_frames_path")
+
+	# ★ 攻击特效保存：普攻 id + 技能映射；两者都空则删字段（不污染数据文件）
+	var ae_cfg : Dictionary = {}
+	if _edit_normal_effect_opt:
+		var normal_id : String = _get_meta(_edit_normal_effect_opt)
+		if normal_id != "":
+			ae_cfg["normal"] = normal_id
+	if _edit_skill_effects_edit:
+		var skill_map : Dictionary = _parse_json_dict(_edit_skill_effects_edit.text)
+		if not skill_map.is_empty():
+			ae_cfg["skills"] = skill_map
+	if ae_cfg.is_empty():
+		d.erase("attack_effects")
+	else:
+		d["attack_effects"] = ae_cfg
 
 	var new_hooks : Dictionary = {}
 	for k in _edit_boss_dialogue_opts:

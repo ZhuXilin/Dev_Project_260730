@@ -17,6 +17,7 @@ const PATHS : Dictionary = {
 	"AFFIX_DATA":       "res://content/data/affixes.json",
 	"SET_BONUS_DATA":   "res://content/data/set_bonuses.json",
 	"NARRATIVE_DATA":   "res://content/data/narrative.json",
+	"ATTACK_EFFECT_DATA": "res://content/data/attack_effects.json",
 
 	# 配置资源
 	"MUSIC_CONFIG":     "res://content/scenes/levels/MusicConfig.tres",
@@ -37,6 +38,8 @@ const PATHS : Dictionary = {
 	# 场景：关卡 / 单位
 	"UNIT_SCENE":           "res://content/scenes/units/Unit.tscn",
 	"BATTLEFIELD_SCENE":    "res://content/scenes/levels/Battlefield.tscn",
+	"ATTACK_EFFECT_SCENE":  "res://content/scenes/combat/AttackEffect.tscn",
+	"ATTACK_EFFECT_LAYER_SCENE": "res://content/scenes/combat/AttackEffectLayer.tscn",
 
 	# 场景：UI
 	"MAIN_MENU":            "res://content/scenes/ui/MainMenu.tscn",
@@ -72,6 +75,7 @@ const PATHS : Dictionary = {
 
 	# 脚本
 	"DAMAGE_POPUP_SCRIPT":      "res://function/script/DamagePopup.gd",
+	"ATTACK_EFFECT_SCRIPT":     "res://function/script/combat/AttackEffectPlayer.gd",
 	"SHOP_MANAGER_SCRIPT":      "res://function/script/ShopManager.gd",
 	"MAP_SCENE_SCRIPT":         "res://function/script/MapScene.gd",
 	"EQUIPMENT_CONFIG_SCRIPT":  "res://function/script/equipmentconfig/EquipmentConfig.gd",

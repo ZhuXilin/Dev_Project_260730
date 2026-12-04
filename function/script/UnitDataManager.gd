@@ -119,6 +119,10 @@ static func get_default_stats(unit_name: String) -> UnitData:
 	var whe_raw = dict.get("heal_effect", {})
 	data.heal_effect = (whe_raw as Dictionary).duplicate(true) if whe_raw is Dictionary else {}
 
+	# ★ 攻击特效：普攻 + 按技能 id 映射（随单位配置，战斗表现层读取）
+	var ae_raw = dict.get("attack_effects", {})
+	data.attack_effects = (ae_raw as Dictionary).duplicate(true) if ae_raw is Dictionary else {}
+
 	return data
 
 static func create_unit_data(unit_name: String, _for_boss: bool = false) -> UnitData:

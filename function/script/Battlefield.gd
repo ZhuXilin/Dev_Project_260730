@@ -106,6 +106,7 @@ var _turn_controller : TurnController = null
 var _victory_handler : VictoryHandler = null
 var _drag_move_controller : DragMoveController = null
 
+var _attack_effect_layer : AttackEffectLayer = null
 var _damage_popup_layer : CanvasLayer = null
 var _damage_popup_queue : Dictionary = {}
 var _damage_popup_busy : Dictionary = {}
@@ -214,6 +215,16 @@ func _ready():
 	_auto_battle_manager = AllyAutoBattleManager.new(self)
 	add_child(_auto_battle_manager)
 	Globals.is_auto_battle = false
+
+	# ★ 特效层先建、跳字层后建：同为 layer 0 时后建者绘制在上，伤害数字盖在特效之上。
+	#   CanvasLayer 保证整体在单位 Node2D 之上、HUD(layer>=5) 之下。
+	var layer_scene := load(Config.PATHS.ATTACK_EFFECT_LAYER_SCENE) as PackedScene
+	if layer_scene:
+		_attack_effect_layer = layer_scene.instantiate() as AttackEffectLayer
+		if _attack_effect_layer:
+			_attack_effect_layer.name = "AttackEffectLayer"
+			add_child(_attack_effect_layer)
+			_attack_effect_layer.initialize()
 
 	_damage_popup_layer = CanvasLayer.new()
 	_damage_popup_layer.name = "DamagePopupLayer"
@@ -1017,6 +1028,13 @@ func _on_request_level_up_popup(unit_name: String, new_level: int) -> void:
 	# 等跳字动画完成（上浮0.3+停留0.15≈0.45s）再结束表演，之后胜利界面才可出现
 	await get_tree().create_timer(0.45, true, false, true).timeout
 	Globals.level_up_performing_count = maxi(0, Globals.level_up_performing_count - 1)
+
+
+## 攻击命中特效：在敌方受击格播放一次，播完自动释放（不 loop）。
+func _on_request_attack_effect(effect_id: String, world_pos: Vector2) -> void:
+	if _attack_effect_layer == null:
+		return
+	_attack_effect_layer.play(effect_id, world_pos)
 
 
 func _on_request_damage_popup(world_pos: Vector2, damage: int, is_crit: bool, is_miss: bool, is_heal: bool):

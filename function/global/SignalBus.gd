@@ -22,6 +22,10 @@ signal request_clear_highlight_unit()
 signal request_screen_shake(duration: float, intensity: float, direction: Vector2)
 @warning_ignore("unused_signal")
 signal request_damage_popup(world_pos: Vector2, damage: int, is_crit: bool, is_miss: bool, is_heal: bool)
+
+@warning_ignore("unused_signal")
+## 攻击命中特效：受击格世界坐标 + 该攻击的特效 id（由攻击者单位配置解析）
+signal request_attack_effect(effect_id: String, world_pos: Vector2)
 @warning_ignore("unused_signal")
 ## v6.58：单位在战场升级时发（unit_name + 新等级），战场播升级仪式感（暂停/跳字/音效）
 signal request_level_up_popup(unit_name: String, new_level: int)
