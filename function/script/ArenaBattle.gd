@@ -762,20 +762,24 @@ func _roll_crit(attacker: UnitData) -> bool:
 	return randf() < chance
 
 
-## 竞技场方向动作动画：双方左右对峙，攻击/受击都播 side 帧后回 idle。
-## 用 meta token 防止连续攻击/受击时旧的回 idle 定时器打断新动画。
+## 竞技场方向动作表演：双方左右对峙，攻击/受击都定格在 side 行走帧第一帧，duration 后回 idle。
+## 表演期间不播放动画；用 meta token 防止连续攻击/受击时旧的回 idle 定时器打断新表演。
 func _play_directional_action(sprite: AnimatedSprite2D, duration: float = 0.18):
 	if not is_instance_valid(sprite) or not sprite.sprite_frames: return
 	if not sprite.sprite_frames.has_animation("side"): return
 	var token: int = int(sprite.get_meta("action_token", 0)) + 1
 	sprite.set_meta("action_token", token)
-	sprite.play("side")
+	sprite.stop()
+	sprite.set_animation("side")
+	sprite.set_frame_and_progress(0, 0.0)
 	var tween := create_tween()
 	tween.set_ignore_time_scale(true)
 	tween.tween_interval(duration)
 	tween.tween_callback(func():
 		if not is_instance_valid(sprite): return
 		if int(sprite.get_meta("action_token", 0)) != token: return
+		# 期间若被其它动画接管（已在播放），不强行打断
+		if sprite.is_playing(): return
 		if sprite.sprite_frames and sprite.sprite_frames.has_animation("idle"):
 			sprite.play("idle")
 	)

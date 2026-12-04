@@ -853,7 +853,9 @@ func play_animation(anim_name: String, force: bool = false):
 			anim_name = "idle"
 		else:
 			return
-	if current_anim == anim_name and not force: return
+	# ★ 定格首帧期间同名动画也要能正常起播（此时 is_playing()==false），
+	#   仅"同名且正在播放"才跳过，避免移动接管时被 current_anim 误判为已在播。
+	if current_anim == anim_name and not force and animated_sprite.is_playing(): return
 	# force 时先 stop 再 play：同一动画重复触发（连续攻击/受击同方向）需要从头播
 	if force and animated_sprite.is_playing():
 		animated_sprite.stop()
@@ -861,6 +863,19 @@ func play_animation(anim_name: String, force: bool = false):
 	current_anim = anim_name
 	if animated_sprite:
 		animated_sprite.flip_h = facing_flip_h
+
+
+## 定格在指定动画的第一帧（不播放）：攻击/受击表演复用行走帧时使用
+func hold_animation_first_frame(anim_name: String) -> bool:
+	if not animated_sprite or not animated_sprite.sprite_frames: return false
+	if not animated_sprite.sprite_frames.has_animation(anim_name): return false
+	animated_sprite.stop()
+	animated_sprite.set_animation(anim_name)
+	# set_frame_and_progress 显式归零到第 0 帧、进度 0，且不启动播放
+	animated_sprite.set_frame_and_progress(0, 0.0)
+	current_anim = anim_name
+	animated_sprite.flip_h = facing_flip_h
+	return true
 
 
 ## 四方向动画名（与 MovementAnimator 同一口径）：斜向按位移主轴取舍
@@ -872,15 +887,15 @@ func direction_anim_name(dir: Vector2) -> String:
 	return "down" if dir.y > 0 else "up"
 
 
-## 播放一次方向性动作动画（攻击 / 受击共用）：朝 dir 方向播移动动画，duration 后回 idle。
+## 方向性动作表演（攻击 / 受击共用）：朝 dir 方向定格在行走动画第一帧，duration 后回 idle。
 ## 说明：单位 spritesheet 只有 down/idle/side/up 四方向、没有专用攻击/受击帧，
-## 故复用移动帧表达"朝谁动/被谁推动"，让敌我动作方向可读。
+## 复用行走帧表达"朝谁动/被谁推动"；表演期间只取第一帧静态显示，不播放动画。
 func play_directional_action(dir: Vector2, duration: float = 0.18) -> void:
 	if dir == Vector2.ZERO: return
 	if not animated_sprite or not animated_sprite.sprite_frames: return
 	set_facing_direction(dir)
 	var anim := direction_anim_name(dir)
-	play_animation(anim, true)
+	if not hold_animation_first_frame(anim): return
 	# 令牌：多段攻击/连续受击时，只让最后一次的回 idle 生效，避免提前打断
 	var token := _action_anim_token + 1
 	_action_anim_token = token
@@ -890,8 +905,9 @@ func play_directional_action(dir: Vector2, duration: float = 0.18) -> void:
 	tween.tween_callback(func():
 		if not is_instance_valid(self): return
 		if _action_anim_token != token: return
-		# 期间若被移动/其它动作接管了动画，不强行打断
+		# 期间若被移动/其它动作接管了动画（已在播放），不强行打断
 		if current_anim != anim: return
+		if animated_sprite and animated_sprite.is_playing(): return
 		play_animation("idle")
 	)
 
