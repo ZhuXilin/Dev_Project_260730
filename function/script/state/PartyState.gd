@@ -32,12 +32,13 @@ func get_main_unit() -> UnitData:
 
 # ============================================================
 #  战后同步（v5.0：阵亡单位装备自动回收）
-#  返回 { "reclaimed_count": N }
+#  返回 { "reclaimed_count": N, "revived_count": N }
 #  - 所有防具（含熔铸防具）统一回收进 GameState.pending_forge_rewards
-#  - 回收后原槽位清空，单位保留 is_dead=true，需英灵殿/圣坛复活
+#  - ★ v7.49：胜利时战死单位立即复活（HP 回满），不再需要英灵殿复活；
+#    本来就 is_dead 的（被献祭单位）保持死亡，由英灵殿「复活献祭单位」入口处理。
 # ============================================================
-func sync_units_from_battlefield(battle_units: Array) -> Dictionary:
-	var result : Dictionary = {"reclaimed_count": 0}
+func sync_units_from_battlefield(battle_units: Array, revive_fallen: bool = false, battle_start_alive: Dictionary = {}) -> Dictionary:
+	var result : Dictionary = {"reclaimed_count": 0, "revived_count": 0}
 	var battle_map : Dictionary = {}
 	for bu in battle_units:
 		if bu == null or not is_instance_valid(bu): continue
@@ -56,10 +57,22 @@ func sync_units_from_battlefield(battle_units: Array) -> Dictionary:
 			party_unit.armor_slots = bu.armor_slots.duplicate()
 			party_unit.max_armor_slots = bu.max_armor_slots
 		else:
+			# ★ v7.49：Battlefield 在阵亡瞬间就把 party 的 is_dead 置 true 了，
+			#   不能用它区分战死/献祭；用 battle_start_alive（开战 HP 字典）判断。
+			#   未出场且原本存活的单位不参与战后阵亡处理，保持原状。
+			var was_in_battle : bool = battle_start_alive.has(party_unit.unit_name) \
+					and int(battle_start_alive.get(party_unit.unit_name, 0)) > 0
+			if not was_in_battle and not party_unit.is_dead:
+				continue
 			var stats : Dictionary = _reclaim_dead_unit_armor(party_unit)
 			result["reclaimed_count"] += int(stats.get("reclaimed", 0))
-			party_unit.hit_points = 0
-			party_unit.is_dead = true
+			if revive_fallen and was_in_battle:
+				party_unit.is_dead = false
+				party_unit.hit_points = party_unit.max_hp
+				result["revived_count"] += 1
+			else:
+				party_unit.hit_points = 0
+				party_unit.is_dead = true
 	return result
 
 

@@ -2,7 +2,7 @@ class_name UnitStatusIcons
 extends Node2D
 
 ## ★ v7.23：单位头顶状态图标统一管理器。
-##   把所有头顶图标（魂火倒数 + 状态图标）的显示/隐藏、颜色、排列集中到一处，
+##   把所有头顶图标（魂火闪电 + 状态图标）的显示/隐藏、颜色、排列集中到一处，
 ##   数据驱动——后续新增图标只需在 ICON_SPECS 加一项 + 在 _eval_condition 加一条。
 ##
 ##   挂在 Unit.tscn 的 AbnormalIcons 节点下，由 Unit 调用 refresh(unit, global_visible)。
@@ -77,7 +77,7 @@ func _build_nodes() -> void:
 		rect.modulate = col
 		add_child(rect)
 		_nodes[id] = rect
-	# 倒数标签（魂火技能差额）
+	# 倒数标签（v7.49 起不再显示，保留节点避免外部引用失效）
 	_number_label = Label.new()
 	_number_label.name = "SoulfireNumber"
 	_number_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -104,12 +104,13 @@ func refresh(unit: Node2D, global_visible: bool = true) -> void:
 	#   只有魂火倒数（↯N）是我方专属（敌方不持有魂火）。
 	var base_show : bool = alive and global_visible
 
-	# 魂火技能差额（↯N）：就绪=橙无数字；未就绪=白+N；无技能=隐藏（仅我方）
+	# ★ v7.49：魂火图标简化——只有技能就绪（魂火够）才显示黄色闪电；
+	#   未就绪（魂火不足）时图标和倒数数字一律不显示，无技能同样隐藏（仅我方）。
 	var lack : int = SoulFireManager.get_skill_lack(unit)
 	var has_skill : bool = lack >= 0
 	_soulfire_ready = has_skill and lack == 0
 	_soulfire_lack = maxi(0, lack)
-	var soulfire_show : bool = base_show and is_player and has_skill
+	var soulfire_show : bool = base_show and is_player and _soulfire_ready
 
 	# 逐图标求值 + 排列
 	var visible_ids : Array[String] = []
@@ -134,13 +135,9 @@ func refresh(unit: Node2D, global_visible: bool = true) -> void:
 		var x : float = ICON_RIGHT_ANCHOR - float(visible_ids.size() - 1 - i) * (ICON_SIZE + ICON_GAP)
 		node.position = Vector2(x, ICON_TOP)
 
-	# 倒数（仅在魂火未就绪且有技能时显示，紧贴魂火右侧）
+	# ★ v7.49：不再显示魂火倒数数字（未就绪时连闪电一起隐藏）
 	if is_instance_valid(_number_label):
-		_number_label.text = "" if _soulfire_ready else str(_soulfire_lack)
-		_number_label.visible = soulfire_show and not _soulfire_ready
-		var sf_node : TextureRect = _nodes.get("soulfire", null) as TextureRect
-		var sx : float = ICON_RIGHT_ANCHOR if sf_node == null else sf_node.position.x
-		_number_label.position = Vector2(sx + NUMBER_OFFSET_X, 1.0)
+		_number_label.visible = false
 
 
 ## 单个图标的显示条件——新增图标时在这里加分支即可。

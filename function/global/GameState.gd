@@ -310,8 +310,8 @@ func initialize_party(selected_units: Array[String], main_index: int):
 
 func get_party_units() -> Array[UnitData]: return party_state.get_party_units()
 func get_main_unit() -> UnitData: return party_state.get_main_unit()
-func sync_units_from_battlefield(battle_units: Array):
-	return party_state.sync_units_from_battlefield(battle_units)
+func sync_units_from_battlefield(battle_units: Array, revive_fallen: bool = false, battle_start_alive: Dictionary = {}):
+	return party_state.sync_units_from_battlefield(battle_units, revive_fallen, battle_start_alive)
 
 func has_pending_sacrifice_rewards() -> bool:
 	return not resource_state.pending_sacrifice_rewards.is_empty()

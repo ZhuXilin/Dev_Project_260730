@@ -185,12 +185,20 @@ func on_request_show_victory(winning_team: int) -> void:
 			player_units.append(unit)
 
 	# ★ v5.0：接收阵亡单位装备回收统计（含熔铸防具）
-	var sync_stats : Dictionary = GameState.sync_units_from_battlefield(player_units)
+	# ★ v7.49：胜利时战死单位立即复活（装备仍回收到待领取区），英灵殿不再复活战死单位
+	var sync_stats : Dictionary = GameState.sync_units_from_battlefield(player_units, is_win, _battle_start_hp)
 	var reclaimed_count : int = int(sync_stats.get("reclaimed_count", 0))
-	if reclaimed_count > 0:
+	var revived_count : int = int(sync_stats.get("revived_count", 0))
+	if revived_count > 0:
+		SignalBus.request_hint_override.emit(
+			"★ %d 名战死单位在胜利后复活（装备已回收到待领取区）" % revived_count, 3.5)
+	elif reclaimed_count > 0:
 		SignalBus.request_hint_override.emit(
 			"★ 阵亡单位回收了 %d 件防具到待领取区（含熔铸防具，可在装备配置界面处理）" % reclaimed_count,
 			3.5)
+	# ★ v7.49：复活状态立即落盘，避免中途退出回退到战死状态
+	if revived_count > 0:
+		SaveManager.auto_save()
 
 	if Globals.is_map_mode:
 		print("当前地图节点类型: ", _bf.current_node_type, " 是否为BOSS: ", is_boss)

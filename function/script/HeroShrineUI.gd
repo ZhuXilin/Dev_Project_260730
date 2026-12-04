@@ -103,7 +103,8 @@ func setup_as_chapel():
 	if is_node_ready():
 		# 修改顶部提示语
 		if hint_label:
-			hint_label.text = "选择一个单位转职或复活"
+			# ★ v7.49：战死单位已在战斗胜利后自动复活，这里只剩"复活献祭单位"
+			hint_label.text = "选择一个单位转职，或复活献祭单位"
 		# 重新构建UI以应用阵亡单位的点击逻辑
 		_build_unit_row()
 
@@ -127,7 +128,7 @@ func _on_revive_unit(unit_name: String, display_name: String):
 	if bool(res.get("ok", false)):
 		SaveManager.auto_save()
 		if hint_label:
-			hint_label.text = "%s 已复活（花费 %dG），现在可以选择转职" % [display_name, int(res.get("cost", 0))]
+			hint_label.text = "%s（献祭单位）已复活（花费 %dG），现在可以选择转职" % [display_name, int(res.get("cost", 0))]
 		_build_unit_row()
 		SoundManager.play_heal_sound()
 		MusicManager.play_hero_shrine_music()
@@ -266,8 +267,9 @@ func _build_unit_row():
 		sac_btn.add_theme_font_size_override("font_size", UIConst.BUTTON_FONT_SIZE)   # ★ v6.72 统一按钮字号
 		UIConst.style_button(sac_btn)
 		if unit.is_dead:
+			# ★ v7.49：这里只会是被献祭单位（战死单位胜利后已自动复活）
 			# 按钮直接标注花费；金币不足时置灰禁用，不再靠第二行文字提示
-			sac_btn.text = "复活 %dG" % revive_cost
+			sac_btn.text = "复活献祭 %dG" % revive_cost
 			sac_btn.disabled = GameState.temp_gold < revive_cost
 			if sac_btn.disabled:
 				sac_btn.modulate = Color(0.5, 0.5, 0.5, 1)
