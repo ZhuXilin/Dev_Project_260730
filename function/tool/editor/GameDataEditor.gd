@@ -28,6 +28,7 @@ const EVENT_PATH_FOR_EDITOR : String = "res://content/data/events.json"
 ## ★ v6.70b：经济/战斗配置也纳入可视化编辑（软保底、轮盘速度、觉醒技成本与冷却）
 const ECONOMY_CONFIG_PATH : String = "res://content/data/config/economy_config.json"
 const COMBAT_CONFIG_PATH : String = "res://content/data/config/combat_config.json"
+const STATUS_ICONS_CONFIG_PATH : String = "res://content/data/config/status_icons.json"
 ## ★ v7.53：战场掉落物（血球）配置，编辑器内直接改图标与数值
 const ITEM_BATTLEFIELD_PATH : String = "res://content/data/item_battlefield_data.json"
 const AVATAR_DIR : String = "res://content/images/characters/avatar/"
@@ -139,6 +140,7 @@ var _edit_hidden_cb : CheckBox = null
 var _edit_is_boss_cb : CheckBox = null
 var _edit_boss_mechanic_edit : LineEdit = null
 var _edit_boss_mechanic_params_edit : LineEdit = null
+var _edit_enemy_resist_edit : LineEdit = null
 var _edit_attr_spins : Dictionary = {}
 var _edit_armor_opts : Array = []
 var _edit_talent_opts : Array = []
@@ -493,7 +495,7 @@ func _build_ui():
 	tab_scroll.custom_minimum_size = Vector2(0, 20)
 	top_row.add_child(tab_scroll)
 
-	# v5.7：常驻退出按钮，不随页签横向滚动；与 MapLayoutEditor 一致用 get_tree().quit()
+	# v5.7：常驻退出按钮，不随页签横向滚动；独立编辑器用 get_tree().quit()
 	var quit_btn := Button.new()
 	quit_btn.text = "✕ 退出编辑器"
 	quit_btn.add_theme_font_size_override("font_size", FS_PANEL)
@@ -596,7 +598,13 @@ func _make_json_editor(path : String, title : String = "") -> Control:
 	editor.setup(path, title)
 	editor.set_anchors_preset(Control.PRESET_FULL_RECT)
 	# 保存后重载内存缓存，让战斗模拟/校验立即用到新数据
-	editor.saved.connect(func(_p): _load_all_data())
+	editor.saved.connect(func(_p):
+		_load_all_data()
+		# ★ v7.62：状态图标配置保存后立即刷新运行时缓存
+		if str(_p).ends_with("status_icons.json"):
+			UnitStatusIcons._config_loaded = false
+			UnitStatusIcons.ensure_config_loaded()
+	)
 	return editor
 
 
@@ -703,6 +711,8 @@ func _build_edit_tab(parent : Control) -> Control:
 	_edit_boss_mechanic_edit.placeholder_text = "ash_shield / soul_drain（空=无）"
 	_edit_boss_mechanic_params_edit = _add_edit_row(content, "boss_mechanic_params")
 	_edit_boss_mechanic_params_edit.placeholder_text = 'JSON，如 {"max_stacks":3,"damage_reduction":0.5}'
+	_edit_enemy_resist_edit = _add_edit_row(content, "敌方抗性装备")
+	_edit_enemy_resist_edit.placeholder_text = 'JSON，如 {"burn":1,"bleed":2}；仅作敌人时生效，我方无效'
 
 	var desc_row := HBoxContainer.new()
 	desc_row.add_theme_constant_override("separation", 3)
@@ -1666,6 +1676,11 @@ func _select_edit_unit(key : String):
 		_edit_boss_mechanic_params_edit.text = JSON.stringify(bmp)
 	else:
 		_edit_boss_mechanic_params_edit.text = ""
+	var era : Dictionary = d.get("enemy_resist_armors", {})
+	if era is Dictionary and not (era as Dictionary).is_empty():
+		_edit_enemy_resist_edit.text = JSON.stringify(era)
+	else:
+		_edit_enemy_resist_edit.text = ""
 
 	if _edit_avatar_opt:
 		var cur_avatar : String = str(d.get("avatar", ""))
@@ -1792,6 +1807,12 @@ func _apply_unit_edits(key : String, _write : bool):
 		d.erase("boss_mechanic_params")
 	else:
 		d["boss_mechanic_params"] = mp
+	# ★ v7.62：敌方抗性装备（仅敌人身份生效）
+	var era : Dictionary = _parse_json_dict(_edit_enemy_resist_edit.text)
+	if era.is_empty():
+		d.erase("enemy_resist_armors")
+	else:
+		d["enemy_resist_armors"] = era
 
 	if _edit_avatar_opt:
 		var a_id = _get_meta(_edit_avatar_opt)
@@ -2122,6 +2143,7 @@ func _build_cfg_tab(parent : Control) -> Control:
 		# ★ v6.70b：配置类文件也用同一个 JSONEditorPanel 打开（通用字典渲染）
 		{"name": "经济配置", "path": ECONOMY_CONFIG_PATH},
 		{"name": "战斗配置", "path": COMBAT_CONFIG_PATH},
+		{"name": "状态图标", "path": STATUS_ICONS_CONFIG_PATH},
 		{"name": "战场掉落物", "path": ITEM_BATTLEFIELD_PATH},
 	]
 	_cfg_tab_panels.clear()
@@ -3368,6 +3390,7 @@ func _make_blank_unit_data(unit_key : String) -> Dictionary:
 		"exp": 30,   # ★ v6.58：击杀提供经验
 		"is_boss": false,
 		"hidden_from_roster": false,
+		"enemy_resist_armors": {},
 		"core_trait": "",
 		"tags": [],
 		"avatar": "",

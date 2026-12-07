@@ -36,6 +36,9 @@ class_name UnitData
 @export var sacrifice_buff_sources : Array = []
 @export var core_trait: String = ""
 @export var is_boss: bool = false
+## ★ v7.62：敌方专属抗性装备配置 {buildup_id: 件数}。
+##   仅当该单位「作为敌人」时生效；作为我方时忽略，且占用空防具格概念（不进 armor_slots）。
+@export var enemy_resist_armors: Dictionary = {}
 
 @export var hidden_from_roster: bool = false
 @export var boss_mechanic_id: String = ""
@@ -301,6 +304,7 @@ func to_dict() -> Dictionary:
 		"is_dead": is_dead, "sacrifice_buff_sources": sacrifice_buff_sources.duplicate(),
 		"is_empowered": is_empowered, "empowerment_source": empowerment_source.duplicate(true),
 		"core_trait": core_trait, "is_boss": is_boss,
+		"enemy_resist_armors": enemy_resist_armors.duplicate(true),
 		"hidden_from_roster": hidden_from_roster, "boss_mechanic_id": boss_mechanic_id,
 		"boss_mechanic_params": boss_mechanic_params.duplicate(true),
 		"boss_dialogue_hooks": boss_dialogue_hooks.duplicate(true), "phases": normalize_phases(phases),
@@ -341,6 +345,8 @@ static func from_dict(d: Dictionary) -> UnitData:
 	data.basic_enhancements = be_raw.duplicate() if be_raw is Array else []
 	data.core_trait = d.get("core_trait", "")
 	data.is_boss = d.get("is_boss", false)
+	var era : Variant = d.get("enemy_resist_armors", {})
+	data.enemy_resist_armors = (era as Dictionary).duplicate(true) if era is Dictionary else {}
 	data.hidden_from_roster = bool(d.get("hidden_from_roster", false))
 	data.boss_mechanic_id = str(d.get("boss_mechanic_id", ""))
 	var bmp: Variant = d.get("boss_mechanic_params", {})

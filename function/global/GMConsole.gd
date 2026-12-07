@@ -6,7 +6,6 @@ var _history_idx : int = -1
 var _enabled : bool = true
 
 const DISABLED_SCENES : Array[String] = [
-	"res://function/tool/editor/MapLayoutEditor.tscn",
 	"res://function/tool/editor/MapGenConfigEditor.tscn",
 	"res://function/tool/audio/ChipMusicValidator.tscn",
 	"res://function/tool/audio/ChipMusicPreviewer.tscn",
@@ -360,22 +359,22 @@ func _cmd_mapconfig(_args: Array):
 ## L2 设置工具：不进战场，直接按当前配置生成三天地图并打印摘要。
 func _cmd_mapgen(_args: Array):
 	var cfg: MapGenConfig = LevelManager.get_current_gen_config()
-	var layout: MapLayout = LevelManager.get_current_layout()
 	_out("=== 地图生成配置 ===", "yellow")
 	_out("run_seed=%d  地图线=%s" % [GameState.run_seed, cfg.config_name if cfg != null else "（无配置）"], "cyan")
 	if cfg != null:
-		_out("权重槽=%s  种子槽=%s  节点逻辑=%s  规则=%s" % [
+		_out("权重槽=%s  种子槽=%s  节点逻辑=%s  规则=%s  拓扑=%s" % [
 			cfg.weight_provider.get_class() if cfg.weight_provider != null else "空",
 			cfg.seed_provider.get_class() if cfg.seed_provider != null else "空",
 			cfg.node_resolver.get_class() if cfg.node_resolver != null else "空",
 			cfg.rules.rules_name if cfg.rules != null else "空",
+			cfg.topology_policy.policy_name if cfg.topology_policy != null else "空",
 		], "white")
-	if layout == null:
-		_out("当前阵营没有 MapLayout，无法预览", "red")
+	if cfg == null or cfg.topology_policy == null:
+		_out("未配置 topology_policy，无法预览", "red")
 		return
 	for day in range(1, 4):
 		var data: MapLevelData = MapGenerator.generate_day(
-			day, layout, LevelManager.get_levels_for_day(day), cfg, GameState.run_seed)
+			day, LevelManager.get_levels_for_day(day), cfg, GameState.run_seed)
 		if data == null:
 			_out("Day%d 生成失败" % day, "red")
 			continue

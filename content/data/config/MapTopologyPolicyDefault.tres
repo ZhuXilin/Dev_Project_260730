@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="MapTopologyPolicy" format=3 uid="uid://dielfbrvyc568"]
+
+[ext_resource type="Script" uid="uid://brvrlcclo0vsx" path="res://function/script/map/MapTopologyPolicy.gd" id="1_policy"]
+[ext_resource type="Script" uid="uid://2y66hw5m408u" path="res://function/script/map/MapTopologyDayRule.gd" id="2_rule"]
+
+[sub_resource type="Resource" id="Rule_day1"]
+script = ExtResource("2_rule")
+rule_name = "Day1 短分支"
+branch_count = 1
+middle_pool = Array[int]([1, 2, 3, 5, 7])
+boss_unlock_relics = Array[String](["relic_attack", "relic_defense", "relic_health"])
+
+[sub_resource type="Resource" id="Rule_day2"]
+script = ExtResource("2_rule")
+rule_name = "Day2 多层分叉"
+min_layers = 4
+max_layers = 5
+middle_nodes_max = 3
+middle_pool = Array[int]([1, 2, 3, 5, 7])
+boss_unlock_relics = Array[String](["relic_strength", "relic_faith"])
+
+[sub_resource type="Resource" id="Rule_day3"]
+script = ExtResource("2_rule")
+rule_name = "Day3 终局"
+min_layers = 1
+max_layers = 1
+middle_nodes_min = 1
+middle_nodes_max = 1
+branch_count = 1
+boss_unlock_relics = Array[String](["relic_phoenix"])
+boss_intensity_bonus = 1
+
+[resource]
+script = ExtResource("1_policy")
+day1_rule = SubResource("Rule_day1")
+day2_rule = SubResource("Rule_day2")
+day3_rule = SubResource("Rule_day3")

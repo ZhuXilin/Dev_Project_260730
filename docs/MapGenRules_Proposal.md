@@ -75,32 +75,46 @@
 
 ## 5. 落地边界
 
-- L1 **已完成**：加权抽取、run seed 存档、局部 RNG 贯通到战场池分配、三个插槽与默认配置资源。
+- L1 **已完成**：加权抽取、run seed 存档、局部 RNG 贯通到战场池分配、插槽与默认配置资源。
 - L2 **已完成**：`MapGenRules` 资源、`MapQuotaResolver`（配额 + min 保底 + 精英层/相邻约束）、三份规则预设、`mapgen` 预览命令。
+- L3 **已完成**：`MapTopologyPolicy` + `MapTopologyDayRule`，按天自动生成整张节点树；手工 `MapLayout` 变体资源、`MapLayoutEditor` / `MapLayoutCanvas` 已删除，生成器不再读手工布局。
 - **字段已声明但暂未生效**：`exclude_last_variant`、`scene_pool_strategy`、`variant_weights`（L1 权重槽可部分覆盖）。`intensity_jitter`、`reward_mult_requires_intensity`、`tag_bias_enabled`、`min_noncombat_per_day` 已生效。
-- **始终不动**：`MapLayoutDefault.tres` 的 `position` / `layer` / `connects_to`；`VictoryObjectiveTrigger` 的唯一数据源地位。
+- **始终不动**：`VictoryObjectiveTrigger` 的唯一数据源地位。
 
 ---
 
 ## 6. 设置工具怎么用
 
-专用工具：`function/tool/editor/MapGenConfigEditor.tscn`（在 Godot 里 F6 运行；debug 运行时 GM 命令 `mapconfig` 也能打开）。**两个工具已合并成同一窗口**，六个页签（「节点布局」页按需加载 MapLayoutEditor）：
+专用工具：`function/tool/editor/MapGenConfigEditor.tscn`（Godot 里 F6 运行；debug 运行时 GM 命令 `mapconfig` 也能打开）。
+
+窗口**顶部一行是配置选择器**：下拉列出 `content/data/config/MapGenConfig*.tres` 全部配置，右侧输入框 +「复制为新配置」可基于当前配置派生一份。切换配置后所有页签跟着重载，「预览」页也预览当前配置。所有保存都写当前配置路径，不会误写默认配置。
+
+五个页签：
 
 | 页签 | 能做什么 |
 |---|---|
-| 规则 | 按类型 1-7 填「上限 / 下限」；开关问号保底、每层非战斗、精英不相邻、倍率代价、流派加权；填强度/波次/增援曲线和倍率池。点底部按钮保存到 `MapGenRules_*.tres`。 |
-| 权重 | 按类型 1-7 填全局权重（0=禁用），保存到 `MapStaticWeightProvider.entries`。逐节点覆盖仍在 `MapLayoutDefault.tres` 的 `weight_overrides` 里改。 |
-| 插槽 | 载入默认/高压/探索预设；改配置名、种子 salt；切换节点逻辑（配额 / 整天去重）；保存 `MapGenConfigDefault.tres`。 |
-| 拓扑生成 | 选天 + 变体索引，填「各层节点数」（如 `1,2,3,2,1`）、分叉数、连线方式、中间层随机池（如 `1,2,3,5,7`），一键生成并写回 `MapLayoutDefault.tres`。生成后可在 MapLayoutEditor 里继续手改。 |
+| 规则 | 按类型 1-7 填「上限 / 下限」；开关问号保底、每层非战斗、精英不相邻、倍率代价、流派加权；填强度/波次/增援曲线和倍率池。保存到当前 `MapGenRules_*.tres`，也可填「另存规则名」派生独立预设。 |
+| 权重 | 按类型 1-7 填全局权重（0=禁用），保存到当前配置的 `MapStaticWeightProvider.entries`。 |
+| 插槽 | 载入默认/高压/探索预设；改配置名、种子 salt；切换节点逻辑（配额 / 整天去重）；**「挂载阵营」下拉 +「把当前配置挂到该阵营」**把配置写到 `UnitLevelMap.tres` 对应 entry 的 `gen_config`。 |
+| 拓扑规则 | 按天填层数范围、中间层节点数范围、分叉数、连线方式、BOSS 强度加成、类型池、BOSS 解锁遗物。保存到当前 `MapTopologyPolicy_*.tres`，也可填「另存策略名」派生独立策略。 |
 | 预览 | 输入 run_seed 和天数，直接调用生成器打印节点类型/层/强度/波次/倍率/出边数，不进战场。 |
-| 节点布局 | 内嵌原 MapLayoutEditor，拖拽/连线/插层/复制粘贴/撤销重做/配解锁与强度/校验都在这里。拓扑重新生成后切到本页会自动刷新。 |
 
 类型 ID：`1`普通 `2`精英 `3`宝箱 `4`首领 `5`魂栈 `6`英灵殿 `7`未知。强度/波次/增援曲线按层索引，超出层数时用最后一项。
 
-**拓扑自动生成的约束**：首层强制 1 个起点、末层强制 1 个 BOSS；中间层节点数按输入；每个下层节点保证至少有一个父节点，避免死路。连线有两种模式：相邻（按比例映射）与宽连线（每点向下一层连多条）。重新生成会覆盖该变体的节点与连线，但按「层 + 层内序号」继承旧节点的 `unlock_relics` / `unlock_units` / `max_waves` / `reinforcement_count` / `reward_multiplier` / `intensity`。
+**玩法规律（内置在策略里）**：Day1 固定 3 层（起点→2 路→BOSS，短分支）；Day2 4~5 层、中间层 2~3 节点、分叉 2；Day3 单层单 BOSS，强度 +1。每天首层唯一、末层唯一 BOSS，下层节点保证至少有一个父节点（无死路）。层数与节点数在范围内按 seed 随机，所以每次进图骨架都可能不同。
 
-**手工微调拓扑**：在「拓扑生成」页点「切换到节点布局页微调」按钮，或直接打开合并后的 `MapGenConfigEditor.tscn` 的第六页。该页内嵌 MapLayoutEditor，负责拖节点/连线/插入层、跨变体复制粘贴、撤销重做、逐节点配解锁与强度/波次/倍率、关卡池测试、布局校验。原独立场景 `MapLayoutEditor.tscn` 仍保留，方便单独运行。保存后 `UnitLevelMap.tres` 自动更新。
+**手工拓扑编辑已移除**：`MapLayoutEditor` / `MapLayoutCanvas` 及 `MapLayoutDefault.tres` 变体资源全部删除，`UnitLevelMapEntry.layout` 字段与 `LevelManager.get_current_layout()` 已清理。拓扑只由策略 + seed 自动生成，不再有并行的人工数据源。
 
-**新建一条地图线**：复制 `MapGenConfigDefault.tres` → 改 `config_name` / `rules` / `weight_provider.salt` → 在 `UnitLevelMap.tres` 里新建一条 `UnitLevelMapEntry`，把新配置挂到 `gen_config`。生成器代码不用改。
+**多阵营差异化（推荐流程）**：
 
-**注意**：规则只补默认值——`MapLayoutNode` 上显式配的 `intensity` / `max_waves` / `reward_multiplier` / `reinforcement_count` 仍然优先，规则不会覆盖它们。想让某条规则完全生效，需要把对应布局节点的显式值清零。
+| 步骤 | 操作 |
+|---|---|
+| 1 | 顶部下拉选一份配置，或输入名字点「复制为新配置」派生一份。内联插槽（权重 / 种子 / 解析器）会深拷贝，改新配置不会污染原配置；外部规则与拓扑预设仍共享引用。 |
+| 2 | 「权重」页改类型 1-7 权重 → 写进当前配置。 |
+| 3 | 「规则」页改配额 / 曲线 → 填「另存规则名」并点「另存为新规则预设」，避免改到别的阵营共享的那份。 |
+| 4 | 「拓扑规则」页改三天骨架参数 → 填「另存策略名」并点「另存为新拓扑策略」。 |
+| 5 | 「插槽」页改配置名 / 种子 salt / 节点逻辑 → 点「保存配置」。 |
+| 6 | 同页「挂载阵营」选目标阵营 → 点「把当前配置挂到该阵营」，写入 `UnitLevelMap.tres` 对应 entry。 |
+| 7 | 进游戏切到该阵营，GM 命令 `mapgen` 验证——它取 `LevelManager.get_current_gen_config()`，即当前阵营的配置。 |
+
+**运行时链路**：`LevelManager._reload_all_levels()` 按 `GameState.current_faction` 选 `UnitLevelMapEntry` → `get_current_gen_config()` 返回该 entry 的 `gen_config` → `MapGenerator.generate_day()` 从中读取五个插槽（种子 / 拓扑策略 / 规则 / 节点逻辑 / 权重），阵营之间互不干扰。新增阵营只需在 `UnitLevelMap.tres` 建一条 entry 并挂一份配置，生成器代码不用改。

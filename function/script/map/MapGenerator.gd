@@ -19,18 +19,10 @@ const COMBAT_TYPES : Array = [
 # ============================================================
 static func generate_day(
 	day: int,
-	layout: MapLayout,
 	_level_list: Array[MapData] = [],
 	gen_config: MapGenConfig = null,
 	run_seed: int = 0
 ) -> MapLevelData:
-	if layout == null:
-		push_error("[MapGenerator] layout 为空")
-		return null
-	if not layout.has_day(day):
-		push_error("[MapGenerator] 布局缺少 day=%d" % day)
-		return null
-
 	# 全局 RNG 仍按原行为初始化，供非地图系统使用；地图本身只用局部 rng。
 	randomize()
 	var rng := RandomNumberGenerator.new()
@@ -38,8 +30,19 @@ static func generate_day(
 	if seed_provider == null:
 		seed_provider = MapSeedProvider.new()
 	rng.seed = seed_provider.get_day_seed(run_seed, day)
-	var day_layout: MapLayoutDay = layout.get_day(day, rng)
-	return _generate_from_layout(day, day_layout, gen_config, rng)
+
+	var rules: MapGenRules = gen_config.rules if gen_config != null else null
+	var policy: MapTopologyPolicy = gen_config.topology_policy if gen_config != null else null
+
+	# ★ L3：拓扑由策略按天自动生成，不再读手工变体。
+	if policy != null and policy.has_rule(day):
+		var rule: MapTopologyDayRule = policy.get_rule(day)
+		var topology_gen := MapTopologyGenerator.new()
+		var day_layout: MapLayoutDay = topology_gen.generate_for_day(day, rule, rng, rules)
+		return _generate_from_layout(day, day_layout, gen_config, rng, rule)
+
+	push_error("[MapGenerator] day=%d 没有拓扑策略（topology_policy）" % day)
+	return null
 
 
 # ============================================================
@@ -49,7 +52,8 @@ static func _generate_from_layout(
 	day: int,
 	day_layout: MapLayoutDay,
 	gen_config: MapGenConfig,
-	rng: RandomNumberGenerator
+	rng: RandomNumberGenerator,
+	day_rule: MapTopologyDayRule = null
 ) -> MapLevelData:
 	var data = MapLevelData.new()
 	data.day = day
@@ -120,7 +124,7 @@ static func _generate_from_layout(
 	_read_objective_from_scenes(nodes)
 
 	# ★ 把 layout 层的波次/增援写入 map_data（layout 显式值优先，rules 补默认）
-	_apply_wave_from_layout(nodes, day_layout, rng, rules)
+	_apply_wave_from_layout(nodes, day_layout, rng, rules, day_rule)
 
 	data.nodes = nodes
 	data.root_node = root
@@ -342,7 +346,7 @@ static func _peek_objective_type(scene: PackedScene) -> int:
 # ============================================================
 #  layout 波次 → MapData
 # ============================================================
-static func _apply_wave_from_layout(nodes: Array, day_layout: MapLayoutDay, rng: RandomNumberGenerator, rules: MapGenRules) -> void:
+static func _apply_wave_from_layout(nodes: Array, day_layout: MapLayoutDay, rng: RandomNumberGenerator, rules: MapGenRules, day_rule: MapTopologyDayRule = null) -> void:
 	if day_layout == null:
 		return
 	if nodes.size() != day_layout.nodes.size():
@@ -378,6 +382,10 @@ static func _apply_wave_from_layout(nodes: Array, day_layout: MapLayoutDay, rng:
 			map_node.map_data.intensity = clampi(layout_node.intensity, 0, 3)
 		elif rules != null:
 			map_node.map_data.intensity = rules.roll_intensity(map_node.layer, rng)
+
+		# ★ L3：BOSS 当天强度偏移（终局日拉高）
+		if map_node.node_type == MapNode.NodeType.BOSS and day_rule != null and day_rule.boss_intensity_bonus != 0:
+			map_node.map_data.intensity = clampi(map_node.map_data.intensity + day_rule.boss_intensity_bonus, 0, 3)
 
 		# 高收益倍率：显式值优先，否则走倍率池；倍率>1 且规则要求时必须带强度
 		var mult: float = 1.0

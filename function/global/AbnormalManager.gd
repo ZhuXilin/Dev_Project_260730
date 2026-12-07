@@ -2,17 +2,18 @@ class_name AbnormalManager
 extends RefCounted
 
 ## ============================================================
-##  AbnormalManager — 异常状态（v7.58：持续回合制）
+##  AbnormalManager — 异常状态（v7.61：持续回合制 + 动态绑定易伤）
 ## ============================================================
 ##  设计口径（2026-12-07 玩法调整）：
 ##   · 取消「层数」概念。灼烧/冻寒/中毒只有「剩余回合」，施加后持续 N 回合，
 ##     期间效果恒定；到期直接消失，不随回合临近递减。
-##   · 强度按原满层(3层)总量固定：
-##       易伤：灼烧/冻寒 +9%、中毒 +6%（冻寒 epic+ 再 +6%）
-##       DOT：灼烧/中毒 每回合 (2+Lv)×3（冻寒不跳伤害）
+##   · 强度：
+##       DOT：灼烧/中毒均每回合掉目标最大 HP ×5%；冻寒不跳伤害
 ##       消费：引爆 攻击×36%、融化 30%、降解 30%（随流派 Lv 每级 +2%）
 ##       降解回血：施加者最大 HP ×6%
 ##       冻寒移动：-2（封顶，不跳过行动）
+##   · 易伤是独立状态 StatusManager.VULNERABLE（受到伤害 ×1.5）：灼烧/冻寒施加时
+##     附带并动态绑定，中毒不加易伤。本模块不再提供内置易伤数值。
 ##   · 持续回合：灼烧/冻寒/中毒 3 回合；眩晕 1 回合。
 ##   · 重复施加 = 刷新满额回合，不叠加、不加速。
 ##   · 异常只在本场战斗有效，不写存档（挂在 Unit.abnormal_stacks）。
@@ -27,13 +28,7 @@ const ALL_TYPES : Array = [TYPE_BURN, TYPE_FROST, TYPE_POISON]
 const STATUS_DURATION : int = 3              # 三种异常统一 3 回合，重复施加刷新满额
 const QUALITY_ORDER : Array = ["common", "rare", "epic", "legendary"]
 
-## ---- 易伤：按满层总量固定，全队任何伤害来源都吃 ----
-const VULN_VALUE : Dictionary = {
-	TYPE_BURN: 0.09,    # 灼烧 +9%（原 3%×3 层）
-	TYPE_FROST: 0.09,   # 冻寒 +9%（原 3%×3 层）
-	TYPE_POISON: 0.06,  # 中毒 +6%（原 2%×3 层）
-}
-const FROST_VULN_EPIC_BONUS : float = 0.06   # 冻寒 epic+ 额外 +6%（原每层 +2%×3 层）
+## ---- 易伤：已独立为 StatusManager.VULNERABLE（×1.5），异常施加时附带 ----
 const FROST_MOVE_PENALTY : int = 2           # 冻寒移动 -2（满层值，不跳过行动）
 const THAW_SLOW_ROUNDS : int = 2             # 融雪 epic+：融化后目标减速 2 回合
 
@@ -47,16 +42,15 @@ const CONSUME_LEVEL_STEP : float = 0.02
 const BURN_HEAL_BAN_ROUNDS : int = 1         # 引爆 epic+：禁疗 1 回合
 const POISON_CONSUME_HEAL_RATIO : float = 0.06  # 降解回血：最大 HP ×6%（原每层 2%×3）
 
-## ---- DOT：固定每回合伤害（原 (2+Lv)×层数，满层 3）----
-const DOT_BASE : Dictionary = {TYPE_BURN: 6, TYPE_POISON: 6}  # 2×3
-const DOT_LEVEL_STEP : int = 3                                # Lv×3
+## ---- DOT：灼烧/中毒都按目标最大生命百分比（v7.61：灼烧改为 5%）----
+const DOT_MAX_HP_RATIO : Dictionary = {
+	TYPE_BURN: 0.05,    # 灼烧每回合掉目标最大生命 5%（并附带易伤）
+	TYPE_POISON: 0.05,  # 中毒每回合掉目标最大生命 5%（不加易伤）
+}
+const DOT_MIN : int = 1                         # DOT 保底 1 点
 
 ## ---- 原满层系数：供曾以「层数」做倍率的机制反应复用 ----
 const FULL_SCALE : int = 3
-
-## ---- 暴击流派收益者：对带异常目标额外攻击 ----
-const SACRIFICE_VULN_ATTACK_BONUS : float = 0.05
-
 
 ## 扫描单位所有防具词条，聚合出该单位的异常能力。
 ## 返回 {type: {
@@ -136,7 +130,8 @@ static func _quality_from_value(d: Dictionary, value: int) -> String:
 	return best
 
 
-## 攻击命中后，按施加端概率给目标挂异常。
+## 攻击命中后，按累积条给目标挂异常（v7.62：取消概率掷骰）。
+##   apply_chance 字段现作「每次命中的累积量」，满目标阈值才触发。
 static func apply_from_attack(attacker: Unit, defender: Unit) -> void:
 	if not is_instance_valid(attacker) or not is_instance_valid(defender):
 		return
@@ -145,15 +140,18 @@ static func apply_from_attack(attacker: Unit, defender: Unit) -> void:
 	var profile : Dictionary = get_profile(attacker)
 	for t in ALL_TYPES:
 		var e : Dictionary = profile.get(t, {})
-		var chance : int = int(e.get("apply_chance", 0))
-		if chance <= 0 or chance < randi() % 100:
+		var amount : int = int(e.get("apply_chance", 0))
+		if amount <= 0:
 			continue
+		var buid : String = _type_to_buildup_id(str(t))
+		if not StatusBuildupManager.add_buildup(defender, buid, amount, attacker):
+			continue
+		# 触发成功才走施加与机制反应
 		_apply_status(defender, t, attacker, int(e.get("level", 0)),
 				str(e.get("apply_quality", "common")))
-		# 机制反应条件移到 mechanic_reactions.json，由管理器统一判定。
 		if t == TYPE_BURN and defender.hit_points > 0:
 			MechanicReactionManager.trigger("burn_applied", attacker, defender)
-		# legendary 灼热之刃：施加时立即跳一次易伤（即时小额伤害）
+		# legendary 灼热之刃：触发时立即跳一次易伤（即时小额伤害）
 		if t == TYPE_BURN and str(e.get("apply_quality", "common")) == "legendary" \
 				and defender.hit_points > 0:
 			var pop : int = maxi(1, int(float(attacker.unit_stats.attack) * 0.15))
@@ -162,18 +160,29 @@ static func apply_from_attack(attacker: Unit, defender: Unit) -> void:
 				CombatManager._on_kill(attacker, defender)
 
 
-## 受击时按防守方「寒霜」概率给攻击方上冻寒（冰冻流派：挨打上冻寒）。
+## 受击时按防守方「寒霜」累积条给攻击方上冻寒（挨打累积）。
 static func apply_frost_on_hit(defender: Unit, attacker: Unit) -> void:
 	if not is_instance_valid(defender) or not is_instance_valid(attacker):
 		return
 	if defender.unit_stats.team_id == attacker.unit_stats.team_id:
 		return
 	var e : Dictionary = get_profile(defender).get(TYPE_FROST, {})
-	var chance : int = int(e.get("apply_chance", 0))
-	if chance <= 0 or chance < randi() % 100:
+	var amount : int = int(e.get("apply_chance", 0))
+	if amount <= 0:
+		return
+	if not StatusBuildupManager.add_buildup(attacker, StatusBuildupManager.TYPE_FROST, amount, defender):
 		return
 	_apply_status(attacker, TYPE_FROST, defender, int(e.get("level", 0)),
 			str(e.get("apply_quality", "common")))
+
+
+## 异常中文类型 → 累积条 id
+static func _type_to_buildup_id(t: String) -> String:
+	match t:
+		TYPE_BURN:  return StatusBuildupManager.TYPE_BURN
+		TYPE_FROST: return StatusBuildupManager.TYPE_FROST
+		TYPE_POISON: return StatusBuildupManager.TYPE_POISON
+	return ""
 
 
 ## 统一强制施加入口：不掷概率，刷新满额持续回合。
@@ -207,6 +216,15 @@ static func _apply_status(unit: Unit, type: String, source: Unit,
 		"level": maxi(0, level),
 		"quality": quality,
 	}
+	# ★ v7.61：灼烧/冻寒施加成功附带易伤（×1.5），动态绑定到该异常；
+	#   中毒不再附带易伤（保留纯 5% DOT + 降解消费）。
+	var bind_id : String = ""
+	match type:
+		TYPE_BURN:  bind_id = StatusManager.BURN
+		TYPE_FROST: bind_id = StatusManager.FROST
+		_:          bind_id = ""
+	if bind_id != "":
+		StatusManager.apply(unit, StatusManager.VULNERABLE, {"source_status": bind_id})
 	unit.refresh_abnormal_icons()
 
 
@@ -249,12 +267,10 @@ static func tick_dot(unit: Unit) -> void:
 		var e : Dictionary = unit.abnormal_stacks.get(t, {})
 		if e.is_empty():
 			continue
-		# 易伤层对所有伤害生效——DOT 也吃易伤
-		if DOT_BASE.has(t):
+		# DOT：灼烧/中毒均为目标最大生命 5%（恒定）；易伤只作用于主伤害公式，不叠加到 DOT。
+		if DOT_MAX_HP_RATIO.has(t):
 			var src : Unit = e.get("source", null) as Unit
-			var lvl : int = int(e.get("level", 0))
-			var per : int = int(DOT_BASE.get(t, 0)) + lvl * DOT_LEVEL_STEP
-			var dmg : int = maxi(1, int(float(per) * (1.0 + get_damage_taken_bonus(unit))))
+			var dmg : int = maxi(DOT_MIN, int(float(unit.unit_stats.max_hp) * float(DOT_MAX_HP_RATIO[t])))
 			SignalBus.request_damage_popup.emit(unit.global_position, dmg, false, false, false)
 			var dead : bool = unit.apply_damage(dmg)
 			if dead and is_instance_valid(src) and src.unit_stats.team_id != unit.unit_stats.team_id:
@@ -355,33 +371,6 @@ static func find_lowest_hp_ally(unit: Unit) -> Unit:
 			best_ratio = ratio
 			best = u
 	return best
-
-
-## 易伤（全队通用）：目标身上每种异常都让「所有伤害来源」多打一点。
-## 覆盖普攻、技能、DOT、反击、溅射——凡走 CombatManager 伤害公式的都吃。
-static func get_damage_taken_bonus(defender: Unit) -> float:
-	if not is_instance_valid(defender):
-		return 0.0
-	var total : float = 0.0
-	for t in ALL_TYPES:
-		if get_turns(defender, t) <= 0:
-			continue
-		var per : float = float(VULN_VALUE.get(t, 0.0))
-		if t == TYPE_FROST:
-			var e : Dictionary = defender.abnormal_stacks.get(t, {})
-			if str(e.get("quality", "common")) in ["epic", "legendary"]:
-				per += FROST_VULN_EPIC_BONUS
-		total += per
-	return total
-
-
-## 暴击流派收益者——目标带任意异常时，暴击流派单位对其攻击额外 +5%。
-static func get_sacrifice_abnormal_bonus(attacker: Unit, defender: Unit) -> float:
-	if not is_instance_valid(attacker) or not is_instance_valid(defender):
-		return 0.0
-	if BuildManager.get_effective_school_level(attacker, "暴击") <= 0:
-		return 0.0
-	return SACRIFICE_VULN_ATTACK_BONUS if has_any(defender) else 0.0
 
 
 ## 异常类型是否生效（三种异常均全场景生效）。

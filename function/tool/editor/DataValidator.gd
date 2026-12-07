@@ -40,7 +40,9 @@ const VALID_AFFIX_TYPES : Array = [
 	#   顶层 type 只用于 AffixManager 分组/去重，校验器白名单需同步收录。
 	"abnormal_burn_apply", "abnormal_burn_consume",
 	"abnormal_frost_apply", "abnormal_frost_consume",
-	"abnormal_poison_apply", "abnormal_poison_consume"
+	"abnormal_poison_apply", "abnormal_poison_consume",
+	# ★ v7.64：被赋予状态施加词条（防具 build 触发，改由 StatusBuildupManager 累积）
+	"vulnerable_apply", "stun_apply", "no_heal_apply", "slow_apply"
 ]
 const VALID_UNLOCK_TYPES : Array = ["unit", "relic", "aura", "route", "talent", "transform_branch"]
 const VALID_ACTION_TYPES : Array = [

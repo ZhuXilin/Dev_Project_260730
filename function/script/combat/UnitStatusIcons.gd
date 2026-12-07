@@ -10,38 +10,112 @@ extends Node2D
 ##   Unit.refresh_abnormal_icons 退化为纯转发，显示逻辑全在这一处。
 
 # ---- 布局常量 ----
-const ICON_SIZE : float = 6.0          # 每图标边长（与 8bit_soulfire_icon 一致 6×6）
+const ICON_SIZE : float = 6.0          # 每图标边长（与 status_soulfire_icon 一致 6×6）
 const ICON_GAP : float = 1.0           # 图标间距
 const ICON_TOP : float = 3.0           # 图标纵向偏移
 const ICON_RIGHT_ANCHOR : float = 3.0  # 最右侧图标（魂火）的左边缘 x
 const NUMBER_OFFSET_X : float = 6.0    # 倒数相对魂火图标左边缘的 x 偏移
 
-# ---- 颜色口径 ----
-const COLOR_SOULFIRE_READY : Color = Color(0.9098, 0.4902, 0.2667)  # #e87d44 就绪橙
-const COLOR_SOULFIRE_IDLE : Color = Color(1, 1, 1, 1)               # 未就绪白
-const COLOR_SHELL : Color = Color(0.35, 0.65, 1.0, 1.0)             # 护甲蓝
-const COLOR_POISON : Color = Color(0.45, 0.80, 0.30, 1.0)           # 中毒毒绿（与 UIConst 六流派一致）
-const COLOR_PALE : Color = Color(0.75, 0.75, 0.75, 1.0)             # 眩晕/隐藏/圣伤/蓄力 浅灰
-const COLOR_NUMBER : Color = Color(1, 1, 1, 1)                      # 倒数白
+# ---- 配置驱动（v7.62）----
+## 图标/颜色全部从 content/data/config/status_icons.json 读取，
+## 可在 GameDataEditor→数值编辑→状态图标 页手工编辑，保存后运行时刷新。
+const STATUS_ICONS_CONFIG_PATH : String = "res://content/data/config/status_icons.json"
 
-## 图标规格表：id -> {texture, color, order}
-##   order 越小越靠左；魂火固定最右（order=99），倒数紧贴其右。
-const ICON_SPECS : Dictionary = {
-	"stockpile": {"texture": "res://content/images/ui/element/8bit_stockpile_icon.png", "color": COLOR_PALE, "order": 0,
-		"hint": "蓄力斩"},
-	"hide":      {"texture": "res://content/images/ui/element/8bit_hide_icon.png",      "color": COLOR_PALE, "order": 1,
-		"hint": "隐藏"},
-	"sword":     {"texture": "res://content/images/ui/element/8bit_sword_icon.png",     "color": COLOR_PALE, "order": 2,
-		"hint": "圣伤"},
-	"dizz":      {"texture": "res://content/images/ui/element/8bit_dizz_icon.png",      "color": COLOR_PALE, "order": 3,
-		"hint": "眩晕"},
-	"shell":     {"texture": "res://content/images/ui/element/8bit_shell_icon.png",     "color": COLOR_SHELL, "order": 4,
-		"hint": "护甲"},
-	"poison":    {"texture": "res://content/images/ui/element/8bit_poison_icon.png",    "color": COLOR_POISON, "order": 5,
-		"hint": "中毒"},
-	"soulfire":  {"texture": "res://content/images/ui/element/8bit_soulfire_icon.png",  "color": COLOR_SOULFIRE_IDLE, "order": 99,
-		"hint": "魂火技能"},
-}
+static var _config_loaded : bool = false
+static var _colors : Dictionary = {}
+static var ICON_SPECS : Dictionary = {}
+static var ABNORMAL_TEXT_SPECS : Dictionary = {}
+
+static var COLOR_SOULFIRE_READY : Color = Color(0.9098, 0.4902, 0.2667)
+static var COLOR_SOULFIRE_IDLE : Color = Color(1, 1, 1, 1)
+static var COLOR_SHELL : Color = Color(0.35, 0.65, 1.0, 1.0)
+static var COLOR_POISON : Color = Color(0.45, 0.80, 0.30, 1.0)
+static var COLOR_PALE : Color = Color(0.75, 0.75, 0.75, 1.0)
+static var COLOR_NUMBER : Color = Color(1, 1, 1, 1)
+static var COLOR_CYAN : Color = Color(0.20, 0.85, 0.90, 1.0)
+static var COLOR_PURPLE : Color = Color(0.65, 0.40, 0.90, 1.0)
+static var COLOR_RED_BURN : Color = Color(0.95, 0.25, 0.20, 1.0)
+static var COLOR_FROST : Color = Color(0.45, 0.75, 0.95, 1.0)
+
+
+## 从 JSON 加载图标/颜色配置。每次 refresh 检查一次（开销极小），
+## 这样编辑器保存后无需重启即可生效。
+static func ensure_config_loaded() -> void:
+	if _config_loaded:
+		return
+	_config_loaded = true
+	if not FileAccess.file_exists(STATUS_ICONS_CONFIG_PATH):
+		push_warning("状态图标配置缺失：%s，使用代码内默认色" % STATUS_ICONS_CONFIG_PATH)
+		_fallback_specs()
+		return
+	var f : FileAccess = FileAccess.open(STATUS_ICONS_CONFIG_PATH, FileAccess.READ)
+	if f == null:
+		_fallback_specs()
+		return
+	var parsed : Variant = JSON.parse_string(f.get_as_text())
+	f.close()
+	if not (parsed is Dictionary):
+		_fallback_specs()
+		return
+	var cfg : Dictionary = parsed as Dictionary
+	var colors : Dictionary = cfg.get("colors", {})
+	_colors = colors
+	COLOR_SOULFIRE_READY = _color_of(colors, "soulfire_ready", COLOR_SOULFIRE_READY)
+	COLOR_SOULFIRE_IDLE = _color_of(colors, "soulfire_idle", COLOR_SOULFIRE_IDLE)
+	COLOR_SHELL = _color_of(colors, "shell", COLOR_SHELL)
+	COLOR_POISON = _color_of(colors, "poison", COLOR_POISON)
+	COLOR_PALE = _color_of(colors, "pale", COLOR_PALE)
+	COLOR_NUMBER = _color_of(colors, "number", COLOR_NUMBER)
+	COLOR_CYAN = _color_of(colors, "cyan", COLOR_CYAN)
+	COLOR_PURPLE = _color_of(colors, "purple", COLOR_PURPLE)
+	COLOR_RED_BURN = _color_of(colors, "burn_red", COLOR_RED_BURN)
+	COLOR_FROST = _color_of(colors, "frost_blue", COLOR_FROST)
+	# 图标规格：color 字段是颜色 key，转成 Color
+	var icons_raw : Dictionary = cfg.get("icons", {})
+	ICON_SPECS.clear()
+	for id in icons_raw.keys():
+		var spec : Dictionary = (icons_raw[id] as Dictionary).duplicate()
+		var ckey : String = str(spec.get("color", "pale"))
+		spec["color"] = _color_of(colors, ckey, COLOR_PALE)
+		ICON_SPECS[str(id)] = spec
+	if ICON_SPECS.is_empty():
+		_fallback_specs()
+	# 异常文字标记
+	var texts_raw : Dictionary = cfg.get("abnormal_texts", {})
+	ABNORMAL_TEXT_SPECS.clear()
+	for t in texts_raw.keys():
+		var td : Dictionary = texts_raw[t] as Dictionary
+		ABNORMAL_TEXT_SPECS[str(t)] = [str(td.get("text", "")), _color_of(colors, str(td.get("color", "pale")), COLOR_PALE)]
+	if ABNORMAL_TEXT_SPECS.is_empty():
+		ABNORMAL_TEXT_SPECS = {
+			"灼烧": ["焰", COLOR_RED_BURN], "冻寒": ["霜", Color(0.45, 0.75, 0.95)],
+			"易伤": ["伤", COLOR_RED_BURN],
+		}
+
+
+static func _color_of(colors: Dictionary, key: String, fallback: Color) -> Color:
+	var v : Variant = colors.get(key, null)
+	if v == null:
+		return fallback
+	return Color(str(v))
+
+
+static func _fallback_specs() -> void:
+	if not ICON_SPECS.is_empty():
+		return
+	ICON_SPECS = {
+		"stockpile": {"texture": "res://content/images/ui/statusicon/status_stockpile_icon.png", "color": COLOR_PALE, "order": 0, "hint": "蓄力斩"},
+		"hide": {"texture": "res://content/images/ui/statusicon/status_hide_icon.png", "color": COLOR_PALE, "order": 1, "hint": "隐藏"},
+		"dizz": {"texture": "res://content/images/ui/statusicon/status_dizz_icon.png", "color": COLOR_PALE, "order": 2, "hint": "眩晕"},
+		"shell": {"texture": "res://content/images/ui/statusicon/status_shell_icon.png", "color": COLOR_SHELL, "order": 3, "hint": "护甲"},
+		"slow": {"texture": "res://content/images/ui/statusicon/status_slow_icon.png", "color": COLOR_PALE, "order": 4, "hint": "减速"},
+		"frost": {"texture": "res://content/images/ui/statusicon/status_frost_icon.png", "color": COLOR_FROST, "order": 5, "hint": "冻寒"},
+		"poison": {"texture": "res://content/images/ui/statusicon/status_poison_icon.png", "color": COLOR_POISON, "order": 6, "hint": "中毒"},
+		"no_heal": {"texture": "res://content/images/ui/statusicon/status_unheal_icon.png", "color": COLOR_PURPLE, "order": 7, "hint": "禁疗"},
+		"vulnerable": {"texture": "res://content/images/ui/statusicon/status_unshell_icon.png", "color": COLOR_PALE, "order": 8, "hint": "易伤（受伤×1.5+减伤归零）"},
+		"burn": {"texture": "res://content/images/ui/statusicon/status_burn_icon.png", "color": COLOR_RED_BURN, "order": 9, "hint": "灼烧"},
+		"soulfire": {"texture": "res://content/images/ui/statusicon/status_soulfire_icon.png", "color": COLOR_SOULFIRE_IDLE, "order": 99, "hint": "魂火技能"},
+	}
 
 var _unit : Node2D = null
 var _built : bool = false               # 节点是否已创建（避免重复重建）
@@ -51,16 +125,13 @@ var _global_visible : bool = true       # Tab 开关（与血条同开关）
 var _soulfire_ready : bool = false
 var _soulfire_lack : int = 0
 
-## ★ v7.58：异常持续回合文字标记（灼烧焰N / 冻寒霜N，N=剩余回合）。
-##   type -> [文字, 颜色]。中毒走 ICON_SPECS 的绿色图标，不在这里。
-const ABNORMAL_TEXT_SPECS : Dictionary = {
-	"灼烧": ["焰", Color(0.95, 0.42, 0.18)],
-	"冻寒": ["霜", Color(0.45, 0.75, 0.95)],
-}
+## ★ v7.62：异常持续回合文字标记（焰N/霜N/伤N，N=剩余回合）已从 status_icons.json 读取。
+##   中毒走 ICON_SPECS 的绿色图标；易伤/减速是独立状态，读取路径不同，见 _refresh_abnormal_texts。
 var _abnormal_labels : Dictionary = {}  # type -> Label
 
 
 func _ready() -> void:
+	ensure_config_loaded()
 	_build_nodes()
 
 
@@ -121,8 +192,8 @@ func refresh(unit: Node2D, global_visible: bool = true) -> void:
 
 	var alive : bool = _is_alive(unit)
 	var is_player : bool = unit.unit_stats != null and unit.unit_stats.team_id == 0
-	# ★ v7.34：状态图标（眩晕/护盾/圣伤/隐藏/蓄力）敌我双方都要显示——
-	#   飞马俯冲眩晕敌方、敌方被上盾等，玩家都需要在头顶看到状态；
+	# ★ v7.34：状态图标（眩晕/护盾/易伤/隐藏/蓄力/减速/冻寒/中毒/灼烧）敌我双方都要显示——
+	#   敌方被上盾/眩晕等，玩家都需要在头顶看到状态；
 	#   只有魂火倒数（↯N）是我方专属（敌方不持有魂火）。
 	var base_show : bool = alive and global_visible
 
@@ -176,9 +247,13 @@ func _refresh_abnormal_texts(unit: Node2D, base_show: bool) -> void:
 		if lb == null or not is_instance_valid(lb):
 			continue
 		var turns : int = 0
-		var e : Variant = map.get(t, null)
-		if e is Dictionary:
-			turns = int((e as Dictionary).get("turns", 0))
+		if str(t) == "易伤":
+			# ★ v7.60：易伤是独立状态，剩余回合走统一查询（含动态绑定源取最长）
+			turns = StatusManager.value(unit, StatusManager.VULNERABLE)
+		else:
+			var e : Variant = map.get(t, null)
+			if e is Dictionary:
+				turns = int((e as Dictionary).get("turns", 0))
 		if turns <= 0 or not base_show:
 			lb.visible = false
 			continue
@@ -199,10 +274,17 @@ func _eval_condition(id: String, unit: Node2D) -> bool:
 			return int(unit.get("stun_rounds")) > 0
 		"hide":
 			return bool(unit.get("hide_ready"))
-		"sword":
-			return int(unit.get("holy_wound_rounds")) > 0
 		"stockpile":
 			return bool(unit.get("stockpile_ready"))
+		"slow":
+			return StatusManager.has(unit, StatusManager.SLOW)
+		"frost":
+			var fmap : Variant = unit.get("abnormal_stacks")
+			if fmap is Dictionary:
+				var fv : Variant = (fmap as Dictionary).get(AbnormalManager.TYPE_FROST, null)
+				if fv is Dictionary:
+					return int((fv as Dictionary).get("turns", 0)) > 0
+			return false
 		"poison":
 			# 中毒剩余回合 > 0 即显示；敌我单位共用同一套异常字典
 			var stacks_v : Variant = unit.get("abnormal_stacks")
@@ -210,6 +292,17 @@ func _eval_condition(id: String, unit: Node2D) -> bool:
 				var poison_v : Variant = (stacks_v as Dictionary).get(AbnormalManager.TYPE_POISON, null)
 				if poison_v is Dictionary:
 					return int((poison_v as Dictionary).get("turns", 0)) > 0
+			return false
+		"no_heal":
+			return StatusManager.has(unit, StatusManager.NO_HEAL)
+		"vulnerable":
+			return StatusManager.has(unit, StatusManager.VULNERABLE)
+		"burn":
+			var bmap : Variant = unit.get("abnormal_stacks")
+			if bmap is Dictionary:
+				var bv : Variant = (bmap as Dictionary).get(AbnormalManager.TYPE_BURN, null)
+				if bv is Dictionary:
+					return int((bv as Dictionary).get("turns", 0)) > 0
 			return false
 	return false
 

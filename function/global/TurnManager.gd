@@ -153,14 +153,15 @@ func start_turn(team: Team):
 				StatusManager.remove(u, StatusManager.NO_HEAL, {"decrement": 1})
 			if StatusManager.has(u, StatusManager.SLOW):
 				StatusManager.remove(u, StatusManager.SLOW, {"decrement": 1})
+			if StatusManager.has(u, StatusManager.VULNERABLE):
+				StatusManager.remove(u, StatusManager.VULNERABLE, {"decrement": 1})
 			# 守护自身减伤 2 回合递减
 			if u.guard_self_dr_rounds > 0:
 				u.guard_self_dr_rounds -= 1
 				if u.guard_self_dr_rounds <= 0:
 					u.guard_self_dr = 0.0
-			# ★ v7.24：状态递减统一走 CombatStatus（眩晕/圣伤/隐藏/蓄力）
+			# ★ v7.63：状态递减统一走 CombatStatus（眩晕/隐藏/蓄力）；圣伤已并入易伤，易伤回合在上方递减。
 			CombatStatus.tick_stun(u)
-			CombatStatus.tick_holy_wound(u)
 			CombatStatus.refresh_idle_states(u)
 
 	if team == Team.ENEMY and current_turn_team == Team.PLAYER:

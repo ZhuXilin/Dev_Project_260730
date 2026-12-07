@@ -261,8 +261,8 @@ func calculate_reduction(defender, is_magic: bool, current_hp: int = -1, opts: D
 
 	var total : float = clampf(armor_bonus + affix_bonus + low_hp_bonus + buff_bonus \
 		+ guard_self_bonus + soulfire_bonus + terrain_bonus - shred, 0.0, REDUCTION_CAP)
-	# ★ v7.22：圣者【圣伤】——目标下回合所有减伤失效（物理/魔法都归零）
-	if StatusManager.has(defender, StatusManager.HOLY_WOUND):
+	# ★ v7.63：原圣伤已并入【易伤】——目标处于易伤时所有减伤归零（物理/魔法都归零）
+	if StatusManager.has(defender, StatusManager.VULNERABLE):
 		total = 0.0
 	return {
 		"armor": armor_bonus, "affix": affix_bonus, "low_hp": low_hp_bonus,
@@ -296,7 +296,14 @@ func _calc_penetration(attacker: Unit, is_magic: bool) -> float:
 
 	var temp_pen : float = attacker.temp_magic_penetration if is_magic else attacker.temp_physical_penetration
 
-	return affix_pen + temp_pen
+	# ★ v7.64：转职被动提供固定穿透（破甲 pass_crush→物穿 / 咒穿 pass_silence→魔穿）
+	var passive_pen : float = 0.0
+	var pen_talent : String = "pass_silence" if is_magic else "pass_crush"
+	var pen_key : String = "magic_penetration" if is_magic else "physical_penetration"
+	if TalentManager.has_passive(attacker, pen_talent):
+		passive_pen = float(TalentManager.get_passive_params(attacker, pen_talent).get(pen_key, 0.0))
+
+	return affix_pen + temp_pen + passive_pen
 
 
 func calculate_damage(attacker: Unit, defender: Unit, is_normal_attack: bool = true) -> int:
@@ -344,8 +351,10 @@ func calculate_damage(attacker: Unit, defender: Unit, is_normal_attack: bool = t
 			var sm : float = float(TalentManager.get_passive_params(attacker, "pass_stockpile").get("stockpile_multiplier", 1.5))
 			total_attack *= sm
 
-	var damage_raw : float = total_attack * (1.0 - effective_reduction)
-	var floor_raw : float = total_attack * MIN_DAMAGE_FLOOR
+	# ★ v7.59：易伤独立状态——受到伤害 ×1.5（可与其他状态叠加）
+	var vuln_mult : float = StatusManager.VULNERABLE_MULT if StatusManager.has(defender, StatusManager.VULNERABLE) else 1.0
+	var damage_raw : float = total_attack * (1.0 - effective_reduction) * vuln_mult
+	var floor_raw : float = total_attack * MIN_DAMAGE_FLOOR * vuln_mult
 	var damage : int = max(1, int(max(damage_raw, floor_raw)))
 	return damage
 
@@ -367,7 +376,9 @@ func _calculate_damage_ignore_defense(attacker: Unit, defender: Unit, _apply_hea
 	var total_attack : float = base_attack + atk_bonus
 	for slot in attacker.armor_slots:
 		if slot: total_attack += float(slot.get_affix_value("attack_flat"))
-	return max(1, int(total_attack))
+	# ★ v7.59：易伤独立状态——无视防御路径同样吃 ×1.5
+	var vuln_mult : float = StatusManager.VULNERABLE_MULT if StatusManager.has(defender, StatusManager.VULNERABLE) else 1.0
+	return max(1, int(total_attack * vuln_mult))
 
 
 ## ★ v7.17：暴击率只来自【遗物/防具词条 crit_chance】——
@@ -691,7 +702,7 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 				if e and e.unit_stats.team_id != attacker.unit_stats.team_id and e.hit_points > 0:
 					e.taunt_by = attacker
 					e.taunt_rounds_left = taunt_rounds
-		# ★ v7.24：技能状态效果——眩晕(俯冲)、护甲(砥石)，统一走 CombatStatus
+		# ★ v7.64：技能自生效果——护甲(砥石/俯冲)。眩晕施加已从技能移除，改由防具 build 词条触发。
 		var sep : Dictionary = active_skill_data.effect_params
 		var stun : int = int(sep.get("stun_rounds", 0))
 		if stun > 0 and _is_alive(defender):
@@ -708,26 +719,10 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 		CombatHeal.apply(attacker, int(damage * pct))
 		TalentManager.reset_talent(attacker, "lifesteal")
 
-	# ★ v7.22：【击溃】——普攻25%几率使敌方受击单位眩晕一回合（仅普攻）
-	#   v7.32：剑士狂战士已删除；斧手狂战士（axeman_berserker）恢复挂载本词条，仅此分支使用。
-	if not has_skill and _is_alive(defender) and TalentManager.has_passive(attacker, "pass_crush"):
-		var cp : Dictionary = TalentManager.get_passive_params(attacker, "pass_crush")
-		if randf() < float(cp.get("crush_chance", 0.25)):
-			var cst : int = int(cp.get("stun_rounds", 1))
-			StatusManager.apply(defender, StatusManager.STUN, {"rounds": cst})
-			SignalBus.request_hint_override.emit("击溃 · %s 眩晕 %d 回合" % [defender.unit_stats.display_name, cst], 0.9)
-
-	# ★ v7.24：圣者【圣伤】——被攻击的敌方下回合所有减伤失效（头顶剑图标）
-	if _is_alive(defender) and TalentManager.has_passive(attacker, "pass_holy_wound"):
-		var hw : int = int(TalentManager.get_passive_params(attacker, "pass_holy_wound").get("holy_wound_rounds", 1))
-		StatusManager.apply(defender, StatusManager.HOLY_WOUND, {"rounds": hw})
-
-	# ★ v7.25：咒术师【寂静】——被攻击的敌方单位下回合进入眩晕、再下回合解除（100%触发，2 回合）
-	#   眩晕图标由 UnitStatusIcons 统一显示（8bit_dizz_icon.png）
-	if _is_alive(defender) and TalentManager.has_passive(attacker, "pass_silence"):
-		var sr : int = int(TalentManager.get_passive_params(attacker, "pass_silence").get("silence_stun_rounds", 2))
-		StatusManager.apply(defender, StatusManager.STUN, {"rounds": sr})
-		SignalBus.request_hint_override.emit("寂静 · %s 眩晕 %d 回合" % [defender.unit_stats.display_name, sr], 0.9)
+	# ★ v7.64：三个旧「施加状态」转职词条已改为纯数值被动——不再给敌人挂状态。
+	#   pass_holy_wound→圣疗(治疗强化)、pass_crush→破甲(物穿)、pass_silence→咒穿(魔穿)。
+	#   数值分别在 get_expected_heal_amount / _calc_penetration 读取；
+	#   易伤/眩晕等「被赋予状态」统一由防具 build 施加词条或累积条触发。
 
 	# ★ v7.22：灰烬吐息者【灰烬火焰】——攻击过的格子下回合还有伤害（内部检查被动）
 	drop_ash_flame_tile(attacker, defender, damage)
@@ -1258,22 +1253,10 @@ func _apply_burst_trait_effects(attacker: Unit, defender: Unit, _base_damage: in
 			if not is_instance_valid(u) or u.unit_stats.team_id != attacker.unit_stats.team_id:
 				continue
 			for _i in range(cleanse):
-				# ★ v7.57：净化统一走 StatusManager.remove，不再直接改状态字段。
-				#   优先清灼烧/冻寒/中毒（全清），再清禁疗/减速（各 -1 回合）。
-				var abn_ids : Array = [StatusManager.BURN, StatusManager.FROST, StatusManager.POISON]
-				var cleared : bool = false
-				for sid in abn_ids:
-					if StatusManager.has(u, str(sid)):
-						StatusManager.remove(u, str(sid), {"all": true})
-						cleared = true
-						break
-				if not cleared and StatusManager.has(u, StatusManager.NO_HEAL):
-					StatusManager.remove(u, StatusManager.NO_HEAL, {"decrement": 1})
-					cleared = true
-				if not cleared and StatusManager.has(u, StatusManager.SLOW):
-					StatusManager.remove(u, StatusManager.SLOW, {"decrement": 1})
-					break
-		SignalBus.request_hint_override.emit("净化 · 全队清除 %d 项负面" % cleanse, 1.0)
+				# ★ v7.62：净化只清白名单（眩晕/易伤/禁疗/出血·眩晕·死亡枯萎累积）；
+				#   灼烧/中毒/冻寒的持续掉血与减速不受影响（烙印型效果）。
+				StatusManager.purge(u)
+		SignalBus.request_hint_override.emit("净化 · 全队清除负面状态", 1.0)
 	var burn_stacks : int = int(cfg.get("burn_stacks", 0))
 	if burn_stacks > 0 and is_instance_valid(defender) and defender.hit_points > 0:
 		StatusManager.apply(defender, StatusManager.BURN, {
@@ -1305,16 +1288,8 @@ func _apply_burst_trait_effects(attacker: Unit, defender: Unit, _base_damage: in
 		# ★ v7.07：爆发专属 shield_reduction_cap 已删，统一用 CombatManager.REDUCTION_CAP。
 		attacker.buff_damage_reduction = minf(attacker.buff_damage_reduction + dr, REDUCTION_CAP)
 	# 6) 击退已在 execute_attack 开头记入 pending_kb，统一在所有攻击段打完后执行（见收尾段）。
-	# 7) ★ v6.72h-P0：飞马爆发眩晕（stun_rounds）
-	var bstun : int = int(cfg.get("stun_rounds", 0))
-	if bstun > 0 and is_instance_valid(defender) and defender.hit_points > 0:
-		StatusManager.apply(defender, StatusManager.STUN, {"rounds": bstun})
-		SignalBus.request_hint_override.emit("眩晕 · %s 跳过 %d 回合" % [defender.unit_stats.unit_name, bstun], 0.9)
-	# 8) ★ v6.72h-P0：弓手爆发破甲（armor_break）——给目标挂破甲 debuff
-	if bool(cfg.get("armor_break", false)) and is_instance_valid(defender) and defender.hit_points > 0:
-		var shred_cap : float = 0.5
-		defender.buff_defense_shred = minf(defender.buff_defense_shred + 0.3, shred_cap)
-		SignalBus.request_hint_override.emit("破甲 · %s 减防 30%%" % defender.unit_stats.unit_name, 0.9)
+	# 7) ★ v7.64：爆发给目标挂 debuff（旧眩晕 stun_rounds / 旧破甲 armor_break）已移除——
+	#   被赋予状态统一走防具 build 词条/累积条；撞墙眩晕仍由 GridPushManager 处理。
 	# ★ v6.80：爆发身份的伤害型特效（引爆/灰烬地块/多段突进）已移除，仅保留非伤害特效。
 
 	# 12) 击杀再动已在 execute_attack 击杀结算前预置（见 burst_trait 读取处），此处不再写 meta。
@@ -1434,6 +1409,24 @@ func _apply_aoe(attacker: Unit, center: Unit, base_damage: int, percent: float, 
 
 ## ★ v6.63：trigger_abnormal 控制异常施加/消费——只有普攻/技能主伤害触发；
 ##   溅射 / AOE / 追击 / 反击只算附加伤害，不触发异常（体系的统一出口约束）。
+## ★ v7.64：防具 build 施加词条统一入口——把「被赋予状态」从职业/技能解绑。
+##   四个词条的聚合值作为每次命中累积量，走 StatusBuildupManager 满阈值触发。
+static func _apply_status_affixes(attacker: Unit, defender: Unit) -> void:
+	if not is_instance_valid(attacker) or not is_instance_valid(defender):
+		return
+	var mapping : Dictionary = {
+		"vulnerable_apply": StatusBuildupManager.TYPE_VULNERABLE,
+		"stun_apply": StatusBuildupManager.TYPE_STUN,
+		"no_heal_apply": StatusBuildupManager.TYPE_NO_HEAL,
+		"slow_apply": StatusBuildupManager.TYPE_SLOW,
+	}
+	for affix_type : String in mapping.keys():
+		var amount : int = int(attacker.get_scaled_affix_value(affix_type))
+		if amount <= 0:
+			continue
+		StatusBuildupManager.add_buildup(defender, str(mapping[affix_type]), amount, attacker)
+
+
 func _apply_damage_with_effects(defender: Unit, damage: int, attacker: Unit, is_crit: bool = false, trigger_abnormal: bool = true, show_popup: bool = true) -> bool:
 	# ★ v7.24：护甲免疫一次物理受击（统一走 CombatStatus）
 	# ★ v7.34：消耗成功时补一条文字提示，避免"图标没了但不知道发生了什么"的困惑；
@@ -1536,10 +1529,17 @@ func _apply_damage_with_effects(defender: Unit, damage: int, attacker: Unit, is_
 			defeated = true
 			if not _try_revive(defender):
 				return true
-		# 施加端：按概率给目标施加异常（放在消费之后，避免刚上的异常被自己立刻引爆吃掉）
+		# 施加端：按累积条给目标施加异常（放在消费之后，避免刚上的异常被自己立刻引爆吃掉）
 		AbnormalManager.apply_from_attack(attacker, defender)
-		# 受击端：冰冻流「寒霜」按概率给攻击方上冻寒
+		# 受击端：冰冻流「寒霜」按累积条给攻击方上冻寒
 		AbnormalManager.apply_frost_on_hit(defender, attacker)
+		# ★ v7.62：出血/眩晕/死亡枯萎累积（由技能/敌人配置 status_apply_on_hit 提供）
+		for buid : String in attacker.status_apply_on_hit.keys():
+			StatusBuildupManager.add_buildup(defender, buid,
+				int(attacker.status_apply_on_hit[buid]), attacker)
+		# ★ v7.64：被赋予状态改由防具 build 触发——读取四个施加词条的聚合量累积。
+		#   词条值经 get_scaled_affix_value 按属性缩放，满目标阈值才施加对应状态。
+		_apply_status_affixes(attacker, defender)
 
 	if BossMechanicManager and BossMechanicManager.has_method("process_damage_phase"):
 		var phase_result: Dictionary = BossMechanicManager.process_damage_phase(defender, attacker, damage, old_hp)
@@ -1986,6 +1986,9 @@ func get_expected_heal_amount(attacker: Unit, defender: Unit) -> int:
 	var heal_affix_bonus : float = 0.0
 	for slot in attacker.armor_slots:
 		if slot: heal_affix_bonus += slot.get_affix_value_float("heal_boost")
+	# ★ v7.64：圣疗 pass_holy_wound 提供固定治疗强化（原圣伤已改为纯数值被动）
+	if TalentManager.has_passive(attacker, "pass_holy_wound"):
+		heal_affix_bonus += float(TalentManager.get_passive_params(attacker, "pass_holy_wound").get("heal_boost", 0.0))
 	total_heal = int(total_heal * (1.0 + heal_affix_bonus))
 
 	if TalentManager.is_talent_ready(attacker, "heal_boost"):

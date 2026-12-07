@@ -38,8 +38,21 @@ var shell_guard : bool = false
 var stockpile_ready : bool = false
 var hide_ready : bool = false
 var attacked_this_round : bool = false
-## ★ v7.22：圣伤——被修女圣者攻击的敌方，下回合所有减伤失效
-var holy_wound_rounds : int = 0
+## ★ v7.63：易伤——受到伤害 ×1.5 + 目标所有减伤归零（原圣伤已并入），可与其他状态叠加。
+##   vulnerable_rounds      : 独立易伤的剩余回合（无源时自己倒数，默认 3）。
+##   vulnerable_sources     : 绑定的源状态 id 列表（如 burn/frost/poison/slow）；
+##                            源在则易伤在、源消失则易伤自动失效，多源取最长剩余回合。
+var vulnerable_rounds : int = 0
+var vulnerable_sources : Array = []
+## ★ v7.61：减速与易伤同为「基础机制」，支持动态绑定。
+##   abnormal_slow_rounds : 独立减速剩余回合；slow_sources : 绑定的源状态 id 列表。
+var slow_sources : Array = []
+## ★ v7.62：累积条系统——每次命中累加 buildup，满阈值触发状态。
+##   key = 累积类型 id（burn/frost/poison/bleed/stun/death_blight），value = 当前累积值。
+##   （睡眠已并入眩晕，不再有独立 sleep 状态）
+var status_buildup : Dictionary = {}
+## 命中时给目标累加的累积量 {buildup_id: amount}，由技能/敌人配置写入。
+var status_apply_on_hit : Dictionary = {}
 var movement_after_attack : bool = false
 var previous_flip_h : bool = false
 
@@ -211,7 +224,7 @@ func refresh_abnormal_icons() -> void:
 
 
 ## ★ v7.23：头顶图标统一刷新——委托给 UnitStatusIcons 模块。
-##   魂火倒数、护甲/眩晕/隐藏/圣伤/蓄力图标的显隐、颜色、排列全由模块管理。
+##   魂火倒数、护甲/眩晕/隐藏/易伤/蓄力图标的显隐、颜色、排列全由模块管理。
 func refresh_burst_ready_icon() -> void:
 	if status_icons != null and is_instance_valid(status_icons):
 		status_icons.refresh(self, _burst_icon_visible)
@@ -1185,6 +1198,11 @@ func reset_combat_buffs():
 	abnormal_stacks.clear()
 	no_heal_rounds = 0
 	abnormal_slow_rounds = 0
+	vulnerable_rounds = 0
+	vulnerable_sources.clear()
+	slow_sources.clear()
+	status_buildup.clear()
+	status_apply_on_hit.clear()
 	abnormal_free_detonate_used = false
 	stun_rounds = 0
 	refresh_abnormal_icons()

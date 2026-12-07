@@ -21,8 +21,7 @@ class_name StatusManager
 
 # ---- 状态 id 常量（规则表与调用方统一用这些 id） ----
 const SHELL : String = "shell"              # 护甲（免疫一次物理）
-const STUN : String = "stun"                # 眩晕（跳过行动）
-const HOLY_WOUND : String = "holy_wound"    # 圣伤（减伤失效）
+const STUN : String = "stun"                # 眩晕（跳过行动；技能/累积触发共用）
 const HIDE : String = "hide"                # 隐藏（敌方 AI 不可见）
 const STOCKPILE : String = "stockpile"      # 蓄力（上回合未攻击）
 const BURN : String = "burn"                # 灼烧
@@ -30,6 +29,7 @@ const FROST : String = "frost"              # 冻寒
 const POISON : String = "poison"            # 中毒
 const NO_HEAL : String = "no_heal"          # 禁疗
 const SLOW : String = "slow"                # 减速
+const VULNERABLE : String = "vulnerable"    # 易伤（受到伤害 ×1.5 + 目标所有减伤归零，含原圣伤）
 
 ## 状态定义：id -> {field, category, display, permanent}
 ##   field      : 落地字段（异常类走 abnormal_stacks 的 turns 剩余回合，字段名为空）
@@ -38,7 +38,6 @@ const SLOW : String = "slow"                # 减速
 const STATUS_DEFS : Dictionary = {
 	SHELL:      {"field": "shell_guard",        "category": "buff",   "permanent": true},
 	STUN:       {"field": "stun_rounds",        "category": "debuff", "permanent": false},
-	HOLY_WOUND: {"field": "holy_wound_rounds",  "category": "debuff", "permanent": false},
 	HIDE:       {"field": "hide_ready",         "category": "buff",   "permanent": true},
 	STOCKPILE:  {"field": "stockpile_ready",    "category": "buff",   "permanent": true},
 	BURN:       {"field": "",                   "category": "debuff", "permanent": false},
@@ -46,7 +45,13 @@ const STATUS_DEFS : Dictionary = {
 	POISON:     {"field": "",                   "category": "debuff", "permanent": false},
 	NO_HEAL:    {"field": "no_heal_rounds",     "category": "debuff", "permanent": false},
 	SLOW:       {"field": "abnormal_slow_rounds", "category": "debuff", "permanent": false},
+	VULNERABLE: {"field": "vulnerable_rounds",  "category": "debuff", "permanent": false},
 }
+
+## 易伤倍率：独立于异常的伤害放大，接入 CombatManager 主伤害公式。
+const VULNERABLE_MULT : float = 1.5
+## 独立易伤（无绑定源）默认持续 3 回合；被状态触发时则跟随该状态的剩余回合。
+const VULNERABLE_DEFAULT_ROUNDS : int = 3
 
 ## 互斥表：施加 key 时若目标已有 conflicts 中的任一状态，按 mode 处理。
 ##   mode = "block"（拒绝本次施加，默认）| "replace"（清掉旧状态再施加）
@@ -66,6 +71,31 @@ const INTERACTIONS : Array = [
 	{"apply": BURN, "with": FROST, "reaction": "steam_burst"},
 ]
 
+## ★ v7.62：净化白名单——只有这些状态/累积可被「净化」清除。
+##   灼烧/中毒/冻寒造成的持续掉血与减速属于「烙印型」效果，净化不清除。
+const PURGEABLE_STATUSES : Array = [STUN, VULNERABLE, NO_HEAL]
+const PURGEABLE_BUILDUPS : Array = [
+	StatusBuildupManager.TYPE_BLEED, StatusBuildupManager.TYPE_STUN,
+	StatusBuildupManager.TYPE_DEATH_BLIGHT, StatusBuildupManager.TYPE_VULNERABLE,
+	StatusBuildupManager.TYPE_NO_HEAL,
+]
+
+## 统一净化入口：只清白名单状态与累积，不碰 DOT/减速。
+static func purge(unit) -> int:
+	if not _valid(unit):
+		return 0
+	var n : int = 0
+	for sid in PURGEABLE_STATUSES:
+		if has(unit, str(sid)):
+			remove(unit, str(sid), {"all": true})
+			n += 1
+	for bid in PURGEABLE_BUILDUPS:
+		if StatusBuildupManager.get_buildup(unit, str(bid)) > 0:
+			StatusBuildupManager.clear_buildup(unit, str(bid))
+			n += 1
+	return n
+
+
 ## 异常 id 与 AbnormalManager 类型名的映射
 const ABNORMAL_ID_TO_TYPE : Dictionary = {
 	BURN: "灼烧",
@@ -81,7 +111,8 @@ const ABNORMAL_ID_TO_TYPE : Dictionary = {
 ## 施加状态。
 ##   unit   : 目标
 ##   id     : STATUS_DEFS 中的状态 id
-##   params : {rounds:int, source:Unit, stacks:int, quality:String, show_hint:bool}
+##   params : {rounds:int, source:Unit, source_status:String, quality:String, show_hint:bool}
+##            source_status 仅易伤用：绑定到该状态 id，易伤随其生效/消失，多源取最长。
 ## 返回：是否实际施加成功
 static func apply(unit, id: String, params: Dictionary = {}) -> bool:
 	if not STATUS_DEFS.has(id) or not _valid(unit):
@@ -100,9 +131,6 @@ static func apply(unit, id: String, params: Dictionary = {}) -> bool:
 		STUN:
 			if rounds <= 0: return false
 			CombatStatus.apply_stun(unit, rounds, show_hint)
-		HOLY_WOUND:
-			if rounds <= 0: return false
-			CombatStatus.apply_holy_wound(unit, rounds, show_hint)
 		HIDE, STOCKPILE:
 			# 隐藏/蓄力由 CombatStatus.refresh_idle_states 按“本回合未攻击”统一刷新，
 			# 不接受外部直接施加，避免两套写入路径。
@@ -116,8 +144,27 @@ static func apply(unit, id: String, params: Dictionary = {}) -> bool:
 			unit.no_heal_rounds = maxi(int(unit.no_heal_rounds), rounds)
 			_refresh(unit)
 		SLOW:
-			if rounds <= 0: return false
-			unit.abnormal_slow_rounds = maxi(int(unit.abnormal_slow_rounds), rounds)
+			# v7.61 动态绑定：同易伤——给了 source_status 就挂源上（自身不倒数），
+			# 否则独立减速，默认走传入回合（融化 epic+ 传 2）。
+			var slow_bind : String = str(params.get("source_status", ""))
+			if slow_bind != "" and slow_bind != SLOW and STATUS_DEFS.has(slow_bind):
+				if not unit.slow_sources.has(slow_bind):
+					unit.slow_sources.append(slow_bind)
+			else:
+				if rounds <= 0: return false
+				unit.abnormal_slow_rounds = maxi(int(unit.abnormal_slow_rounds), rounds)
+			_refresh(unit)
+		VULNERABLE:
+			# v7.63 合并圣伤：本状态同时承担「受伤 ×1.5」与「目标所有减伤归零」。
+			# v7.60 动态绑定：给了 source_status 就挂到该源上（不设独立回合），
+			# 否则是独立易伤，走自己的默认 3 回合倒计时（圣者被动传入的 rounds 优先）。
+			var bind_id : String = str(params.get("source_status", ""))
+			if bind_id != "" and bind_id != VULNERABLE and STATUS_DEFS.has(bind_id):
+				if not unit.vulnerable_sources.has(bind_id):
+					unit.vulnerable_sources.append(bind_id)
+			else:
+				var vr : int = rounds if rounds > 0 else VULNERABLE_DEFAULT_ROUNDS
+				unit.vulnerable_rounds = maxi(int(unit.vulnerable_rounds), vr)
 			_refresh(unit)
 		_:
 			return false
@@ -133,7 +180,7 @@ static func remove(unit, id: String, params: Dictionary = {}) -> bool:
 		return false
 	var before : bool = has(unit, id)
 	var dec : int = maxi(0, int(params.get("decrement", 0)))
-	if dec > 0 and (id == NO_HEAL or id == SLOW or id == STUN or id == HOLY_WOUND):
+	if dec > 0 and (id == NO_HEAL or id == SLOW or id == STUN or id == VULNERABLE):
 		var field : String = str(STATUS_DEFS[id].get("field", ""))
 		var cur : int = int(unit.get(field))
 		var next_v : int = maxi(0, cur - dec)
@@ -147,8 +194,6 @@ static func remove(unit, id: String, params: Dictionary = {}) -> bool:
 			unit.stun_rounds = 0
 			unit.can_act_this_turn = true
 			unit.set_gray(false)
-		HOLY_WOUND:
-			unit.holy_wound_rounds = 0
 		HIDE:
 			unit.hide_ready = false
 		STOCKPILE:
@@ -161,6 +206,10 @@ static func remove(unit, id: String, params: Dictionary = {}) -> bool:
 			unit.no_heal_rounds = 0
 		SLOW:
 			unit.abnormal_slow_rounds = 0
+			unit.slow_sources.clear()
+		VULNERABLE:
+			unit.vulnerable_rounds = 0
+			unit.vulnerable_sources.clear()
 		_:
 			return false
 	_refresh(unit)
@@ -174,13 +223,26 @@ static func has(unit, id: String) -> bool:
 	match id:
 		SHELL:      return CombatStatus.has_shield(unit)
 		STUN:       return CombatStatus.is_stunned(unit)
-		HOLY_WOUND: return CombatStatus.has_holy_wound(unit)
 		HIDE:       return CombatStatus.is_hidden(unit)
 		STOCKPILE:  return CombatStatus.is_stockpiled(unit)
 		BURN, FROST, POISON:
 			return AbnormalManager.get_turns(unit, str(ABNORMAL_ID_TO_TYPE[id])) > 0
 		NO_HEAL:    return int(unit.no_heal_rounds) > 0
-		SLOW:       return int(unit.abnormal_slow_rounds) > 0
+		SLOW:
+			if int(unit.abnormal_slow_rounds) > 0:
+				return true
+			for src in unit.slow_sources:
+				if has(unit, str(src)):
+					return true
+			return false
+		VULNERABLE:
+			if int(unit.vulnerable_rounds) > 0:
+				return true
+			# 任一绑定源仍生效 → 易伤生效；源消失则自动失效（无需主动清理）
+			for src in unit.vulnerable_sources:
+				if has(unit, str(src)):
+					return true
+			return false
 		_:          return false
 
 
@@ -190,9 +252,17 @@ static func value(unit, id: String) -> int:
 		return 0
 	match id:
 		STUN:       return int(unit.stun_rounds)
-		HOLY_WOUND: return int(unit.holy_wound_rounds)
 		NO_HEAL:    return int(unit.no_heal_rounds)
-		SLOW:       return int(unit.abnormal_slow_rounds)
+		SLOW:
+			var slow_best : int = int(unit.abnormal_slow_rounds)
+			for src in unit.slow_sources:
+				slow_best = maxi(slow_best, value(unit, str(src)))
+			return slow_best
+		VULNERABLE:
+			var best : int = int(unit.vulnerable_rounds)
+			for src in unit.vulnerable_sources:
+				best = maxi(best, value(unit, str(src)))
+			return best
 		BURN, FROST, POISON:
 			return AbnormalManager.get_turns(unit, str(ABNORMAL_ID_TO_TYPE[id]))
 		SHELL, HIDE, STOCKPILE:

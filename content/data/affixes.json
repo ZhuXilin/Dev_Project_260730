@@ -1,572 +1,648 @@
 {
   "affix_crit_chance": {
-	"id": "affix_crit_chance",
-	"name": "锐眼",
-	"description": "暴击率 +{v}%（随力量放大）",
-	"type": "crit_chance",
-	"min_quality": "common",
-	"tags": [
+    "id": "affix_crit_chance",
+    "name": "锐眼",
+    "description": "暴击率 +{v}%（随力量放大）",
+    "type": "crit_chance",
+    "min_quality": "common",
+    "tags": [
       "暴击"
-	],
-	"school": "暴击",
-	"attr": "strength",
-	"scale_by_attr": true,
-	"quality_values": {
-	  "common": 3,
-	  "rare": 5,
-	  "epic": 6,
-	  "legendary": 8
-	}
+    ],
+    "school": "暴击",
+    "attr": "strength",
+    "scale_by_attr": true,
+    "quality_values": {
+      "common": 3,
+      "rare": 5,
+      "epic": 6,
+      "legendary": 8
+    }
   },
   "affix_crit_damage": {
-	"id": "affix_crit_damage",
-	"name": "残暴",
-	"description": "暴击伤害 +{v}%（随力量放大）",
-	"type": "crit_damage",
-	"min_quality": "rare",
-	"tags": [
+    "id": "affix_crit_damage",
+    "name": "残暴",
+    "description": "暴击伤害 +{v}%（随力量放大）",
+    "type": "crit_damage",
+    "min_quality": "rare",
+    "tags": [
       "暴击"
-	],
-	"school": "暴击",
-	"attr": "strength",
-	"scale_by_attr": true,
-	"quality_values": {
-	  "common": 10,
-	  "rare": 15,
-	  "epic": 20,
-	  "legendary": 25
-	}
+    ],
+    "school": "暴击",
+    "attr": "strength",
+    "scale_by_attr": true,
+    "quality_values": {
+      "common": 10,
+      "rare": 15,
+      "epic": 20,
+      "legendary": 25
+    }
   },
   "affix_attack": {
-	"id": "affix_attack",
-	"name": "锋锐",
-	"description": "攻击 +{v}（随力量放大）",
-	"type": "attack_flat",
-	"min_quality": "common",
-	"tags": [
+    "id": "affix_attack",
+    "name": "锋锐",
+    "description": "攻击 +{v}（随力量放大）",
+    "type": "attack_flat",
+    "min_quality": "common",
+    "tags": [
       "暴击"
-	],
-	"school": "暴击",
-	"attr": "strength",
-	"scale_by_attr": true,
-	"quality_values": {
-	  "common": 1,
-	  "rare": 2,
-	  "epic": 2,
-	  "legendary": 3
-	}
+    ],
+    "school": "暴击",
+    "attr": "strength",
+    "scale_by_attr": true,
+    "quality_values": {
+      "common": 1,
+      "rare": 2,
+      "epic": 2,
+      "legendary": 3
+    }
   },
   "affix_pierce_physical": {
-	"id": "affix_pierce_physical",
-	"name": "破甲",
-	"description": "物理穿透 +{v}%（随力量放大）",
-	"type": "physical_penetration",
-	"min_quality": "epic",
-	"tags": [
+    "id": "affix_pierce_physical",
+    "name": "破甲",
+    "description": "物理穿透 +{v}%（随力量放大）",
+    "type": "physical_penetration",
+    "min_quality": "epic",
+    "tags": [
       "暴击"
-	],
-	"school": "暴击",
-	"attr": "strength",
-	"scale_by_attr": true,
-	"quality_values": {
-	  "common": 5,
-	  "rare": 7,
-	  "epic": 8,
-	  "legendary": 10
-	}
+    ],
+    "school": "暴击",
+    "attr": "strength",
+    "scale_by_attr": true,
+    "quality_values": {
+      "common": 5,
+      "rare": 7,
+      "epic": 8,
+      "legendary": 10
+    }
   },
   "affix_lifesteal": {
-	"id": "affix_lifesteal",
-	"name": "嗜血",
-	"description": "吸血 +{v}%（随信仰放大）",
-	"type": "lifesteal",
-	"min_quality": "common",
-	"tags": [
+    "id": "affix_lifesteal",
+    "name": "嗜血",
+    "description": "吸血 +{v}%（随信仰放大）",
+    "type": "lifesteal",
+    "min_quality": "common",
+    "tags": [
       "吸血"
-	],
-	"school": "吸血",
-	"attr": "faith",
-	"scale_by_attr": true,
-	"quality_values": {
-	  "common": 5,
-	  "rare": 8,
-	  "epic": 12,
-	  "legendary": 15
-	}
+    ],
+    "school": "吸血",
+    "attr": "faith",
+    "scale_by_attr": true,
+    "quality_values": {
+      "common": 5,
+      "rare": 8,
+      "epic": 12,
+      "legendary": 15
+    }
   },
   "affix_heal_boost": {
-	"id": "affix_heal_boost",
-	"name": "恩泽",
-	"description": "治疗量 +{v}%（随信仰放大）",
-	"type": "heal_boost",
-	"min_quality": "rare",
-	"tags": [
+    "id": "affix_heal_boost",
+    "name": "恩泽",
+    "description": "治疗量 +{v}%（随信仰放大）",
+    "type": "heal_boost",
+    "min_quality": "rare",
+    "tags": [
       "吸血"
-	],
-	"school": "吸血",
-	"attr": "faith",
-	"scale_by_attr": true,
-	"quality_values": {
-	  "common": 15,
-	  "rare": 20,
-	  "epic": 25,
-	  "legendary": 30
-	}
+    ],
+    "school": "吸血",
+    "attr": "faith",
+    "scale_by_attr": true,
+    "quality_values": {
+      "common": 15,
+      "rare": 20,
+      "epic": 25,
+      "legendary": 30
+    }
   },
   "affix_turn_regen": {
-	"id": "affix_turn_regen",
-	"name": "点滴",
-	"description": "每回合回复 {v}% 最大 HP（随信仰放大）",
-	"type": "turn_regen",
-	"min_quality": "common",
-	"tags": [
+    "id": "affix_turn_regen",
+    "name": "点滴",
+    "description": "每回合回复 {v}% 最大 HP（随信仰放大）",
+    "type": "turn_regen",
+    "min_quality": "common",
+    "tags": [
       "吸血"
-	],
-	"school": "吸血",
-	"attr": "faith",
-	"scale_by_attr": true,
-	"quality_values": {
-	  "common": 1,
-	  "rare": 3,
-	  "epic": 4,
-	  "legendary": 6
-	}
+    ],
+    "school": "吸血",
+    "attr": "faith",
+    "scale_by_attr": true,
+    "quality_values": {
+      "common": 1,
+      "rare": 3,
+      "epic": 4,
+      "legendary": 6
+    }
   },
   "affix_hp_flat": {
-	"id": "affix_hp_flat",
-	"name": "余温",
-	"description": "最大 HP +{v}（随信仰放大）",
-	"type": "hp_flat",
-	"min_quality": "common",
-	"tags": [
+    "id": "affix_hp_flat",
+    "name": "余温",
+    "description": "最大 HP +{v}（随信仰放大）",
+    "type": "hp_flat",
+    "min_quality": "common",
+    "tags": [
       "吸血"
-	],
-	"school": "吸血",
-	"attr": "faith",
-	"scale_by_attr": true,
-	"quality_values": {
-	  "common": 3,
-	  "rare": 5,
-	  "epic": 6,
-	  "legendary": 8
-	}
+    ],
+    "school": "吸血",
+    "attr": "faith",
+    "scale_by_attr": true,
+    "quality_values": {
+      "common": 3,
+      "rare": 5,
+      "epic": 6,
+      "legendary": 8
+    }
   },
   "affix_frost_apply": {
-	"id": "affix_frost_apply",
-	"name": "寒霜",
-	"description": "攻击施加冻寒（随智力放大）",
-	"type": "abnormal_frost_apply",
-	"value_min": 25,
-	"value_max": 25,
-	"min_quality": "common",
-	"tags": [
+    "id": "affix_frost_apply",
+    "name": "寒霜",
+    "description": "攻击施加冻寒（随智力放大）",
+    "type": "abnormal_frost_apply",
+    "value_min": 25,
+    "value_max": 25,
+    "min_quality": "common",
+    "tags": [
       "冰冻"
-	],
-	"school": "冰冻",
-	"attr": "intelligence",
-	"scale_by_attr": true,
-	"abnormal": {
-	  "type": "冻寒",
-	  "role": "apply",
-	  "school": "冰冻"
-	},
-	"quality_values": {
-	  "common": 25,
-	  "rare": 35,
-	  "epic": 45,
-	  "legendary": 55
-	}
+    ],
+    "school": "冰冻",
+    "attr": "intelligence",
+    "scale_by_attr": true,
+    "abnormal": {
+      "type": "冻寒",
+      "role": "apply",
+      "school": "冰冻"
+    },
+    "quality_values": {
+      "common": 25,
+      "rare": 35,
+      "epic": 45,
+      "legendary": 55
+    }
   },
   "affix_frost_consume": {
-	"id": "affix_frost_consume",
-	"name": "碎冰",
-	"description": "消费冻寒造成大量伤害（随智力放大）",
-	"type": "abnormal_frost_consume",
-	"value_min": 25,
-	"value_max": 25,
-	"min_quality": "rare",
-	"tags": [
+    "id": "affix_frost_consume",
+    "name": "碎冰",
+    "description": "消费冻寒造成大量伤害（随智力放大）",
+    "type": "abnormal_frost_consume",
+    "value_min": 25,
+    "value_max": 25,
+    "min_quality": "rare",
+    "tags": [
       "冰冻"
-	],
-	"school": "冰冻",
-	"attr": "intelligence",
-	"scale_by_attr": true,
-	"abnormal": {
-	  "type": "冻寒",
-	  "role": "consume",
-	  "school": "冰冻"
-	},
-	"quality_values": {
-	  "common": 25,
-	  "rare": 50,
-	  "epic": 75,
-	  "legendary": 100
-	}
+    ],
+    "school": "冰冻",
+    "attr": "intelligence",
+    "scale_by_attr": true,
+    "abnormal": {
+      "type": "冻寒",
+      "role": "consume",
+      "school": "冰冻"
+    },
+    "quality_values": {
+      "common": 25,
+      "rare": 50,
+      "epic": 75,
+      "legendary": 100
+    }
   },
   "affix_burn_apply": {
-	"id": "affix_burn_apply",
-	"name": "灼热之刃",
-	"description": "攻击施加灼烧（随智力放大）",
-	"type": "abnormal_burn_apply",
-	"value_min": 25,
-	"value_max": 25,
-	"min_quality": "common",
-	"tags": [
+    "id": "affix_burn_apply",
+    "name": "灼热之刃",
+    "description": "攻击施加灼烧（随智力放大）",
+    "type": "abnormal_burn_apply",
+    "value_min": 25,
+    "value_max": 25,
+    "min_quality": "common",
+    "tags": [
       "灼烧"
-	],
-	"school": "灼烧",
-	"attr": "intelligence",
-	"scale_by_attr": true,
-	"abnormal": {
-	  "type": "灼烧",
-	  "role": "apply",
-	  "school": "灼烧"
-	},
-	"quality_values": {
-	  "common": 25,
-	  "rare": 35,
-	  "epic": 45,
-	  "legendary": 55
-	}
+    ],
+    "school": "灼烧",
+    "attr": "intelligence",
+    "scale_by_attr": true,
+    "abnormal": {
+      "type": "灼烧",
+      "role": "apply",
+      "school": "灼烧"
+    },
+    "quality_values": {
+      "common": 25,
+      "rare": 35,
+      "epic": 45,
+      "legendary": 55
+    }
   },
   "affix_burn_consume": {
-	"id": "affix_burn_consume",
-	"name": "引爆专精",
-	"description": "消费灼烧造成大量伤害（随智力放大）",
-	"type": "abnormal_burn_consume",
-	"value_min": 25,
-	"value_max": 25,
-	"min_quality": "rare",
-	"tags": [
+    "id": "affix_burn_consume",
+    "name": "引爆专精",
+    "description": "消费灼烧造成大量伤害（随智力放大）",
+    "type": "abnormal_burn_consume",
+    "value_min": 25,
+    "value_max": 25,
+    "min_quality": "rare",
+    "tags": [
       "灼烧"
-	],
-	"school": "灼烧",
-	"attr": "intelligence",
-	"scale_by_attr": true,
-	"abnormal": {
-	  "type": "灼烧",
-	  "role": "consume",
-	  "school": "灼烧"
-	},
-	"quality_values": {
-	  "common": 25,
-	  "rare": 50,
-	  "epic": 75,
-	  "legendary": 100
-	}
+    ],
+    "school": "灼烧",
+    "attr": "intelligence",
+    "scale_by_attr": true,
+    "abnormal": {
+      "type": "灼烧",
+      "role": "consume",
+      "school": "灼烧"
+    },
+    "quality_values": {
+      "common": 25,
+      "rare": 50,
+      "epic": 75,
+      "legendary": 100
+    }
   },
   "affix_poison_apply": {
-	"id": "affix_poison_apply",
-	"name": "淬毒",
-	"description": "攻击施加中毒（随信仰放大）",
-	"type": "abnormal_poison_apply",
-	"value_min": 25,
-	"value_max": 25,
-	"min_quality": "common",
-	"tags": [
+    "id": "affix_poison_apply",
+    "name": "淬毒",
+    "description": "攻击施加中毒（随信仰放大）",
+    "type": "abnormal_poison_apply",
+    "value_min": 25,
+    "value_max": 25,
+    "min_quality": "common",
+    "tags": [
       "中毒"
-	],
-	"school": "中毒",
-	"attr": "faith",
-	"scale_by_attr": true,
-	"abnormal": {
-	  "type": "中毒",
-	  "role": "apply",
-	  "school": "中毒"
-	},
-	"quality_values": {
-	  "common": 25,
-	  "rare": 35,
-	  "epic": 45,
-	  "legendary": 55
-	}
+    ],
+    "school": "中毒",
+    "attr": "faith",
+    "scale_by_attr": true,
+    "abnormal": {
+      "type": "中毒",
+      "role": "apply",
+      "school": "中毒"
+    },
+    "quality_values": {
+      "common": 25,
+      "rare": 35,
+      "epic": 45,
+      "legendary": 55
+    }
   },
   "affix_poison_consume": {
-	"id": "affix_poison_consume",
-	"name": "降解",
-	"description": "消费中毒造成大量伤害并回血（随信仰放大）",
-	"type": "abnormal_poison_consume",
-	"value_min": 25,
-	"value_max": 25,
-	"min_quality": "rare",
-	"tags": [
+    "id": "affix_poison_consume",
+    "name": "降解",
+    "description": "消费中毒造成大量伤害并回血（随信仰放大）",
+    "type": "abnormal_poison_consume",
+    "value_min": 25,
+    "value_max": 25,
+    "min_quality": "rare",
+    "tags": [
       "中毒"
-	],
-	"school": "中毒",
-	"attr": "faith",
-	"scale_by_attr": true,
-	"abnormal": {
-	  "type": "中毒",
-	  "role": "consume",
-	  "school": "中毒"
-	},
-	"quality_values": {
-	  "common": 25,
-	  "rare": 50,
-	  "epic": 75,
-	  "legendary": 100
-	}
+    ],
+    "school": "中毒",
+    "attr": "faith",
+    "scale_by_attr": true,
+    "abnormal": {
+      "type": "中毒",
+      "role": "consume",
+      "school": "中毒"
+    },
+    "quality_values": {
+      "common": 25,
+      "rare": 50,
+      "epic": 75,
+      "legendary": 100
+    }
   },
   "affix_defense_flat": {
-	"id": "affix_defense_flat",
-	"name": "护体",
-	"description": "防御 +{v}（随力量放大）",
-	"type": "defense_flat",
-	"min_quality": "common",
-	"tags": [
+    "id": "affix_defense_flat",
+    "name": "护体",
+    "description": "防御 +{v}（随力量放大）",
+    "type": "defense_flat",
+    "min_quality": "common",
+    "tags": [
       "守护"
-	],
-	"school": "守护",
-	"attr": "strength",
-	"scale_by_attr": true,
-	"quality_values": {
-	  "common": 1,
-	  "rare": 2,
-	  "epic": 3,
-	  "legendary": 4
-	}
+    ],
+    "school": "守护",
+    "attr": "strength",
+    "scale_by_attr": true,
+    "quality_values": {
+      "common": 1,
+      "rare": 2,
+      "epic": 3,
+      "legendary": 4
+    }
   },
   "affix_anti_crit": {
-	"id": "affix_anti_crit",
-	"name": "抗暴",
-	"description": "受到暴击伤害 -{v}%（随力量放大）",
-	"type": "anti_crit",
-	"min_quality": "common",
-	"tags": [
+    "id": "affix_anti_crit",
+    "name": "抗暴",
+    "description": "受到暴击伤害 -{v}%（随力量放大）",
+    "type": "anti_crit",
+    "min_quality": "common",
+    "tags": [
       "守护"
-	],
-	"school": "守护",
-	"attr": "strength",
-	"scale_by_attr": true,
-	"quality_values": {
-	  "common": 20,
-	  "rare": 27,
-	  "epic": 33,
-	  "legendary": 40
-	}
+    ],
+    "school": "守护",
+    "attr": "strength",
+    "scale_by_attr": true,
+    "quality_values": {
+      "common": 20,
+      "rare": 27,
+      "epic": 33,
+      "legendary": 40
+    }
   },
   "affix_start_shield": {
-	"id": "affix_start_shield",
-	"name": "护盾",
-	"description": "战斗开始获得 {v} 点护盾（随力量放大）",
-	"type": "start_shield",
-	"min_quality": "epic",
-	"tags": [
+    "id": "affix_start_shield",
+    "name": "护盾",
+    "description": "战斗开始获得 {v} 点护盾（随力量放大）",
+    "type": "start_shield",
+    "min_quality": "epic",
+    "tags": [
       "守护"
-	],
-	"school": "守护",
-	"attr": "strength",
-	"scale_by_attr": true,
-	"quality_values": {
-	  "common": 2,
-	  "rare": 3,
-	  "epic": 4,
-	  "legendary": 5
-	}
+    ],
+    "school": "守护",
+    "attr": "strength",
+    "scale_by_attr": true,
+    "quality_values": {
+      "common": 2,
+      "rare": 3,
+      "epic": 4,
+      "legendary": 5
+    }
   },
   "affix_counter": {
-	"id": "affix_counter",
-	"name": "反击",
-	"description": "反击伤害 +{v}%",
-	"type": "counter",
-	"min_quality": "epic",
-	"tags": [
+    "id": "affix_counter",
+    "name": "反击",
+    "description": "反击伤害 +{v}%",
+    "type": "counter",
+    "min_quality": "epic",
+    "tags": [
       "暴击"
-	],
-	"school": "暴击",
-	"quality_values": {
-	  "common": 15,
-	  "rare": 23,
-	  "epic": 32,
-	  "legendary": 40
-	}
+    ],
+    "school": "暴击",
+    "quality_values": {
+      "common": 15,
+      "rare": 23,
+      "epic": 32,
+      "legendary": 40
+    }
   },
   "affix_flame_damage": {
-	"id": "affix_flame_damage",
-	"name": "焚身",
-	"description": "对敌造成额外 {v} 火焰伤害（随智力放大）",
-	"type": "flame_damage",
-	"min_quality": "common",
-	"tags": [
+    "id": "affix_flame_damage",
+    "name": "焚身",
+    "description": "对敌造成额外 {v} 火焰伤害（随智力放大）",
+    "type": "flame_damage",
+    "min_quality": "common",
+    "tags": [
       "灼烧"
-	],
-	"school": "灼烧",
-	"attr": "intelligence",
-	"scale_by_attr": true,
-	"quality_values": {
-	  "common": 2,
-	  "rare": 3,
-	  "epic": 4,
-	  "legendary": 5
-	}
+    ],
+    "school": "灼烧",
+    "attr": "intelligence",
+    "scale_by_attr": true,
+    "quality_values": {
+      "common": 2,
+      "rare": 3,
+      "epic": 4,
+      "legendary": 5
+    }
   },
   "affix_pierce_magic": {
-	"id": "affix_pierce_magic",
-	"name": "奥术穿透",
-	"description": "魔法穿透 +{v}%",
-	"type": "magic_penetration",
-	"min_quality": "epic",
-	"tags": [
+    "id": "affix_pierce_magic",
+    "name": "奥术穿透",
+    "description": "魔法穿透 +{v}%",
+    "type": "magic_penetration",
+    "min_quality": "epic",
+    "tags": [
       "冰冻"
-	],
-	"school": "冰冻",
-	"quality_values": {
-	  "common": 5,
-	  "rare": 7,
-	  "epic": 8,
-	  "legendary": 10
-	}
+    ],
+    "school": "冰冻",
+    "quality_values": {
+      "common": 5,
+      "rare": 7,
+      "epic": 8,
+      "legendary": 10
+    }
   },
   "affix_move": {
-	"id": "affix_move",
-	"name": "疾行",
-	"description": "移动力 +{v}",
-	"type": "move_flat",
-	"min_quality": "common",
-	"tags": [
+    "id": "affix_move",
+    "name": "疾行",
+    "description": "移动力 +{v}",
+    "type": "move_flat",
+    "min_quality": "common",
+    "tags": [
       "冰冻"
-	],
-	"school": "冰冻",
-	"quality_values": {
-	  "common": 1,
-	  "rare": 1,
-	  "epic": 1,
-	  "legendary": 1
-	}
+    ],
+    "school": "冰冻",
+    "quality_values": {
+      "common": 1,
+      "rare": 1,
+      "epic": 1,
+      "legendary": 1
+    }
   },
   "affix_soul_fire_gain": {
-	"id": "affix_soul_fire_gain",
-	"name": "魂火涌动",
-	"description": "击杀回魂火 +{v}",
-	"type": "soul_fire_gain",
-	"min_quality": "legendary",
-	"tags": [
+    "id": "affix_soul_fire_gain",
+    "name": "魂火涌动",
+    "description": "击杀回魂火 +{v}",
+    "type": "soul_fire_gain",
+    "min_quality": "legendary",
+    "tags": [
       "暴击"
-	],
-	"school": "暴击",
-	"quality_values": {
-	  "common": 1,
-	  "rare": 1,
-	  "epic": 1,
-	  "legendary": 1
-	}
+    ],
+    "school": "暴击",
+    "quality_values": {
+      "common": 1,
+      "rare": 1,
+      "epic": 1,
+      "legendary": 1
+    }
   },
   "affix_guard_defense": {
-	"id": "affix_guard_defense",
-	"name": "铁壁",
-	"description": "自身防御 +{v}（随力量放大）",
-	"type": "defense_flat",
-	"min_quality": "common",
-	"tags": [
+    "id": "affix_guard_defense",
+    "name": "铁壁",
+    "description": "自身防御 +{v}（随力量放大）",
+    "type": "defense_flat",
+    "min_quality": "common",
+    "tags": [
       "守护"
-	],
-	"school": "守护",
-	"attr": "strength",
-	"scale_by_attr": true,
-	"quality_values": {
-	  "common": 2,
-	  "rare": 3,
-	  "epic": 4,
-	  "legendary": 5
-	}
+    ],
+    "school": "守护",
+    "attr": "strength",
+    "scale_by_attr": true,
+    "quality_values": {
+      "common": 2,
+      "rare": 3,
+      "epic": 4,
+      "legendary": 5
+    }
   },
   "affix_guard_regen": {
-	"id": "affix_guard_regen",
-	"name": "回春",
-	"description": "每回合回复 {v}% 最大 HP（随力量放大）",
-	"type": "turn_regen",
-	"min_quality": "rare",
-	"tags": [
+    "id": "affix_guard_regen",
+    "name": "回春",
+    "description": "每回合回复 {v}% 最大 HP（随力量放大）",
+    "type": "turn_regen",
+    "min_quality": "rare",
+    "tags": [
       "守护"
-	],
-	"school": "守护",
-	"attr": "strength",
-	"scale_by_attr": true,
-	"quality_values": {
-	  "common": 2,
-	  "rare": 3,
-	  "epic": 5,
-	  "legendary": 6
-	}
+    ],
+    "school": "守护",
+    "attr": "strength",
+    "scale_by_attr": true,
+    "quality_values": {
+      "common": 2,
+      "rare": 3,
+      "epic": 5,
+      "legendary": 6
+    }
   },
   "affix_crit_guard": {
-	"id": "affix_crit_guard",
-	"name": "锋芒",
-	"description": "暴击伤害 +{v}%（随力量放大）",
-	"type": "crit_damage",
-	"min_quality": "common",
-	"tags": [
+    "id": "affix_crit_guard",
+    "name": "锋芒",
+    "description": "暴击伤害 +{v}%（随力量放大）",
+    "type": "crit_damage",
+    "min_quality": "common",
+    "tags": [
       "暴击"
-	],
-	"school": "暴击",
-	"attr": "strength",
-	"scale_by_attr": true,
-	"quality_values": {
-	  "common": 10,
-	  "rare": 15,
-	  "epic": 20,
-	  "legendary": 25
-	},
-	"fixed_effect": true
+    ],
+    "school": "暴击",
+    "attr": "strength",
+    "scale_by_attr": true,
+    "quality_values": {
+      "common": 10,
+      "rare": 15,
+      "epic": 20,
+      "legendary": 25
+    },
+    "fixed_effect": true
   },
   "affix_burn_thorns": {
-	"id": "affix_burn_thorns",
-	"name": "燃甲",
-	"description": "对敌造成额外 {v} 火焰伤害（随智力放大）",
-	"type": "flame_damage",
-	"min_quality": "common",
-	"tags": [
+    "id": "affix_burn_thorns",
+    "name": "燃甲",
+    "description": "对敌造成额外 {v} 火焰伤害（随智力放大）",
+    "type": "flame_damage",
+    "min_quality": "common",
+    "tags": [
       "灼烧"
-	],
-	"school": "灼烧",
-	"attr": "intelligence",
-	"scale_by_attr": true,
-	"quality_values": {
-	  "common": 2,
-	  "rare": 3,
-	  "epic": 4,
-	  "legendary": 5
-	},
-	"fixed_effect": true
+    ],
+    "school": "灼烧",
+    "attr": "intelligence",
+    "scale_by_attr": true,
+    "quality_values": {
+      "common": 2,
+      "rare": 3,
+      "epic": 4,
+      "legendary": 5
+    },
+    "fixed_effect": true
   },
   "affix_poison_drain": {
-	"id": "affix_poison_drain",
-	"name": "蚀骨",
-	"description": "吸血 +{v}%（随信仰放大）",
-	"type": "lifesteal",
-	"min_quality": "common",
-	"tags": [
+    "id": "affix_poison_drain",
+    "name": "蚀骨",
+    "description": "吸血 +{v}%（随信仰放大）",
+    "type": "lifesteal",
+    "min_quality": "common",
+    "tags": [
       "中毒"
-	],
-	"school": "中毒",
-	"attr": "faith",
-	"scale_by_attr": true,
-	"quality_values": {
-	  "common": 5,
-	  "rare": 10,
-	  "epic": 15,
-	  "legendary": 20
-	},
-	"fixed_effect": true
+    ],
+    "school": "中毒",
+    "attr": "faith",
+    "scale_by_attr": true,
+    "quality_values": {
+      "common": 5,
+      "rare": 10,
+      "epic": 15,
+      "legendary": 20
+    },
+    "fixed_effect": true
   },
   "affix_poison_nova": {
-	"id": "affix_poison_nova",
-	"name": "毒爆",
-	"description": "中毒伤害加深 +{v}%（随信仰放大）",
-	"type": "poison_damage",
-	"min_quality": "legendary",
-	"tags": [
+    "id": "affix_poison_nova",
+    "name": "毒爆",
+    "description": "中毒伤害加深 +{v}%（随信仰放大）",
+    "type": "poison_damage",
+    "min_quality": "legendary",
+    "tags": [
       "中毒"
-	],
-	"school": "中毒",
-	"attr": "faith",
-	"scale_by_attr": true,
-	"quality_values": {
-	  "common": 20,
-	  "rare": 30,
-	  "epic": 40,
-	  "legendary": 50
-	},
-	"fixed_effect": true
+    ],
+    "school": "中毒",
+    "attr": "faith",
+    "scale_by_attr": true,
+    "quality_values": {
+      "common": 20,
+      "rare": 30,
+      "epic": 40,
+      "legendary": 50
+    },
+    "fixed_effect": true
+  },
+  "affix_vulnerable_apply": {
+    "id": "affix_vulnerable_apply",
+    "name": "破绽",
+    "description": "攻击累积施加易伤（随信仰放大）",
+    "type": "vulnerable_apply",
+    "value_min": 25,
+    "value_max": 25,
+    "min_quality": "common",
+    "tags": [],
+    "school": "信仰",
+    "attr": "faith",
+    "scale_by_attr": true,
+    "quality_values": {
+      "common": 25,
+      "rare": 35,
+      "epic": 45,
+      "legendary": 55
+    }
+  },
+  "affix_stun_apply": {
+    "id": "affix_stun_apply",
+    "name": "震击",
+    "description": "攻击累积施加眩晕（随力量放大）",
+    "type": "stun_apply",
+    "value_min": 25,
+    "value_max": 25,
+    "min_quality": "common",
+    "tags": [],
+    "school": "力量",
+    "attr": "strength",
+    "scale_by_attr": true,
+    "quality_values": {
+      "common": 25,
+      "rare": 35,
+      "epic": 45,
+      "legendary": 55
+    }
+  },
+  "affix_no_heal_apply": {
+    "id": "affix_no_heal_apply",
+    "name": "封脉",
+    "description": "攻击累积施加禁疗（随信仰放大）",
+    "type": "no_heal_apply",
+    "value_min": 25,
+    "value_max": 25,
+    "min_quality": "common",
+    "tags": [],
+    "school": "信仰",
+    "attr": "faith",
+    "scale_by_attr": true,
+    "quality_values": {
+      "common": 25,
+      "rare": 35,
+      "epic": 45,
+      "legendary": 55
+    }
+  },
+  "affix_slow_apply": {
+    "id": "affix_slow_apply",
+    "name": "凝滞",
+    "description": "攻击累积施加减速（随智力放大）",
+    "type": "slow_apply",
+    "value_min": 25,
+    "value_max": 25,
+    "min_quality": "common",
+    "tags": [],
+    "school": "智力",
+    "attr": "intelligence",
+    "scale_by_attr": true,
+    "quality_values": {
+      "common": 25,
+      "rare": 35,
+      "epic": 45,
+      "legendary": 55
+    }
   }
 }

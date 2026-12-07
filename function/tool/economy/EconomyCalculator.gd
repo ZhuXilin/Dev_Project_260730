@@ -50,17 +50,18 @@ func _ready():
 
 func _scan_layouts():
 	_layouts.clear()
-	if not DirAccess.dir_exists_absolute(LAYOUT_DIR): return
-	var dir := DirAccess.open(LAYOUT_DIR)
+	# ★ L3：不再扫描手工 MapLayout 变体，改为扫描 MapGenConfig（策略驱动生成）。
+	if not DirAccess.dir_exists_absolute(CONFIG_DIR): return
+	var dir := DirAccess.open(CONFIG_DIR)
 	if dir == null: return
 	dir.list_dir_begin()
 	var fname := dir.get_next()
 	while fname != "":
-		if not dir.current_is_dir() and fname.ends_with(".tres"):
-			var path : String = LAYOUT_DIR + fname
+		if not dir.current_is_dir() and fname.begins_with("MapGenConfig") and fname.ends_with(".tres"):
+			var path : String = CONFIG_DIR + fname
 			var res = load(path)
-			if res is MapLayout:
-				_layouts.append({"name": fname, "path": path, "resource": res})
+			if res is MapGenConfig and (res as MapGenConfig).topology_policy != null:
+				_layouts.append({"name": fname, "path": path, "config": res})
 		fname = dir.get_next()
 	dir.list_dir_end()
 	_layouts.sort_custom(func(a, b): return a["name"] < b["name"])
@@ -70,24 +71,23 @@ func _scan_layouts():
 		_selected_layout_indices = [0]
 
 
-func _count_layout_nodes(layout : MapLayout) -> Dictionary:
+## 用固定 seed 从拓扑策略生成三天样本，统计节点类型分布。
+func _count_layout_nodes(gen_config : MapGenConfig) -> Dictionary:
 	var result : Dictionary = {}
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261207
+	var gen := MapTopologyGenerator.new()
 	for day in [1, 2, 3]:
-		var variants : Array = []
-		match day:
-			1: variants = layout.day1_variants
-			2: variants = layout.day2_variants
-			3: variants = layout.day3_variants
 		var day_counts : Dictionary = {}
-		if not variants.is_empty():
-			var dl : MapLayoutDay = variants[0]
-			for node in dl.nodes:
-				var t : int = node.node_type
-				if not node.random_pool.is_empty():
-					t = node.random_pool[0]
-				if t < 0 or t >= TYPE_NAMES.size(): continue
-				var key : String = TYPE_NAMES[t]
-				day_counts[key] = day_counts.get(key, 0) + 1
+		var rule: MapTopologyDayRule = gen_config.topology_policy.get_rule(day)
+		var dl: MapLayoutDay = gen.generate_for_day(day, rule, rng, gen_config.rules)
+		for node in dl.nodes:
+			var t: int = node.node_type
+			if t == MapNode.NodeType.QUESTION:
+				continue
+			if t < 0 or t >= TYPE_NAMES.size(): continue
+			var key : String = TYPE_NAMES[t]
+			day_counts[key] = day_counts.get(key, 0) + 1
 		result[day] = day_counts
 	return result
 
@@ -749,8 +749,8 @@ func _refresh_sim():
 
 
 func _simulate_layout(layout_entry : Dictionary) -> Dictionary:
-	var layout : MapLayout = layout_entry["resource"]
-	var counts : Dictionary = _count_layout_nodes(layout)
+	var gen_config : MapGenConfig = layout_entry["config"]
+	var counts : Dictionary = _count_layout_nodes(gen_config)
 
 	var reward_gold : Dictionary = _cfg.get("reward_gold", {})
 	var reward_soul : Dictionary = _cfg.get("reward_soul", {})

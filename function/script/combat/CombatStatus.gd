@@ -5,14 +5,14 @@ extends RefCounted
 ##   把散落在 CombatManager/TurnManager 的"改状态字段 + 刷头顶图标 + 发提示"
 ##   收敛到一处，避免每加一个机制就复制一遍三行代码。
 ##
-##   管理状态：护盾(shell_guard) / 眩晕(stun_rounds) / 圣伤(holy_wound_rounds)
+##   管理状态：护盾(shell_guard) / 眩晕(stun_rounds)
 ##             / 隐藏(hide_ready) / 蓄力(stockpile_ready)
+##   ★ v7.63：圣伤已并入易伤（StatusManager.VULNERABLE），本模块不再管理减伤字段。
 ##   纯静态工具，无需实例化；调用方式 CombatStatus.grant_shield(unit)。
 
 # ---- 提示文案开关（避免刷屏） ----
 const HINT_SHIELD : String = "护甲 · %s 免疫一次物理受击"
 const HINT_STUN : String = "眩晕 · %s 跳过 %d 回合"
-const HINT_HOLY_WOUND : String = "圣伤 · %s 下回合减伤失效"
 const HINT_DURATION : float = 1.0
 
 
@@ -64,29 +64,6 @@ static func tick_stun(unit) -> int:
 
 static func is_stunned(unit) -> bool:
 	return _valid(unit) and int(unit.stun_rounds) > 0
-
-
-# ============================================================
-#  圣伤（holy_wound_rounds）——下回合减伤失效
-# ============================================================
-
-static func apply_holy_wound(unit, rounds: int, show_hint: bool = false) -> void:
-	if not _valid(unit) or rounds <= 0: return
-	unit.holy_wound_rounds = maxi(int(unit.holy_wound_rounds), rounds)
-	_refresh(unit)
-	if show_hint:
-		_hint(HINT_HOLY_WOUND % _name(unit))
-
-
-static func tick_holy_wound(unit) -> int:
-	if not _valid(unit) or int(unit.holy_wound_rounds) <= 0: return 0
-	unit.holy_wound_rounds -= 1
-	_refresh(unit)
-	return int(unit.holy_wound_rounds)
-
-
-static func has_holy_wound(unit) -> bool:
-	return _valid(unit) and int(unit.holy_wound_rounds) > 0
 
 
 # ============================================================

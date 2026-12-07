@@ -70,12 +70,6 @@ func get_levels_for_day(day: int) -> Array:
 	return _day_levels[day - 1]
 
 
-func get_current_layout() -> MapLayout:
-	if _current_entry == null:
-		return null
-	return _current_entry.layout
-
-
 ## ★ L1：当前地图线的生成配置（权重 / 种子 / 节点逻辑插槽）
 func get_current_gen_config() -> MapGenConfig:
 	if _current_entry == null:
