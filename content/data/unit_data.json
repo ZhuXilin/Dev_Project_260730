@@ -28,7 +28,6 @@
       }
     ],
     "arena_exp": 30,
-    "attack": 4.0,
     "attack_range": 3.0,
     "attack_style": "ranged",
     "attr_cap_levels": [
@@ -131,7 +130,6 @@
       }
     ],
     "arena_exp": 55,
-    "attack": 4.0,
     "attack_range": 1.0,
     "attack_style": "standard",
     "attr_cap_levels": [
@@ -237,7 +235,6 @@
       }
     ],
     "arena_exp": 25,
-    "attack": 5.0,
     "attack_range": 2.0,
     "attack_style": "heavy",
     "attr_cap_levels": [
@@ -316,7 +313,6 @@
   },
   "boss_dragonlord": {
     "arena_exp": 30.0,
-    "attack": 3.0,
     "attack_range": 4.0,
     "attack_style": "magic",
     "attr_cap_levels": [
@@ -408,7 +404,6 @@
   },
   "boss_dragonlord_form3": {
     "arena_exp": 30.0,
-    "attack": 3.0,
     "attack_range": 4.0,
     "attack_style": "magic",
     "attr_cap_levels": [
@@ -467,7 +462,6 @@
   "boss_heavyrider_001": {
     "advanced_class": "spearman_ironshield",
     "arena_exp": 35,
-    "attack": 6.0,
     "attack_range": 1.0,
     "attack_style": "standard",
     "attr_cap_levels": [
@@ -545,7 +539,6 @@
   "boss_magic_001": {
     "advanced_class": "mage_archmage",
     "arena_exp": 35,
-    "attack": 3.0,
     "attack_range": 2.0,
     "attack_style": "magic",
     "attr_cap_levels": [
@@ -648,7 +641,6 @@
       }
     ],
     "arena_exp": 30,
-    "attack": 0.0,
     "attack_range": 3.0,
     "attack_style": "heal",
     "attr_cap_levels": [
@@ -715,8 +707,7 @@
     "max_talent_slots": 1,
     "min_attack_range": 0.0,
     "modifier": {
-      "faith": 0.8,
-      "intelligence": 0.2
+      "intelligence": 0.45
     },
     "move_range": 4,
     "sacrifice_buff": {
@@ -759,7 +750,6 @@
       }
     ],
     "arena_exp": 60.0,
-    "attack": 3.0,
     "attack_range": 4.0,
     "attack_style": "magic",
     "attr_cap_levels": [
@@ -872,7 +862,6 @@
       }
     ],
     "arena_exp": 35.0,
-    "attack": 3.0,
     "attack_range": 2.0,
     "attack_style": "magic",
     "attr_cap_levels": [
@@ -982,7 +971,6 @@
       }
     ],
     "arena_exp": 40,
-    "attack": 6.0,
     "attack_range": 1.0,
     "attack_style": "standard",
     "attr_cap_levels": [
@@ -1087,7 +1075,6 @@
       }
     ],
     "arena_exp": 35,
-    "attack": 6.0,
     "attack_range": 1.0,
     "attack_style": "standard",
     "attr_cap_levels": [
@@ -1195,7 +1182,6 @@
       }
     ],
     "arena_exp": 30,
-    "attack": 4.0,
     "attack_range": 1.0,
     "attack_style": "standard",
     "attr_cap_levels": [

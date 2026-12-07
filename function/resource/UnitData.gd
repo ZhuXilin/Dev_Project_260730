@@ -239,6 +239,17 @@ func can_equip_armor(_item_id: String, exclude_slot_idx: int = -1) -> bool:
 		if slot_v == null: return true
 	return false
 
+## ★ v7.67：攻击力不再配置基础值，完全由「属性 × modifier 系数」派生。
+##   attack 字段保留为计算承载值（伤害公式/UI/AI 都读它），加载时由本函数填入。
+##   物理单位吃力量/敏捷，法系吃智力（魔力），修女攻击走智力、治疗仍走 heal_effect 信仰。
+func compute_attack() -> float:
+	var total : float = 0.0
+	for attr_name : String in modifier:
+		var coef : float = float(modifier[attr_name])
+		total += float(get_effective_attr(attr_name)) * coef
+	return total
+
+
 func get_effective_attr(attr_name: String) -> int:
 	var base : int = 0
 	match attr_name:
@@ -401,7 +412,7 @@ static func from_dict(d: Dictionary) -> UnitData:
 
 	# ★ 读取纯战斗属性（无 arcane）
 	data.weapon_name = str(d.get("weapon_name", ""))
-	data.attack = float(d.get("attack", 0.0))
+	data.attack = 0.0  # ★ v7.67：基础值已移除，加载末尾由 compute_attack() 派生填入
 	data.weapon_quality = str(d.get("weapon_quality", "common"))
 	data.attack_style = str(d.get("attack_style", "standard"))
 	data.attack_range = int(d.get("attack_range", 1))
@@ -415,6 +426,8 @@ static func from_dict(d: Dictionary) -> UnitData:
 	data.magic_attack = (wma_raw as Dictionary).duplicate(true) if wma_raw is Dictionary else {}
 	var whe_raw : Variant = d.get("heal_effect", {})
 	data.heal_effect = (whe_raw as Dictionary).duplicate(true) if whe_raw is Dictionary else {}
+	# ★ v7.67：攻击力由属性×modifier 派生（属性/modifier 均已就位）
+	data.attack = data.compute_attack()
 
 	# ★ v5.1：武器数值已彻底内联单位，独立武器物品与 weapon_id 旧档迁移已移除
 

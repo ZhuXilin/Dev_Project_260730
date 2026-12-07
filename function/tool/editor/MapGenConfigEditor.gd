@@ -831,10 +831,15 @@ func _build_preview_tab(parent: Control) -> Control:
 		_preview_seed_spin.value = int(Time.get_ticks_msec()) % 2000000000
 		_on_preview()))
 
-	# 画布：固定尺寸 + 外层 ScrollContainer，绝不 EXPAND_FILL / 不监听 resized，
-	# 避免「重绘→详情文本变化→重新布局→resized→再重绘」的正反馈把容器撑爆。
+	# 画布：与局内 MapScene 的逻辑视口严格一致 —— 400×240（project.godot 的
+	# viewport_width/height，背景图 mapui_scene_*.png 也是原生 400×240）。
+	# 外层 ScrollContainer 只作滚动兜底；画布本身绝不变大，否则节点会溢出画框。
 	_preview_canvas = Control.new()
-	_preview_canvas.custom_minimum_size = Vector2(560, 320)
+	_preview_canvas.custom_minimum_size = Vector2(400, 240)
+	# 关键：容器里默认 SIZE_FILL 会把画布拉宽到窗口宽度，导致背景被放大铺满、
+	# 节点溢出。设为 0（不填充），严格保持 400×240 逻辑视口。
+	_preview_canvas.size_flags_horizontal = 0
+	_preview_canvas.size_flags_vertical = 0
 	box.add_child(_preview_canvas)
 
 	var canvas_bg := ColorRect.new()
@@ -908,6 +913,7 @@ func _draw_preview(data: MapLevelData, day: int) -> void:
 	for c in _preview_node_layer.get_children():
 		c.free()
 
+	# 背景按 400×240 原生尺寸绘制，保持 1:1，不缩放、不裁切。
 	var bg_tex := _preview_canvas.get_node_or_null("MapBackground") as TextureRect
 	if bg_tex != null:
 		var path: String = "res://content/images/ui/mapui_scene_%03d.png" % day
@@ -920,16 +926,18 @@ func _draw_preview(data: MapLevelData, day: int) -> void:
 
 	if _preview_hint != null:
 		_preview_hint.visible = false
-	var canvas_size: Vector2 = _preview_canvas.size
-	if canvas_size.x < 200.0 or canvas_size.y < 120.0:
-		canvas_size = Vector2(560, 320)
+	# 用固定逻辑视口，而不是画布控件被拉伸后的实际 size —— 后者正是节点溢出的来源。
+	var canvas_width: float = 400.0
+	var canvas_height: float = 240.0
 	var max_layer: int = 0
 	for n in data.nodes:
 		max_layer = maxi(max_layer, n.layer)
 	var layer_count: int = max_layer + 1
-	var top_margin: float = 24.0
-	var bottom_margin: float = 30.0
-	var available_h: float = maxf(canvas_size.y - top_margin - bottom_margin, 60.0)
+	# 与局内 MapScene._compute_node_positions / _get_node_layout_width 完全同参：
+	# top=40 bottom=50，横向布局宽度 = 视口宽 - 80。
+	var top_margin: float = 40.0
+	var bottom_margin: float = 50.0
+	var available_h: float = maxf(canvas_height - top_margin - bottom_margin, 60.0)
 	var layer_height: float = clampf(available_h / float(layer_count), 40.0, 200.0)
 	var total_h: float = layer_count * layer_height
 	var top_offset: float = top_margin + (available_h - total_h) / 2.0
@@ -946,7 +954,7 @@ func _draw_preview(data: MapLevelData, day: int) -> void:
 		for i in range(arr.size()):
 			var n: MapNode = arr[i]
 			var px: float = MapConst.compute_layer_node_x(
-				i, arr.size(), canvas_size.x, MapConst.MAP_NODE_SIZE.x)
+				i, arr.size(), canvas_width - 80.0, MapConst.MAP_NODE_SIZE.x)
 			var py: float = MapConst.compute_layer_node_y(
 				n.layer, max_layer, top_offset, layer_height)
 			pos_map[n] = Vector2(px, py)

@@ -312,15 +312,9 @@ func calculate_damage(attacker: Unit, defender: Unit, is_normal_attack: bool = t
 
 	var is_magic : bool = _is_magic_attack(s)
 	var quality_mult : float = QUALITY_MULT.get(s.weapon_quality, 1.0)
-	var base_attack : float = s.attack * quality_mult
-	var modifier = s.modifier
-	var atk_bonus = 0.0
-	for attr in modifier:
-		atk_bonus += s.get_effective_attr(attr) * modifier[attr]
-	# ★ v6.80：极简伤害链——伤害 = 面板攻击力 × (1 - 有效减伤)，保底 10%。
-	#   已移除：buff 攻击加成、燃烧/遗物攻击加成、易伤层、献祭异常加成、蓄力重击、
-	#   装备 attack_flat 词条后乘、敌方燃烧易伤。玩家看到的数字只由面板与减伤决定。
-	var total_attack : float = base_attack + atk_bonus
+	# ★ v7.67：攻击力由「属性×modifier」实时派生（compute_attack），不再有配置基础值，
+	#   也不再重复加 atk_bonus——属性加成已含在派生值里。实时计算保证转职/升级/爆发态加成生效。
+	var total_attack : float = s.compute_attack() * quality_mult
 	for slot in attacker.armor_slots:
 		if slot: total_attack += float(slot.get_affix_value("attack_flat"))
 	# ★ v7.31：爆发态单位专属伤害倍率（斧手 ×1.25）——严格只作用于普攻。
@@ -367,13 +361,8 @@ func _calculate_damage_ignore_defense(attacker: Unit, defender: Unit, _apply_hea
 
 	var _is_magic : bool = _is_magic_attack(s)
 	var quality_mult : float = QUALITY_MULT.get(s.weapon_quality, 1.0)
-	var base_attack : float = s.attack * quality_mult
-	var modifier = s.modifier
-	var atk_bonus : float = 0.0
-	for attr in modifier:
-		atk_bonus += s.get_effective_attr(attr) * modifier[attr]
-	# ★ v6.80：极简伤害链（无视防御路径同步）——面板攻击力，不再叠加任何动态修正。
-	var total_attack : float = base_attack + atk_bonus
+	# ★ v7.67：s.attack 已由属性派生，这里实时重算，不再重复加 atk_bonus
+	var total_attack : float = s.compute_attack() * quality_mult
 	for slot in attacker.armor_slots:
 		if slot: total_attack += float(slot.get_affix_value("attack_flat"))
 	# ★ v7.59：易伤独立状态——无视防御路径同样吃 ×1.5
