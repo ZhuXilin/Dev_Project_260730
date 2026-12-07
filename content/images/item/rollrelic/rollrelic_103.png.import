@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bt80ys00g1g3q"
-path="res://.godot/imported/relic_040.png-7b10c5c1f1f43674ecba6f808ba2d5ee.ctex"
+uid="uid://cqecbi0j78raf"
+path="res://.godot/imported/rollrelic_103.png-dc9acac56e2ab3b2cdadff9154a2c802.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://content/images/item/relic/relic_040.png"
-dest_files=["res://.godot/imported/relic_040.png-7b10c5c1f1f43674ecba6f808ba2d5ee.ctex"]
+source_file="res://content/images/item/rollrelic/rollrelic_103.png"
+dest_files=["res://.godot/imported/rollrelic_103.png-dc9acac56e2ab3b2cdadff9154a2c802.ctex"]
 
 [params]
 
