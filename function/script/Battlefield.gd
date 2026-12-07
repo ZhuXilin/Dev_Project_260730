@@ -2416,9 +2416,8 @@ func _condense_trait(cfg: Dictionary) -> String:
 	if cfg.is_empty():
 		return ""
 	var parts : Array = []
+	# ★ v7.65：爆发面板不再显示给敌人挂状态（灼烧/眩晕已移除），只列战场数值/自生/辅助效果。
 	if int(cfg.get("knockback", 0)) > 0: parts.append("击退%d" % int(cfg["knockback"]))
-	if int(cfg.get("burn_stacks", 0)) > 0: parts.append("灼烧%d" % int(cfg["burn_stacks"]))
-	if int(cfg.get("stun_rounds", 0)) > 0: parts.append("眩晕%d回合" % int(cfg["stun_rounds"]))
 	if int(cfg.get("cleanse", 0)) > 0: parts.append("净化%d" % int(cfg["cleanse"]))
 	if float(cfg.get("team_heal_ratio", 0.0)) > 0.0: parts.append("全队+%d%%HP" % int(float(cfg["team_heal_ratio"]) * 100.0))
 	if int(cfg.get("soulfire_gain", 0)) > 0: parts.append("回%d魂火" % int(cfg["soulfire_gain"]))

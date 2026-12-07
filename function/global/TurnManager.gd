@@ -211,8 +211,7 @@ func start_turn(team: Team):
 		SoulFireManager.tick_turn_start(UnitManager.unit_list)
 		_apply_turn_start_regen()
 		# ★ v6.35：独立光环回合效果已移除（aura_* 并入遗物 effects，避免双重结算）
-		_apply_turn_start_fusion()
-		_apply_legendary_fusion_turn_start()
+		# ★ v7.66：融合/指定套装回合效果已移除
 		_apply_charge_stacks()
 
 	for unit in UnitManager.unit_list:
@@ -256,39 +255,6 @@ func _apply_turn_start_regen():
 		regen_pct = minf(regen_pct, 0.15)
 		if regen_pct > 0.0:
 			CombatHeal.apply(u, int(u.unit_stats.max_hp * regen_pct))
-
-func _apply_turn_start_fusion():
-	if SoulFireManager.current > 0: return
-	for u in UnitManager.unit_list:
-		if u.unit_stats.team_id != 0 or u.hit_points <= 0: continue
-		if u.has_fusion_effect("sacrifice_zero_recover"):
-			SoulFireManager.add(1)
-			return
-
-## ★ v7.52：传说特质的回合开始结算。
-##  守御成长：上次我方回合开始以来未受伤 → 本场防御 +1%（上限 +25%）。
-##  魂火归零：回 10% 最大 HP 并获得护盾；指定组合「轮回闭环」同样触发。
-func _apply_legendary_fusion_turn_start() -> void:
-	for u in UnitManager.unit_list:
-		if u.unit_stats.team_id != 0 or u.hit_points <= 0: continue
-		if u.has_fusion_effect("legendary_guard_growth") and not u.damage_taken_this_turn:
-			u.buff_physical_reduction = minf(u.buff_physical_reduction + 0.01, 0.25)
-			SignalBus.request_hint_override.emit(
-				"守御成长 · %s 防御 +1%%" % u.unit_stats.display_name, 0.8)
-		u.damage_taken_this_turn = false
-
-	if SoulFireManager.current > 0: return
-	for u in UnitManager.unit_list:
-		if u.unit_stats.team_id != 0 or u.hit_points <= 0: continue
-		var by_fusion : bool = u.has_fusion_effect("legendary_soul_zero")
-		var by_set : bool = SetBonusManager != null and SetBonusManager.has_item_set(u, "soul_rebirth")
-		if not by_fusion and not by_set: continue
-		var heal : int = maxi(1, int(float(u.unit_stats.max_hp) * 0.1))
-		CombatHeal.apply(u, heal, false, true, false)
-		StatusManager.apply(u, StatusManager.SHELL, {"show_hint": true})
-		SignalBus.request_hint_override.emit(
-			"轮回闭环 · %s 魂火归零，回复 %d HP" % [u.unit_stats.display_name, heal], 1.0)
-
 
 func _apply_charge_stacks():
 	for u in UnitManager.unit_list:

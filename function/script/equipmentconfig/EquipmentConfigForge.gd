@@ -177,10 +177,9 @@ func _refresh_forge_action_btns():
 		var d : ItemData = ItemManager.get_item_data(inst.item_id)
 		if d == null: return
 		
-		# ★ v7.31：固定效果体系——防具效果固定不可洗练，重铸功能下线。
-		#   保留分支结构但不生成按钮；效果由 fixed_effect_id 唯一决定。
+		# ★ v7.66：词条体系待重建，重铸功能暂下线。
 			
-		if inst.direction != Direction.Value.NONE and not d.no_fusion:
+		if inst.direction != Direction.Value.NONE and not inst.item_id.begins_with("melt_"):
 			var dir_btn := Style.create_styled_button(Style.FONT_SMALL, Style.BTN_ITEM_SIZE)
 			dir_btn.clip_text = false
 			dir_btn.custom_minimum_size = Vector2(36, 28)
@@ -223,7 +222,7 @@ func _refresh_forge_action_btns():
 #  操作逻辑
 # ============================================================
 func _on_forge_action_single(_inst : ItemInstance):
-	pass   # ★ v7.31：固定效果体系下重铸已下线，效果由 fixed_effect_id 唯一决定
+	pass   # ★ v7.66：词条体系待重建，重铸暂下线
 
 func _on_forge_action_reroll_dir(inst : ItemInstance):
 	if panel._context.get_gold() < REROLL_DIR_COST:
@@ -264,7 +263,7 @@ func _on_forge_action_multi():
 	if input_insts.size() < 2: return
 	for inst in input_insts:
 		var d : ItemData = ItemManager.get_item_data(inst.item_id)
-		if d and d.no_fusion:
+		if d and inst.item_id.begins_with("melt_"):
 			panel._show_detail_in_zone("熔铸防具不可加工")
 			return
 
@@ -406,7 +405,7 @@ func is_valid_forge_drop(data: Dictionary, target: Control) -> bool:
 		var idata : ItemData = ItemManager.get_item_data(inst.item_id)
 		if idata == null: return false
 		if idata.type != "armor": return false
-		if idata.no_fusion: return false
+		if inst.item_id.begins_with("melt_"): return false
 		return true
 
 	if src_type == "armor" and tgt_type == "forge_slot":
@@ -424,10 +423,10 @@ func is_valid_forge_drop(data: Dictionary, target: Control) -> bool:
 		if src_slot >= u2.armor_slots.size(): return false
 		if u2.armor_slots[src_slot] == null: return false
 
-		# ★ 新增：熔铸防具 / 融合产物不可二次加工
+		# ★ 熔铸产物不可二次加工
 		var src_inst : ItemInstance = u2.armor_slots[src_slot]
 		var src_data : ItemData = ItemManager.get_item_data(src_inst.item_id)
-		if src_data == null or src_data.no_fusion:
+		if src_data == null or src_inst.item_id.begins_with("melt_"):
 			return false
 
 		return true
@@ -506,7 +505,7 @@ func _check_fusion(input_insts : Array) -> Dictionary:
 	var da : ItemData = ItemManager.get_item_data(a.item_id)
 	var db : ItemData = ItemManager.get_item_data(b.item_id)
 	if not da or not db: return {"ok": false}
-	if da.no_fusion or db.no_fusion: return {"ok": false}
+	if a.item_id.begins_with("melt_") or b.item_id.begins_with("melt_"): return {"ok": false}
 	if da.quality != "epic" or db.quality != "epic": return {"ok": false}
 	for tag in da.tags:
 		if tag in db.tags:
@@ -580,7 +579,7 @@ func _compute_recipe_result(recipe_id: String) -> Dictionary:
 func _compute_random_craft(input_insts : Array) -> Dictionary:
 	for inst in input_insts:
 		var d : ItemData = ItemManager.get_item_data(inst.item_id)
-		if d and d.no_fusion:
+		if d and inst.item_id.begins_with("melt_"):
 			push_warning("[Forge] 输入含不可熔合装备 %s" % inst.item_id)
 			return {
 				"item_ids": [], "quality": "common", "bonus_count": 0,

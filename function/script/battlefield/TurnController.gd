@@ -233,7 +233,7 @@ func apply_team_buffs() -> void:
 	_apply_affix_buffs()
 	_apply_set_bonuses()
 	_apply_cross_bonuses()
-	_apply_fusion_battle_start()
+	# ★ v7.66：融合战斗开始效果已移除
 	_apply_core_trait_auras()
 
 	# ★ v5.0：防具连通组（最后应用，因为需要所有基础值已就位）
@@ -336,14 +336,6 @@ func _apply_cross_bonuses():
 					unit.battle_temp_hp_bonus += int(value)
 					unit.hit_points += int(value)
 					unit.update_hp_label()
-
-
-func _apply_fusion_battle_start():
-	for unit in UnitManager.unit_list:
-		if unit.unit_stats.team_id != 0: continue
-		if unit.has_fusion_effect("ember_max_and_start"):
-			SoulFireManager.add(2)
-			break
 
 
 func _apply_core_trait_auras():

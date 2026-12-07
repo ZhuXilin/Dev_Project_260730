@@ -506,8 +506,7 @@
       "rare": 15,
       "epic": 20,
       "legendary": 25
-    },
-    "fixed_effect": true
+    }
   },
   "affix_burn_thorns": {
     "id": "affix_burn_thorns",
@@ -526,8 +525,7 @@
       "rare": 3,
       "epic": 4,
       "legendary": 5
-    },
-    "fixed_effect": true
+    }
   },
   "affix_poison_drain": {
     "id": "affix_poison_drain",
@@ -546,8 +544,7 @@
       "rare": 10,
       "epic": 15,
       "legendary": 20
-    },
-    "fixed_effect": true
+    }
   },
   "affix_poison_nova": {
     "id": "affix_poison_nova",
@@ -566,8 +563,7 @@
       "rare": 30,
       "epic": 40,
       "legendary": 50
-    },
-    "fixed_effect": true
+    }
   },
   "affix_vulnerable_apply": {
     "id": "affix_vulnerable_apply",

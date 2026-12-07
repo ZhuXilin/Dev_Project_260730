@@ -358,13 +358,6 @@ func _validate_items():
 				if dd.has(legacy):
 					_error(fname, "%s.%s" % [item_id, legacy], "旧防御字段已废弃，请改用 physical_defense/magic_defense（整数点）")
 
-		var fid : String = str(dd.get("fusion_id", ""))
-		if fid != "":
-			if not _item_db.has(fid):
-				_error(fname, "%s.fusion_id" % item_id, "熔合产物不存在: %s" % fid)
-			if str(dd.get("fusion_effect", "")) == "":
-				_warn(fname, "%s.fusion_effect" % item_id, "有 fusion_id 但 fusion_effect 为空")
-
 		var tags : Array = dd.get("tags", [])
 		for i in range(tags.size()):
 			var tag : String = str(tags[i])
@@ -452,9 +445,6 @@ func _validate_affixes():
 func _validate_set_bonuses():
 	var fname := "set_bonuses.json"
 	for tag in _set_bonus_db:
-		if tag == "item_sets":
-			_validate_item_sets(_set_bonus_db[tag])
-			continue
 		if tag == "cross_bonuses":
 			var cb : Variant = _set_bonus_db[tag]
 			if cb is Dictionary:
@@ -474,25 +464,6 @@ func _validate_set_bonuses():
 			# v5.1：tier1（effects）与 tier2（tier2_effects）效果枚举校验
 			_validate_set_effect_list(fname, "%s.effects" % tag, _collect_effect_ids(sb.get("effects", [])))
 			_validate_set_effect_list(fname, "%s.tier2_effects" % tag, _collect_effect_ids(sb.get("tier2_effects", [])))
-
-
-## ★ v7.52：指定组合套装——必须恰好 2 件（单位只有 2 个防具槽），且 item_id 存在
-func _validate_item_sets(raw: Variant) -> void:
-	var fname := "set_bonuses.json"
-	if not (raw is Dictionary):
-		_error(fname, "item_sets", "必须是对象")
-		return
-	for sid in (raw as Dictionary):
-		var s : Variant = (raw as Dictionary)[sid]
-		if not (s is Dictionary): continue
-		var ids : Array = (s as Dictionary).get("item_ids", [])
-		if ids.size() != 2:
-			_warn(fname, "item_sets.%s.item_ids" % sid, "指定组合必须为 2 件（当前 %d 件）" % ids.size())
-		for iid in ids:
-			if not _item_db.has(str(iid)):
-				_warn(fname, "item_sets.%s.item_ids" % sid, "未知防具: %s" % iid)
-		_validate_set_effect_list(fname, "item_sets.%s.effect" % sid,
-			[str((s as Dictionary).get("effect", ""))])
 
 
 ## ★ v7.52：机制反应表——trigger / handler 必填，handler 在白名单内

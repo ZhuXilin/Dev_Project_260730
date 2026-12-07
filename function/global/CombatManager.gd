@@ -702,12 +702,9 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 				if e and e.unit_stats.team_id != attacker.unit_stats.team_id and e.hit_points > 0:
 					e.taunt_by = attacker
 					e.taunt_rounds_left = taunt_rounds
-		# ★ v7.64：技能自生效果——护甲(砥石/俯冲)。眩晕施加已从技能移除，改由防具 build 词条触发。
+		# ★ v7.65：单位技能只影响战场数据/自生状态——技能给敌人挂眩晕的通用入口已删除，
+		#   被赋予状态统一走防具 build 词条/机制反应。技能仅保留自生效果（护甲：砥石/俯冲）。
 		var sep : Dictionary = active_skill_data.effect_params
-		var stun : int = int(sep.get("stun_rounds", 0))
-		if stun > 0 and _is_alive(defender):
-			StatusManager.apply(defender, StatusManager.STUN, {"rounds": stun})
-			SignalBus.request_hint_override.emit("眩晕 · %s 跳过 %d 回合" % [defender.unit_stats.display_name, stun], 0.9)
 		if bool(sep.get("grant_shell", false)):
 			StatusManager.apply(attacker, StatusManager.SHELL, {"show_hint": true})
 		_settle_active_skill(attacker, active_skill_id, active_skill_data)
@@ -1242,7 +1239,7 @@ func _apply_splash(attacker: Unit, defender: Unit, base_damage: int, percent: fl
 ## ★ v6.64：单位/转职特有的爆发附加效果。
 ##   只处理有现成接口的字段；击退/眩晕/护盾/再行动/破甲等字段在数据里保留为设计口径，
 ##   待对应系统接入后再消费，此处安全忽略，不影响爆发主流程。
-func _apply_burst_trait_effects(attacker: Unit, defender: Unit, _base_damage: int, _is_crit: bool, cfg: Dictionary) -> void:
+func _apply_burst_trait_effects(attacker: Unit, _defender: Unit, _base_damage: int, _is_crit: bool, cfg: Dictionary) -> void:
 	if not is_instance_valid(attacker) or cfg.is_empty():
 		return
 	# ★ v6.72h-P0：身份表此前配了但无消费的字段，逐项补实现。
@@ -1257,10 +1254,8 @@ func _apply_burst_trait_effects(attacker: Unit, defender: Unit, _base_damage: in
 				#   灼烧/中毒/冻寒的持续掉血与减速不受影响（烙印型效果）。
 				StatusManager.purge(u)
 		SignalBus.request_hint_override.emit("净化 · 全队清除负面状态", 1.0)
-	var burn_stacks : int = int(cfg.get("burn_stacks", 0))
-	if burn_stacks > 0 and is_instance_valid(defender) and defender.hit_points > 0:
-		StatusManager.apply(defender, StatusManager.BURN, {
-			"source": attacker, "quality": "epic"})
+	# ★ v7.65：爆发给敌人挂灼烧（burn_stacks）已删除——爆发只影响战场数值/自生增益，
+	#   被赋予状态统一走防具 build 词条。龙裔爆发已改为 damage_mult 增伤。
 	# 3) 团队治疗 + 回魂火（牧师爆发）
 	var team_heal : float = float(cfg.get("team_heal_ratio", 0.0))
 	if team_heal > 0.0:

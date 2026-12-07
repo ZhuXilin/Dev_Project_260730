@@ -179,19 +179,5 @@
       "effect": "kill_soul_fire",
       "value": 1
     }
-  },
-  "item_sets": {
-    "ash_resonance": {
-      "name": "灰烬同调",
-      "item_ids": ["ash_cloak", "ash_devourer"],
-      "description": "同时装备灰烬披风与噬灰者：灼烧/中毒施加效率按智力与信仰取高者缩放",
-      "effect": "apply_attr_share"
-    },
-    "soul_rebirth": {
-      "name": "轮回闭环",
-      "item_ids": ["soul_guardian_plate", "wheel_of_samsara"],
-      "description": "同时装备魂守铠与轮回之轮：魂火归零的回合开始回复 10% 最大 HP 并获得护盾",
-      "effect": "soul_zero_recover"
-    }
   }
 }

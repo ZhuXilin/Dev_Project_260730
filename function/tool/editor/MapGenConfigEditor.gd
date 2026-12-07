@@ -64,6 +64,12 @@ var _topo_relic_edits: Dictionary = {}
 var _preview_day_opt: OptionButton = null
 var _preview_seed_spin: SpinBox = null
 var _preview_out: RichTextLabel = null
+var _preview_canvas: Control = null
+var _preview_line_layer: Node2D = null
+var _preview_node_layer: Node2D = null
+var _preview_last_data: MapLevelData = null
+var _preview_last_day: int = 1
+var _preview_hint: Label = null
 
 
 func _ready():
@@ -72,6 +78,8 @@ func _ready():
 	_load_data()
 	_apply_theme()
 	_build_ui()
+	# 预览页延迟生成一次：布局完成后画布才有真实尺寸，立即画会拿到 0。
+	call_deferred("_auto_preview")
 	_set_status("已加载配置：%s / 规则：%s / 拓扑：%s" % [
 		_config.config_name if _config else "无",
 		_rules.rules_name if _rules else "无",
@@ -806,47 +814,195 @@ func _on_save_topology(save_as: String = "") -> void:
 # ============================================================
 func _build_preview_tab(parent: Control) -> Control:
 	var box := _make_scroll_tab(parent)
+	var ctrl_row := HBoxContainer.new()
+	ctrl_row.add_theme_constant_override("separation", 4)
+	box.add_child(ctrl_row)
+
 	_preview_day_opt = OptionButton.new()
 	for d in ["Day 1", "Day 2", "Day 3"]:
 		_preview_day_opt.add_item(d)
-	_mk_row(box, "天", _preview_day_opt)
+	ctrl_row.add_child(_preview_day_opt)
+
 	_preview_seed_spin = _mk_int_spin(0, 0, 2147483647)
-	_mk_row(box, "run_seed", _preview_seed_spin)
-	var btn := _mk_btn("生成预览", func(): _on_preview())
-	btn.custom_minimum_size = Vector2(0, 18)
-	box.add_child(btn)
+	_preview_seed_spin.custom_minimum_size = Vector2(110, 0)
+	ctrl_row.add_child(_preview_seed_spin)
+	ctrl_row.add_child(_mk_btn("生成预览", func(): _on_preview()))
+	ctrl_row.add_child(_mk_btn("换随机 seed", func():
+		_preview_seed_spin.value = int(Time.get_ticks_msec()) % 2000000000
+		_on_preview()))
+
+	# 画布：固定尺寸 + 外层 ScrollContainer，绝不 EXPAND_FILL / 不监听 resized，
+	# 避免「重绘→详情文本变化→重新布局→resized→再重绘」的正反馈把容器撑爆。
+	_preview_canvas = Control.new()
+	_preview_canvas.custom_minimum_size = Vector2(560, 320)
+	box.add_child(_preview_canvas)
+
+	var canvas_bg := ColorRect.new()
+	canvas_bg.color = Color(0.07, 0.07, 0.09)
+	canvas_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	canvas_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_preview_canvas.add_child(canvas_bg)
+
+	var bg_tex := TextureRect.new()
+	bg_tex.name = "MapBackground"
+	bg_tex.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	bg_tex.modulate = Color(1, 1, 1, 0.65)
+	bg_tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_preview_canvas.add_child(bg_tex)
+
+	_preview_line_layer = Node2D.new()
+	_preview_line_layer.name = "LineLayer"
+	_preview_canvas.add_child(_preview_line_layer)
+	_preview_node_layer = Node2D.new()
+	_preview_node_layer.name = "NodeLayer"
+	_preview_canvas.add_child(_preview_node_layer)
+
+	_preview_hint = _mk_label("正在生成预览…")
+	_preview_hint.set_anchors_preset(Control.PRESET_CENTER)
+	_preview_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_preview_canvas.add_child(_preview_hint)
+
 	_preview_out = RichTextLabel.new()
-	_preview_out.fit_content = true
-	_preview_out.custom_minimum_size = Vector2(0, 160)
-	_preview_out.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_preview_out.fit_content = false
+	_preview_out.bbcode_enabled = true
+	_preview_out.custom_minimum_size = Vector2(0, 62)
 	box.add_child(_preview_out)
+	_clear_preview_node_info()
 	return box
+
+
+func _auto_preview() -> void:
+	_on_preview()
 
 
 func _on_preview() -> void:
 	if _config == null or _config.topology_policy == null:
 		_preview_out.text = "未配置拓扑策略"
+		if _preview_hint != null:
+			_preview_hint.text = "未配置拓扑策略"
 		return
 	var day: int = _preview_day_opt.selected + 1
 	var data: MapLevelData = MapGenerator.generate_day(
 		day, [], _config, int(_preview_seed_spin.value))
 	if data == null:
 		_preview_out.text = "生成失败"
+		if _preview_hint != null:
+			_preview_hint.text = "生成失败"
 		return
-	var lines: Array = []
-	lines.append("%s · Day%d · %d 节点" % [
-		_config.config_name if _config else "（无配置）", day, data.nodes.size()])
-	for node in data.nodes:
-		var real_type: int = node.node_type
-		if real_type == MapNode.NodeType.QUESTION and node.hidden_node_type != -1:
-			real_type = node.hidden_node_type
-		lines.append("L%d  %s  I%d  W%d  M%.1f  →%d" % [
-			node.layer,
-			MapConst.get_node_display_name(real_type),
-			node.map_data.intensity if node.map_data != null else 0,
-			node.map_data.max_waves if node.map_data != null else 0,
-			node.map_data.reward_multiplier if node.map_data != null else 1.0,
-			node.connected_nodes.size(),
-		])
-	_preview_out.text = "\n".join(lines)
-	_set_status("预览完成")
+	_preview_last_data = data
+	_preview_last_day = day
+	_draw_preview(data, day)
+	_set_status("预览完成：%s · Day%d · %d 节点" % [
+		_config.config_name, day, data.nodes.size()])
+
+
+## 按局内 MapScene 的方式绘制节点树：共用 MapConst 布局函数、MapNodeButton 图标、
+## Line2D 连线与按天背景图。预览只写临时生成的数据，不影响局内地图。
+func _draw_preview(data: MapLevelData, day: int) -> void:
+	if _preview_line_layer == null or _preview_node_layer == null:
+		return
+	for c in _preview_line_layer.get_children():
+		c.free()
+	for c in _preview_node_layer.get_children():
+		c.free()
+
+	var bg_tex := _preview_canvas.get_node_or_null("MapBackground") as TextureRect
+	if bg_tex != null:
+		var path: String = "res://content/images/ui/mapui_scene_%03d.png" % day
+		if ResourceLoader.exists(path):
+			bg_tex.texture = load(path) as Texture2D
+			bg_tex.visible = true
+		else:
+			bg_tex.texture = null
+			bg_tex.visible = false
+
+	if _preview_hint != null:
+		_preview_hint.visible = false
+	var canvas_size: Vector2 = _preview_canvas.size
+	if canvas_size.x < 200.0 or canvas_size.y < 120.0:
+		canvas_size = Vector2(560, 320)
+	var max_layer: int = 0
+	for n in data.nodes:
+		max_layer = maxi(max_layer, n.layer)
+	var layer_count: int = max_layer + 1
+	var top_margin: float = 24.0
+	var bottom_margin: float = 30.0
+	var available_h: float = maxf(canvas_size.y - top_margin - bottom_margin, 60.0)
+	var layer_height: float = clampf(available_h / float(layer_count), 40.0, 200.0)
+	var total_h: float = layer_count * layer_height
+	var top_offset: float = top_margin + (available_h - total_h) / 2.0
+
+	var by_layer: Dictionary = {}
+	for n in data.nodes:
+		if not by_layer.has(n.layer):
+			by_layer[n.layer] = []
+		by_layer[n.layer].append(n)
+
+	var pos_map: Dictionary = {}
+	for layer_key in by_layer:
+		var arr: Array = by_layer[layer_key]
+		for i in range(arr.size()):
+			var n: MapNode = arr[i]
+			var px: float = MapConst.compute_layer_node_x(
+				i, arr.size(), canvas_size.x, MapConst.MAP_NODE_SIZE.x)
+			var py: float = MapConst.compute_layer_node_y(
+				n.layer, max_layer, top_offset, layer_height)
+			pos_map[n] = Vector2(px, py)
+
+	for n in data.nodes:
+		var from_pos: Vector2 = pos_map.get(n, n.position)
+		for conn in n.connected_nodes:
+			var to_pos: Vector2 = pos_map.get(conn, conn.position)
+			var line := Line2D.new()
+			line.width = MapConst.MAP_LINE_WIDTH
+			line.default_color = MapConst.MAP_LINE_COLOR
+			line.joint_mode = Line2D.LINE_JOINT_ROUND
+			line.begin_cap_mode = Line2D.LINE_CAP_ROUND
+			line.end_cap_mode = Line2D.LINE_CAP_ROUND
+			line.add_point(from_pos)
+			line.add_point(to_pos)
+			_preview_line_layer.add_child(line)
+
+	for n in data.nodes:
+		n.is_available = true
+		var btn := MapNodeButton.new()
+		btn.setup(n, null, pos_map.get(n, n.position))
+		btn.mouse_entered.connect(_show_preview_node_info.bind(n))
+		btn.mouse_exited.connect(_clear_preview_node_info)
+		_preview_node_layer.add_child(btn)
+	_clear_preview_node_info()
+
+
+func _show_preview_node_info(n: MapNode) -> void:
+	if _preview_out == null or n == null:
+		return
+	var real_type: int = n.node_type
+	if real_type == MapNode.NodeType.QUESTION and n.hidden_node_type != -1:
+		real_type = n.hidden_node_type
+	var md: MapData = n.map_data
+	var head: String = "[b]%s[/b]  L%d  出边 %d" % [
+		MapConst.get_node_display_name(n.node_type), n.layer, n.connected_nodes.size()]
+	if n.node_type == MapNode.NodeType.QUESTION:
+		head += "  （实际：%s）" % MapConst.get_node_display_name(real_type)
+	var detail: String = ""
+	if md != null:
+		detail = "强度 I%d · 波次 %d · 增援 %d · 倍率 ×%.1f · 目标 %s" % [
+			md.intensity, md.max_waves, md.reinforcement_count,
+			md.reward_multiplier, _preview_objective_name(n.objective_type)]
+	_preview_out.text = head + "\n" + detail
+
+
+func _clear_preview_node_info() -> void:
+	if _preview_out == null:
+		return
+	_preview_out.text = "[color=#9a9aa5]悬停节点查看强度 / 波次 / 倍率；图标、连线、布局均与局内 MapScene 一致。[/color]"
+
+
+func _preview_objective_name(t: int) -> String:
+	match t:
+		MapData.ObjectiveType.CAPTURE: return "占领"
+		MapData.ObjectiveType.FLAG: return "夺旗"
+		MapData.ObjectiveType.ASSAULT: return "突进"
+		_: return "全灭"

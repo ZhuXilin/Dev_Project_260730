@@ -235,7 +235,7 @@ func end_drag():
 					var src_inst = panel.party[uidx].armor_slots[sidx]
 					if src_inst != null:
 						var idata = ItemManager.get_item_data(src_inst.item_id)
-						if idata and idata.no_fusion:
+						if idata and src_inst.item_id.begins_with("melt_"):
 							panel._show_detail_in_zone("熔铸防具不可加工")
 							return
 			# ★ v6.72s：商店/遗物商品拖到空白区或错误落点——明确提示，绝不改数据。

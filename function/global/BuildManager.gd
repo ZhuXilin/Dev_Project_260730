@@ -367,12 +367,6 @@ func get_scaled_affix_total(unit, affix_type: String) -> float:
 			if bool(ad.get("scale_by_attr", false)):
 				var attr : String = str(ad.get("attr", "strength"))
 				var attr_val : int = ud.get_effective_attr(attr)
-				# ★ v7.52：指定组合「灰烬同调」——灼烧/中毒施加按智力与信仰取高者缩放
-				var atype : String = str(ad.get("type", ""))
-				if SetBonusManager != null and atype in ["burn_apply", "poison_apply"] \
-						and SetBonusManager.has_item_set(unit, "ash_resonance"):
-					attr_val = maxi(attr_val, ud.get_effective_attr("intelligence"))
-					attr_val = maxi(attr_val, ud.get_effective_attr("faith"))
 				total += float(raw) * float(attr_val) / 10.0
 			else:
 				total += float(raw)
@@ -1257,13 +1251,8 @@ func roll_armor(quality_level: int) -> Dictionary:
 	else:
 		item_id = str(weighted[randi() % weighted.size()])
 	var idata : ItemData = ItemManager.get_item_data(item_id)
-	# ★ v7.31：固定效果——流派由防具标签决定，不再 roll 词条
+	# ★ v7.66：固定效果已移除；防具词条待重建，当前掉落不带词条，流派由防具 tags 判定
 	var affixes : Array = []
-	if idata != null and idata.fixed_effect_id != "":
-		var eff : Dictionary = AffixManager.get_affix(idata.fixed_effect_id)
-		if not eff.is_empty():
-			var qv : Dictionary = eff.get("quality_values", {})
-			affixes = [{"id": idata.fixed_effect_id, "value": int(qv.get(quality, 1)), "quality": quality}]
 	var school := get_school_of_affixes(affixes, item_id)
 	# 更新连续未出新流派计数
 	if school != "" and not owned_schools.has(school):

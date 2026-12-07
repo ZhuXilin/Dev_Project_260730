@@ -39,15 +39,5 @@
     "target_any_stack": true,
     "enabled": true,
     "description": "暴击命中带异常的敌人：消耗 1 层并眩晕 1 回合"
-  },
-  "ember_frost": {
-    "name": "余烬霜燃",
-    "trigger": "burn_detonate",
-    "handler": "ember_frost",
-    "requires_fusion": "legendary_ember_frost",
-    "target_stack": "冻寒",
-    "bonus_percent": 0.8,
-    "enabled": true,
-    "description": "焚天战铠传说特质：引爆灼烧时若目标带冻寒，追加一次火焰伤害"
   }
 }

@@ -1,5 +1,5 @@
 {
-  "_doc": "v7.08 魂火身份表：魂火≥阈值(默认50%)进入单一爆发状态，各单位 burst_trait 生效。转职继承原单位 burst_trait（override 中为空）。属性/移动/射程/护盾/再动/倍率/灼烧均按 burst_trait 字段解释。v7.31 口径：攻击增益/攻击方式增益（damage_mult、knockback、extra_hits、burn_stacks、reset_action_on_kill）只作用于普攻，技能只吃自身倍率；属性/移动/护盾等非攻击增益仍全场景生效。attack_range_bonus 位于攻击前判定层，暂按全场景生效。 v7.33 口径：魂火是我方专属资源，burst_trait/burn_trait 增益仅对 team_id==0 的我方单位生效，敌方一律按未爆发处理（统一入口 SoulFireManager.is_unit_bursting）。",
+  "_doc": "v7.08 魂火身份表：魂火≥阈值(默认50%)进入单一爆发状态，各单位 burst_trait 生效。转职继承原单位 burst_trait（override 中为空）。属性/移动/射程/护盾/再动/倍率/均按 burst_trait 字段解释。v7.31 口径：攻击增益/攻击方式增益（damage_mult、knockback、extra_hits、reset_action_on_kill）只作用于普攻，技能只吃自身倍率；属性/移动/护盾等非攻击增益仍全场景生效。attack_range_bonus 位于攻击前判定层，暂按全场景生效。 v7.33 口径：魂火是我方专属资源，burst_trait/burn_trait 增益仅对 team_id==0 的我方单位生效，敌方一律按未爆发处理（统一入口 SoulFireManager.is_unit_bursting）。 v7.65 口径：给敌人挂状态的 burn_stacks/stun_rounds/armor_break 已删除，爆发只影响战场数值/自生/辅助；龙裔爆发改为 damage_mult=1.25。",
   "units": {
     "swordsman": {
       "name": "剑士",
@@ -77,8 +77,8 @@
       "name": "龙裔",
       "burst_trait": {
         "id": "burst_dragonborn",
-        "desc": "附加2层灼烧",
-        "burn_stacks": 2
+        "desc": "伤害×1.25",
+        "damage_mult": 1.25
       }
     }
   },

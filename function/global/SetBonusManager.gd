@@ -20,8 +20,6 @@ const TIER2_QUALITY : int = 2
 
 var _bonuses : Dictionary = {}
 var _cross_bonuses : Dictionary = {}
-## ★ v7.52：指定防具组合套装（单位内 2 件，按 item_id 判定，不走标签计数）
-var _item_sets : Dictionary = {}
 
 
 func _ready():
@@ -40,20 +38,15 @@ func load_bonuses():
 		return
 	_bonuses.clear()
 	_cross_bonuses.clear()
-	_item_sets.clear()
 	for key in data:
 		if key == "cross_bonuses":
 			var cb : Dictionary = data[key]
 			for cid in cb:
 				_cross_bonuses[cid] = cb[cid]
-		elif key == "item_sets":
-			var iset : Dictionary = data[key]
-			for sid in iset:
-				_item_sets[sid] = iset[sid]
 		else:
 			_bonuses[key] = data[key]
-	print("[SetBonusManager] 加载 %d 个套装 + %d 个交叉效果 + %d 个指定组合" % [
-		_bonuses.size(), _cross_bonuses.size(), _item_sets.size()])
+	print("[SetBonusManager] 加载 %d 个套装 + %d 个交叉效果" % [
+		_bonuses.size(), _cross_bonuses.size()])
 
 
 func get_bonus(tag: String) -> Dictionary:
@@ -225,36 +218,4 @@ func get_active_cross_bonuses() -> Array:
 				break
 		if ok:
 			result.append({"id": cid, "data": b})
-	return result
-
-
-# ============================================================
-#  指定防具组合（单位内 2 件；单位最多 2 个防具槽，故不做队伍级）
-# ============================================================
-func get_item_set(set_id: String) -> Dictionary:
-	return _item_sets.get(set_id, {})
-
-
-## 该单位是否同时装备了指定组合的全部防具。Unit / UnitData 都可传。
-func has_item_set(unit, set_id: String) -> bool:
-	if not _item_sets.has(set_id) or unit == null:
-		return false
-	var slots_v : Variant = unit.get("armor_slots")
-	if not (slots_v is Array):
-		return false
-	var owned : Dictionary = {}
-	for sv in (slots_v as Array):
-		if sv == null: continue
-		owned[str(sv.get("item_id", ""))] = true
-	for iid in _item_sets[set_id].get("item_ids", []):
-		if not owned.has(str(iid)):
-			return false
-	return true
-
-
-func get_active_item_sets(unit) -> Array:
-	var result : Array = []
-	for sid in _item_sets:
-		if has_item_set(unit, str(sid)):
-			result.append({"id": str(sid), "data": _item_sets[sid]})
 	return result

@@ -68,17 +68,8 @@ func load_items():
 				if t is String:
 					item.tags.append(t)
 
-		# ★ v7.31：固定效果体系——不再有随机词条池，效果由标签+稀有度唯一决定
-		item.fixed_effect_id = str(dict.get("fixed_effect_id", ""))
-		item.fixed_effect_desc = str(dict.get("fixed_effect_desc", ""))
+		# ★ v7.66：固定效果/融合字段已移除，防具只保留基础数值与标签
 		item.upgrade_tier = int(dict.get("upgrade_tier", 0))
-
-		item.fusion_id = dict.get("fusion_id", "")
-		item.fusion_effect = dict.get("fusion_effect", "")
-
-		# ★ 步 2：熔铸防具字段
-		item.no_affix = bool(dict.get("no_affix", false))
-		item.no_fusion = bool(dict.get("no_fusion", false))
 		item.no_sell = bool(dict.get("no_sell", false))
 
 		# ★ 新增：读取熔铸防具效果
@@ -99,10 +90,7 @@ func load_items():
 		if item.type != "armor":
 			item.enable_direction = false
 			continue
-		if item_id.begins_with("melt_") \
-				or item.fusion_id != "" \
-				or item.no_affix \
-				or item.no_fusion:
+		if item_id.begins_with("melt_"):
 			item.enable_direction = false
 
 
@@ -133,21 +121,8 @@ func create_instance_with_affixes(item_id: String) -> ItemInstance:
 	# ★ v7.31：升级层级（普通/金/钻）由防具定义注入实例，与稀有度解耦，只乘防御数值
 	inst.upgrade_level = data.upgrade_tier
 	if data.type == "armor":
-		# ★ v7.31：固定效果——按 fixed_effect_id 取词条，值取该稀有度档位（完全确定性）
-		if data.fixed_effect_id != "":
-			var eff : Dictionary = AffixManager.get_affix(data.fixed_effect_id)
-			if not eff.is_empty():
-				var qvals : Dictionary = eff.get("quality_values", {})
-				var val : int = int(qvals.get(data.quality, int(eff.get("value_max", 1))))
-				inst.affixes = [{"id": data.fixed_effect_id, "value": val, "quality": data.quality}]
-			else:
-				inst.affixes = []
-		elif data.no_affix:
-			inst.affixes = []
-		else:
-			# 兼容旧数据（无固定效果字段）：不再随机，留空
-			inst.affixes = []
-
+		# ★ v7.66：防具词条体系待重建，当前实例不带任何词条（裸装）
+		inst.affixes = []
 		if data.enable_direction:
 			inst.direction = Direction.roll_birth_direction(data.quality)
 		else:

@@ -58,11 +58,6 @@ func _conditions_met(r: Dictionary, attacker, defender, extra: int) -> bool:
 		if not attacker_valid or attacker.get_scaled_affix_value(req_affix) <= 0.0:
 			return false
 
-	var req_fusion : String = str(r.get("requires_fusion", ""))
-	if req_fusion != "":
-		if not attacker_valid or not attacker.has_fusion_effect(req_fusion):
-			return false
-
 	if bool(r.get("requires_shield", false)):
 		if not attacker_valid or not StatusManager.has(attacker, StatusManager.SHELL):
 			return false
