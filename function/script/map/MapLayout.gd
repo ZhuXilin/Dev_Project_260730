@@ -8,7 +8,7 @@ class_name MapLayout
 @export var day3_variants: Array[MapLayoutDay] = []
 
 
-func get_day(day: int) -> MapLayoutDay:
+func get_day(day: int, rng: RandomNumberGenerator = null) -> MapLayoutDay:
 	var arr : Array = []
 	match day:
 		1: arr = day1_variants
@@ -16,6 +16,8 @@ func get_day(day: int) -> MapLayoutDay:
 		3: arr = day3_variants
 	if arr.is_empty():
 		return null
+	if rng != null:
+		return arr[rng.randi() % arr.size()]
 	return arr[randi() % arr.size()]
 
 

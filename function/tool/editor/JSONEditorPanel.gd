@@ -93,8 +93,8 @@ const FIELD_TRANSLATIONS : Dictionary = {
 	"kill_soul_fire": "击杀回魂火",
 	"move_and_defense": "移动+防御（旧版兼容）",
 	# ★ v6.70 钩子型遗物（方案A）：联动效果 key
-	"cycle_kill_burn": "轮回击杀挂灼烧层数",
-	"counter_frost": "守护反击挂冻寒层数",
+	"cycle_kill_burn": "轮回击杀施加灼烧（3 回合）",
+	"counter_frost": "守护反击施加冻寒（3 回合）",
 	# ★ v7.28：特性词条缩放字段
 	"school": "流派",
 	"attr": "挂靠属性",

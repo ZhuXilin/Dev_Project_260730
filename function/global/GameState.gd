@@ -104,6 +104,10 @@ var current_map_data : MapData:
 var map_snapshot : Dictionary:
 	get: return progress_state.map_snapshot
 	set(value): progress_state.map_snapshot = value
+## L1：本局地图随机种子（换局重掷，读档恢复）
+var run_seed : int:
+	get: return progress_state.run_seed
+	set(value): progress_state.run_seed = value
 var interrupt_state : InterruptState:
 	get: return progress_state.interrupt_state as InterruptState
 	set(value): progress_state.interrupt_state = value
@@ -498,6 +502,8 @@ func clear_current_reward():
 
 func start_new_cycle():
 	total_run_count += 1
+	# ★ L1：每局重掷地图种子；当天地图再由 seed_provider 派生 day seed。
+	run_seed = (int(Time.get_unix_time_from_system()) ^ (randi() & 0x7FFFFFFF)) & 0x7FFFFFFF
 	temp_gold = 0
 	armor_roll_quality_level = 0   # ★ v6.72：新局品质等级从 0 开始
 	shop_level = 0

@@ -535,7 +535,9 @@ func _lock_other_routes(selected: MapNode):
 func generate_map(day: int):
 	print("=== generate_map 开始，day=", day, " temp_gold=", GameState.temp_gold)
 	var layout : MapLayout = LevelManager.get_current_layout()
-	map_data = MapGenerator.generate_day(day, layout, level_list)
+	var gen_config : MapGenConfig = LevelManager.get_current_gen_config()
+	map_data = MapGenerator.generate_day(day, layout, level_list, gen_config, GameState.run_seed)
+	print("[MapScene] 生成地图 day=%d run_seed=%d" % [day, GameState.run_seed])
 
 	if map_data == null:
 		push_error("[MapScene] 地图布局缺失，返回营地")

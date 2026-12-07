@@ -17,13 +17,14 @@ var remaining_move : int = 0
 var used_move : int = 0
 var is_gray : bool = false
 var bleed_stacks : int = 0
-## ★ v6.62x：异常状态层数（战斗内临时，不写存档）。
-##   结构 {type: {"stacks": int, "source": Unit}}；type ∈ {灼烧, 冻寒, 中毒}。
+## ★ v7.58：异常状态（战斗内临时，不写存档）——持续回合制，已取消层数。
+##   结构 {type: {"turns": int, "source": Unit, "level": int, "quality": String}}；
+##   type ∈ {灼烧, 冻寒, 中毒}；turns=剩余回合，期间效果恒定、到期清除。
 ##   异常是防具词条的运行时表现，详见 AbnormalManager。
 var abnormal_stacks : Dictionary = {}
 ## ★ v6.62y：异常品质变体的战斗内临时状态（同样不写存档）。
 ## no_heal_rounds：引爆 epic+ 禁疗剩余回合；abnormal_slow_rounds：融雪 epic+ 减速剩余回合；
-## abnormal_free_detonate_used：引爆 legendary「每场首次不耗层」是否已用。
+## abnormal_free_detonate_used：引爆 legendary「每场首次不消耗状态」是否已用。
 var no_heal_rounds : int = 0
 var abnormal_slow_rounds : int = 0
 var abnormal_free_detonate_used : bool = false
@@ -52,7 +53,6 @@ var facing_dir : Vector2i = Vector2i(1, 0)
 @onready var abnormal_icons_root : Node2D = $AbnormalIcons
 @onready var status_icons : UnitStatusIcons = $AbnormalIcons/StatusIcons  # ★ v7.23：头顶图标统一管理器
 var _hp_bar_visible : bool = true
-var _abnormal_icon_nodes : Dictionary = {}   # type -> Label
 var _burst_icon_visible : bool = true           # ★ Tab 开关：头顶图标是否显示（与血条同开关）
 
 # ---- Buff（v4.6：减伤率） ----
@@ -102,7 +102,7 @@ var relic_strength_scale_damage: float = 0.0
 var relic_counter_damage_bonus: float = 0.0
 var relic_heal_bonus: float = 0.0
 var relic_auto_revive_available: bool = false
-## ★ v6.70 方案A 钩子遗物：轮回击杀后给最近敌人挂灼烧层数；守护反击后给攻击者挂冻寒层数。
+## ★ v6.70 方案A 钩子遗物：轮回击杀后给最近敌人施加灼烧；守护反击后给攻击者施加冻寒（均为 3 回合）。
 var relic_cycle_kill_burn : int = 0
 var relic_counter_frost : int = 0
 
@@ -204,43 +204,9 @@ func update_hp_bar():
 	hp_bar_fill.color = Color(0.9, 0.1, 0.1)
 
 
-## ★ v6.62x：刷新头顶异常状态小标记（敌我单位共用此场景，都会显示）。
-##   灼烧/冻寒用小色块：焰/霜，后缀层数；中毒改由 UnitStatusIcons 的绿色毒图标显示。
+## ★ v7.58：纯转发——异常图标/剩余回合显示全部收口到 UnitStatusIcons。
+##   保留此入口仅为兼容各模块已有调用，不再承载任何显示逻辑。
 func refresh_abnormal_icons() -> void:
-	if not is_instance_valid(abnormal_icons_root):
-		return
-	# 文字色块只保留灼烧/冻寒；中毒走图标模块，旧文字节点若存在则隐藏，避免重复显示
-	var cfg : Dictionary = {
-		"灼烧": ["焰", Color(0.95, 0.42, 0.18)],
-		"冻寒": ["霜", Color(0.45, 0.75, 0.95)],
-	}
-	var order : Array = ["灼烧", "冻寒"]
-	var stale_poison : Label = _abnormal_icon_nodes.get("中毒", null) as Label
-	if stale_poison != null and is_instance_valid(stale_poison):
-		stale_poison.visible = false
-	var slot : int = 0
-	for t in order:
-		var stacks : int = int(abnormal_stacks.get(t, {}).get("stacks", 0))
-		var icon : Label = _abnormal_icon_nodes.get(t, null) as Label
-		if stacks <= 0:
-			if icon != null: icon.visible = false
-			continue
-		if icon == null:
-			icon = Label.new()
-			icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			icon.z_index = 11
-			icon.add_theme_font_size_override("font_size", 6)
-			icon.add_theme_color_override("font_color", Color.WHITE)
-			icon.add_theme_color_override("font_outline_color", Color(0, 0, 0))
-			icon.add_theme_constant_override("outline_size", 2)
-			abnormal_icons_root.add_child(icon)
-			_abnormal_icon_nodes[t] = icon
-		var pair : Array = cfg[t]
-		icon.text = str(pair[0]) + str(stacks)
-		icon.add_theme_color_override("font_color", pair[1])
-		icon.position = Vector2(slot * 11.0, 0)
-		icon.visible = true
-		slot += 1
 	refresh_burst_ready_icon()
 
 
@@ -1257,10 +1223,9 @@ func get_total_move_range() -> int:
 		#   的单位（飞马 +2、剑狂战 +2）才有移动加成，其余单位靠各自的差异化强化。
 		var bt : Dictionary = SoulFireIdentity.get_burn_trait(unit_stats.unit_name, unit_stats.advanced_class)
 		base += int(bt.get("move_bonus_override", 0))
-	# ★ v6.62y：冻寒每层移动 -1，封顶 -2，至少保留 1 格（不硬控、不跳过行动）
-	var frost : int = int(abnormal_stacks.get("冻寒", {}).get("stacks", 0))
-	if frost > 0:
-		base = maxi(1, base - mini(AbnormalManager.FROST_MOVE_PENALTY_MAX, frost * AbnormalManager.FROST_MOVE_PENALTY))
+	# ★ v7.58：冻寒期间移动固定 -2（原满层值），至少保留 1 格（不硬控、不跳过行动）
+	if AbnormalManager.get_turns(self, AbnormalManager.TYPE_FROST) > 0:
+		base = maxi(1, base - AbnormalManager.FROST_MOVE_PENALTY)
 	# ★ v6.62y：融雪 epic+ 减速 2 回合，额外 -1（与冻寒惩罚叠加但不跳过行动）
 	if abnormal_slow_rounds > 0:
 		base = maxi(1, base - 1)

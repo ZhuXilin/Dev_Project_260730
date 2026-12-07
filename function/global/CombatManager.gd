@@ -140,7 +140,7 @@ func get_attackable_targets(unit: Unit) -> Array:
 			if not target or target.hit_points <= 0: continue
 			# ★ v7.22：猎杀者【隐藏】——上回合未攻击的单位本回合不可被单体发现/攻击
 			#   （AOE 范围伤害走独立循环，不经过这里，仍能击中隐藏单位）
-			if target.hide_ready and target.unit_stats.team_id != unit.unit_stats.team_id:
+			if StatusManager.has(target, StatusManager.HIDE) and target.unit_stats.team_id != unit.unit_stats.team_id:
 				continue
 			if is_healer:
 				if target.unit_stats.team_id == unit.unit_stats.team_id:
@@ -262,7 +262,7 @@ func calculate_reduction(defender, is_magic: bool, current_hp: int = -1, opts: D
 	var total : float = clampf(armor_bonus + affix_bonus + low_hp_bonus + buff_bonus \
 		+ guard_self_bonus + soulfire_bonus + terrain_bonus - shred, 0.0, REDUCTION_CAP)
 	# ★ v7.22：圣者【圣伤】——目标下回合所有减伤失效（物理/魔法都归零）
-	if _numi(defender.get("holy_wound_rounds")) > 0:
+	if StatusManager.has(defender, StatusManager.HOLY_WOUND):
 		total = 0.0
 	return {
 		"armor": armor_bonus, "affix": affix_bonus, "low_hp": low_hp_bonus,
@@ -340,7 +340,7 @@ func calculate_damage(attacker: Unit, defender: Unit, is_normal_attack: bool = t
 			var step : float = float(TalentManager.get_passive_params(attacker, "pass_snipe").get("range_damage_step", 0.1))
 			var dist : int = absi(attacker.grid_cell.x - defender.grid_cell.x) + absi(attacker.grid_cell.y - defender.grid_cell.y)
 			total_attack *= maxf(1.0, 1.0 + float(maxi(0, dist - 1)) * step)
-		if TalentManager.has_passive(attacker, "pass_stockpile") and attacker.stockpile_ready:
+		if TalentManager.has_passive(attacker, "pass_stockpile") and StatusManager.has(attacker, StatusManager.STOCKPILE):
 			var sm : float = float(TalentManager.get_passive_params(attacker, "pass_stockpile").get("stockpile_multiplier", 1.5))
 			total_attack *= sm
 
@@ -695,10 +695,10 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 		var sep : Dictionary = active_skill_data.effect_params
 		var stun : int = int(sep.get("stun_rounds", 0))
 		if stun > 0 and _is_alive(defender):
-			CombatStatus.apply_stun(defender, stun, false)
+			StatusManager.apply(defender, StatusManager.STUN, {"rounds": stun})
 			SignalBus.request_hint_override.emit("眩晕 · %s 跳过 %d 回合" % [defender.unit_stats.display_name, stun], 0.9)
 		if bool(sep.get("grant_shell", false)):
-			CombatStatus.grant_shield(attacker, true)
+			StatusManager.apply(attacker, StatusManager.SHELL, {"show_hint": true})
 		_settle_active_skill(attacker, active_skill_id, active_skill_data)
 
 	if has_skill and TalentManager.is_talent_ready(attacker, "lifesteal"):
@@ -714,19 +714,19 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 		var cp : Dictionary = TalentManager.get_passive_params(attacker, "pass_crush")
 		if randf() < float(cp.get("crush_chance", 0.25)):
 			var cst : int = int(cp.get("stun_rounds", 1))
-			CombatStatus.apply_stun(defender, cst, false)
+			StatusManager.apply(defender, StatusManager.STUN, {"rounds": cst})
 			SignalBus.request_hint_override.emit("击溃 · %s 眩晕 %d 回合" % [defender.unit_stats.display_name, cst], 0.9)
 
 	# ★ v7.24：圣者【圣伤】——被攻击的敌方下回合所有减伤失效（头顶剑图标）
 	if _is_alive(defender) and TalentManager.has_passive(attacker, "pass_holy_wound"):
 		var hw : int = int(TalentManager.get_passive_params(attacker, "pass_holy_wound").get("holy_wound_rounds", 1))
-		CombatStatus.apply_holy_wound(defender, hw, false)
+		StatusManager.apply(defender, StatusManager.HOLY_WOUND, {"rounds": hw})
 
 	# ★ v7.25：咒术师【寂静】——被攻击的敌方单位下回合进入眩晕、再下回合解除（100%触发，2 回合）
 	#   眩晕图标由 UnitStatusIcons 统一显示（8bit_dizz_icon.png）
 	if _is_alive(defender) and TalentManager.has_passive(attacker, "pass_silence"):
 		var sr : int = int(TalentManager.get_passive_params(attacker, "pass_silence").get("silence_stun_rounds", 2))
-		CombatStatus.apply_stun(defender, sr, false)
+		StatusManager.apply(defender, StatusManager.STUN, {"rounds": sr})
 		SignalBus.request_hint_override.emit("寂静 · %s 眩晕 %d 回合" % [defender.unit_stats.display_name, sr], 0.9)
 
 	# ★ v7.22：灰烬吐息者【灰烬火焰】——攻击过的格子下回合还有伤害（内部检查被动）
@@ -860,7 +860,7 @@ func _execute_heal(attacker: Unit, defender: Unit, forced_skill_id: String = "")
 	var actual_heal : int = CombatHeal.apply(defender, total_heal, false, true, true, false)
 	# ★ v7.24：守护者【圣盾】——被普攻回复的我方单位产生一次护盾（技能治疗不算）
 	if forced_skill_id == "" and actual_heal > 0 and TalentManager.has_passive(attacker, "pass_holy_shield"):
-		CombatStatus.grant_shield(defender, false)
+		StatusManager.apply(defender, StatusManager.SHELL)
 
 	# ★ v7.07：爆发态普攻治疗——全局 ×1.3 倍率已删除，只保留 burst_trait 特效（团队治疗/净化/回魂火）。
 	#   主动技能治疗照常释放，不触发爆发。
@@ -1101,7 +1101,8 @@ func _on_kill(attacker: Unit, _defender: Unit) -> bool:
 		if attacker.relic_cycle_kill_burn > 0:
 			var near: Unit = _nearest_enemy(attacker)
 			if near != null:
-				AbnormalManager.apply_burn_stacks(attacker, near, attacker.relic_cycle_kill_burn)
+				StatusManager.apply(near, StatusManager.BURN, {
+					"source": attacker, "quality": "epic"})
 				SignalBus.request_hint_override.emit("轮回余烬 · %s 灼烧" % near.unit_stats.unit_name, 0.8)
 		SoulFireManager.on_kill(1)
 		# ★ v6.59：F3 轮回链阵型效果已移除（轮回自身击杀回魂火仍保留）
@@ -1250,31 +1251,33 @@ func _apply_burst_trait_effects(attacker: Unit, defender: Unit, _base_damage: in
 	if not is_instance_valid(attacker) or cfg.is_empty():
 		return
 	# ★ v6.72h-P0：身份表此前配了但无消费的字段，逐项补实现。
-	# 0) 净化（牧师爆发 cleanse）：清自身异常层数 + 禁疗/减速负面，给全队也清 1 层。
+	# 0) 净化（牧师爆发 cleanse）：清全队异常状态 + 禁疗/减速负面各 1 回合。
 	var cleanse : int = int(cfg.get("cleanse", 0))
 	if cleanse > 0:
 		for u in UnitManager.unit_list:
 			if not is_instance_valid(u) or u.unit_stats.team_id != attacker.unit_stats.team_id:
 				continue
 			for _i in range(cleanse):
-				# 优先清灼烧/冻寒/中毒（异常层数），再清禁疗回合
-				var types : Array = AbnormalManager.ALL_TYPES
+				# ★ v7.57：净化统一走 StatusManager.remove，不再直接改状态字段。
+				#   优先清灼烧/冻寒/中毒（全清），再清禁疗/减速（各 -1 回合）。
+				var abn_ids : Array = [StatusManager.BURN, StatusManager.FROST, StatusManager.POISON]
 				var cleared : bool = false
-				for t in types:
-					if AbnormalManager.get_stacks(u, str(t)) > 0:
-						AbnormalManager.clear_stacks(u, str(t))
+				for sid in abn_ids:
+					if StatusManager.has(u, str(sid)):
+						StatusManager.remove(u, str(sid), {"all": true})
 						cleared = true
 						break
-				if not cleared and u.no_heal_rounds > 0:
-					u.no_heal_rounds -= 1
+				if not cleared and StatusManager.has(u, StatusManager.NO_HEAL):
+					StatusManager.remove(u, StatusManager.NO_HEAL, {"decrement": 1})
 					cleared = true
-				if not cleared and u.abnormal_slow_rounds > 0:
-					u.abnormal_slow_rounds = maxi(0, u.abnormal_slow_rounds - 1)
+				if not cleared and StatusManager.has(u, StatusManager.SLOW):
+					StatusManager.remove(u, StatusManager.SLOW, {"decrement": 1})
 					break
-		SignalBus.request_hint_override.emit("净化 · 全队清除 %d 层负面" % cleanse, 1.0)
+		SignalBus.request_hint_override.emit("净化 · 全队清除 %d 项负面" % cleanse, 1.0)
 	var burn_stacks : int = int(cfg.get("burn_stacks", 0))
 	if burn_stacks > 0 and is_instance_valid(defender) and defender.hit_points > 0:
-		AbnormalManager.apply_burn_stacks(attacker, defender, burn_stacks)
+		StatusManager.apply(defender, StatusManager.BURN, {
+			"source": attacker, "quality": "epic"})
 	# 3) 团队治疗 + 回魂火（牧师爆发）
 	var team_heal : float = float(cfg.get("team_heal_ratio", 0.0))
 	if team_heal > 0.0:
@@ -1305,7 +1308,7 @@ func _apply_burst_trait_effects(attacker: Unit, defender: Unit, _base_damage: in
 	# 7) ★ v6.72h-P0：飞马爆发眩晕（stun_rounds）
 	var bstun : int = int(cfg.get("stun_rounds", 0))
 	if bstun > 0 and is_instance_valid(defender) and defender.hit_points > 0:
-		CombatStatus.apply_stun(defender, bstun, false)
+		StatusManager.apply(defender, StatusManager.STUN, {"rounds": bstun})
 		SignalBus.request_hint_override.emit("眩晕 · %s 跳过 %d 回合" % [defender.unit_stats.unit_name, bstun], 0.9)
 	# 8) ★ v6.72h-P0：弓手爆发破甲（armor_break）——给目标挂破甲 debuff
 	if bool(cfg.get("armor_break", false)) and is_instance_valid(defender) and defender.hit_points > 0:
@@ -1435,7 +1438,7 @@ func _apply_damage_with_effects(defender: Unit, damage: int, attacker: Unit, is_
 	# ★ v7.24：护甲免疫一次物理受击（统一走 CombatStatus）
 	# ★ v7.34：消耗成功时补一条文字提示，避免"图标没了但不知道发生了什么"的困惑；
 	#   魔法攻击按设计不消耗物理护甲（盾牌挡法术无效），此时护甲图标保留是正确的。
-	if attacker != null and not _is_magic_attack(attacker.unit_stats) and CombatStatus.consume_shield(defender):
+	if attacker != null and not _is_magic_attack(attacker.unit_stats) and StatusManager.remove(defender, StatusManager.SHELL):
 		SignalBus.request_damage_popup.emit(defender.global_position, 0, false, false, false)
 		var shield_name : String = defender.unit_stats.display_name if defender.unit_stats != null and defender.unit_stats.display_name != "" else "单位"
 		SignalBus.request_hint_override.emit("护甲抵挡 · %s 免疫本次物理受击" % shield_name, 0.9)
@@ -1516,7 +1519,7 @@ func _apply_damage_with_effects(defender: Unit, damage: int, attacker: Unit, is_
 	var defeated = defender.apply_damage(damage)
 	# ★ v7.24：盾卫【护盾】——受击后产生一次护盾（只在真受伤且存活时）
 	if not defeated and TalentManager.has_passive(defender, "pass_shield"):
-		CombatStatus.grant_shield(defender, false)
+		StatusManager.apply(defender, StatusManager.SHELL)
 	if show_popup:
 		SignalBus.request_damage_popup.emit(defender.global_position, damage, is_crit, false, false)
 	_play_hurt_effect(defender, attacker)
@@ -1533,7 +1536,7 @@ func _apply_damage_with_effects(defender: Unit, damage: int, attacker: Unit, is_
 			defeated = true
 			if not _try_revive(defender):
 				return true
-		# 施加端：按概率给目标挂层（放在消费之后，避免刚上的层被自己立刻引爆吃掉）
+		# 施加端：按概率给目标施加异常（放在消费之后，避免刚上的异常被自己立刻引爆吃掉）
 		AbnormalManager.apply_from_attack(attacker, defender)
 		# 受击端：冰冻流「寒霜」按概率给攻击方上冻寒
 		AbnormalManager.apply_frost_on_hit(defender, attacker)
@@ -1645,7 +1648,7 @@ func apply_knockback(attacker: Unit, defender: Unit, kb: int, main_damage: int, 
 			popup_idx += 1
 		var st: int = int(ev.get("stun", 0))
 		if st > 0 and is_instance_valid(victim) and victim.hit_points > 0:
-			CombatStatus.apply_stun(victim, st, false)
+			StatusManager.apply(victim, StatusManager.STUN, {"rounds": st})
 	if hints.size() > 0:
 		SignalBus.request_hint_override.emit(hints[hints.size() - 1], 0.9)
 
@@ -1819,9 +1822,8 @@ func _execute_counter(attacker: Unit, defender: Unit) -> void:
 			SoulFireManager.on_hit(1)
 		# ★ v6.70 方案A：钩子遗物「霜铁反噬」——反击命中后给攻击者挂冻寒（遗物效果，保留）。
 		if defender.relic_counter_frost > 0:
-			AbnormalManager._add_stack(attacker, AbnormalManager.TYPE_FROST,
-				defender.relic_counter_frost, defender,
-				BuildManager.get_effective_school_level(defender, "冰冻"), "epic", AbnormalManager.MAX_STACKS)
+			AbnormalManager.apply_forced(attacker, AbnormalManager.TYPE_FROST, defender,
+				BuildManager.get_effective_school_level(defender, "冰冻"), "epic")
 			SignalBus.request_hint_override.emit("霜铁反噬 · %s 冻寒" % attacker.unit_stats.unit_name, 0.8)
 
 

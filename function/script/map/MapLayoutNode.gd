@@ -3,6 +3,8 @@ class_name MapLayoutNode
 
 @export var node_type: MapNode.NodeType = MapNode.NodeType.NORMAL
 @export var random_pool: Array[MapNode.NodeType] = []
+## L1：逐节点权重覆盖，元素为 MapWeightEntry；留空 = 沿用权重插槽的全局表（等权）。
+@export var weight_overrides: Array[MapWeightEntry] = []
 @export var position: Vector2 = Vector2.ZERO
 @export var layer: int = 0
 @export var connects_to: Array[int] = []

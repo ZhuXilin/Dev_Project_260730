@@ -7,7 +7,7 @@ extends CanvasLayer
 ## 提供四类专项测试 + 敌我单位选择 + 装备选择：
 ##   1) 位移与击退：手动移动 / 触发 GridPushManager.push 看落点伤害
 ##   2) 数值伤害：改 HP / 普攻伤害跳字
-##   3) debuff 与 DOT：挂层 / 引爆 / tick 掉血
+##   3) debuff 与 DOT：挂异常（持续回合）/ 引爆 / tick 掉血
 ##   4) 敌方 AI 单步：跑一次 EnemyAI 决策
 ## 纯测试工具，路径在 function/tool/ 下，UIButtonManager 不套皮肤。
 
@@ -227,9 +227,9 @@ func _build_right_column(parent: VBoxContainer) -> void:
 	parent.add_child(_section("=== debuff/DOT ==="))
 	var db_row := HBoxContainer.new()
 	db_row.add_theme_constant_override("separation", 2)
-	db_row.add_child(_btn("+灼烧3", _add_debuff.bind(AbnormalManager.TYPE_BURN, 3)))
-	db_row.add_child(_btn("+冻寒3", _add_debuff.bind(AbnormalManager.TYPE_FROST, 3)))
-	db_row.add_child(_btn("+中毒3", _add_debuff.bind(AbnormalManager.TYPE_POISON, 3)))
+	db_row.add_child(_btn("+灼烧3回合", _add_debuff.bind(AbnormalManager.TYPE_BURN, 3)))
+	db_row.add_child(_btn("+冻寒3回合", _add_debuff.bind(AbnormalManager.TYPE_FROST, 3)))
+	db_row.add_child(_btn("+中毒3回合", _add_debuff.bind(AbnormalManager.TYPE_POISON, 3)))
 	parent.add_child(db_row)
 	var db_row2 := HBoxContainer.new()
 	db_row2.add_theme_constant_override("separation", 2)
@@ -468,11 +468,12 @@ func _set_low_hp() -> void:
 
 
 # ---------- 3) debuff 与 DOT ----------
-func _add_debuff(type: String, stacks: int) -> void:
+func _add_debuff(type: String, _unused_stacks: int) -> void:
 	if not _valid():
 		return
-	AbnormalManager._add_stack(_selected, type, stacks, null, 0, "epic", 4)
-	_after_action("+%d %s" % [stacks, type])
+	# 持续回合制：取消层数，施加即满额 3 回合
+	AbnormalManager.apply_forced(_selected, type, null, 0, "epic")
+	_after_action("+%s（%d 回合）" % [type, AbnormalManager.STATUS_DURATION])
 
 
 func _tick_dot() -> void:
@@ -486,21 +487,20 @@ func _tick_dot() -> void:
 func _detonate_burn() -> void:
 	if not _valid():
 		return
-	var n: int = AbnormalManager.get_stacks(_selected, AbnormalManager.TYPE_BURN)
+	var n: int = AbnormalManager.get_turns(_selected, AbnormalManager.TYPE_BURN)
 	if n <= 0:
-		_hint_label.text = "无灼烧层可引爆"
+		_hint_label.text = "无灼烧可引爆"
 		return
-	var dmg: int = maxi(1, int(_selected.unit_stats.attack * 0.25 * n))
-	AbnormalManager.clear_stacks(_selected, AbnormalManager.TYPE_BURN)
+	var dmg: int = maxi(1, int(_selected.unit_stats.attack * AbnormalManager.CONSUME_RATIO[AbnormalManager.TYPE_BURN]))
+	AbnormalManager.clear_type(_selected, AbnormalManager.TYPE_BURN)
 	_selected.apply_damage(dmg)
-	_after_action("引爆 %d 层 → %d 伤害" % [n, dmg])
+	_after_action("引爆（剩 %d 回合） → %d 伤害" % [n, dmg])
 
 
 func _clear_debuff() -> void:
 	if not _valid():
 		return
-	for t in AbnormalManager.ALL_TYPES:
-		AbnormalManager.clear_stacks(_selected, t)
+	AbnormalManager.clear_type(_selected)
 	_after_action("清异常")
 
 
@@ -551,9 +551,9 @@ func _refresh() -> void:
 	var lines: Array[String] = []
 	lines.append("选中: %s" % (_name(_selected) if _selected != null and is_instance_valid(_selected) else "无"))
 	for u in _living_units():
-		var burn: int = AbnormalManager.get_stacks(u, AbnormalManager.TYPE_BURN)
-		var frost: int = AbnormalManager.get_stacks(u, AbnormalManager.TYPE_FROST)
-		var poison: int = AbnormalManager.get_stacks(u, AbnormalManager.TYPE_POISON)
+		var burn: int = AbnormalManager.get_turns(u, AbnormalManager.TYPE_BURN)
+		var frost: int = AbnormalManager.get_turns(u, AbnormalManager.TYPE_FROST)
+		var poison: int = AbnormalManager.get_turns(u, AbnormalManager.TYPE_POISON)
 		var team: String = "我" if u.unit_stats.team_id == 0 else "敌"
 		var mark: String = "▶" if u == _selected else " "
 		lines.append("%s%s %s %s HP%d/%d 烧%d冻%d毒%d" % [

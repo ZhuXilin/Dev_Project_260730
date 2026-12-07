@@ -274,7 +274,7 @@ func _pick_next_actor() -> Unit:
 			continue
 		if u.unit_stats == null or u.unit_stats.team_id != 0:
 			continue
-		if u.hit_points <= 0 or not u.can_act_this_turn or u.has_acted or u.stun_rounds > 0:
+		if u.hit_points <= 0 or not u.can_act_this_turn or u.has_acted or StatusManager.has(u, StatusManager.STUN):
 			continue
 		return u
 	return null

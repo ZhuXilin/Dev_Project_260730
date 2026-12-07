@@ -26,6 +26,8 @@ const CURRENT_VERSION = 11
 
 # ---- 进度 ----
 @export var current_day: int = 1
+## L1：本局地图随机种子
+@export var run_seed: int = 0
 @export var visited_nodes: Array = []
 @export var selected_node_id: String = ""
 @export var main_unit_name: String = ""

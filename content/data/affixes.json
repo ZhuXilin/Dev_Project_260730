@@ -180,7 +180,7 @@
   "affix_frost_consume": {
 	"id": "affix_frost_consume",
 	"name": "碎冰",
-	"description": "消费冻寒层数造成大量伤害（随智力放大）",
+	"description": "消费冻寒造成大量伤害（随智力放大）",
 	"type": "abnormal_frost_consume",
 	"value_min": 25,
 	"value_max": 25,
@@ -232,7 +232,7 @@
   "affix_burn_consume": {
 	"id": "affix_burn_consume",
 	"name": "引爆专精",
-	"description": "消费灼烧层数造成大量伤害（随智力放大）",
+	"description": "消费灼烧造成大量伤害（随智力放大）",
 	"type": "abnormal_burn_consume",
 	"value_min": 25,
 	"value_max": 25,
@@ -284,7 +284,7 @@
   "affix_poison_consume": {
 	"id": "affix_poison_consume",
 	"name": "降解",
-	"description": "消费中毒层数造成大量伤害并回血（随信仰放大）",
+	"description": "消费中毒造成大量伤害并回血（随信仰放大）",
 	"type": "abnormal_poison_consume",
 	"value_min": 25,
 	"value_max": 25,

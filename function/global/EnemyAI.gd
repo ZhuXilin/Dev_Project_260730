@@ -18,7 +18,7 @@ func _visible_enemies(observer: Unit) -> Array:
 		if not is_instance_valid(e) or e.unit_stats == null: continue
 		if e.hit_points <= 0: continue
 		if e.unit_stats.team_id == observer.unit_stats.team_id: continue
-		if bool(e.get("hide_ready")): continue
+		if StatusManager.has(e, StatusManager.HIDE): continue
 		out.append(e)
 	return out
 
@@ -272,7 +272,7 @@ func _decide_action(unit: Unit):
 	#   导致 reset_turn 虽然灰显了单位，AI 队列仍让它攻击/移动。
 	if not is_instance_valid(unit) or unit.hit_points <= 0:
 		return null
-	if int(unit.stun_rounds) > 0 or not unit.can_act_this_turn:
+	if StatusManager.has(unit, StatusManager.STUN) or not unit.can_act_this_turn:
 		return {"type": "wait", "unit": unit}
 
 	# ★ 新增：血量不满时，优先去捡血瓶
@@ -538,12 +538,12 @@ func _evaluate_attack(unit: Unit, allow_healer: bool = false):
 		var is_kill = damage >= enemy.hit_points
 		var score = damage * 2
 
-		# ★ v6.62y：异常链路——本单位有消费词条且目标已叠 ≥2 层时优先攻击，
+		# ★ v7.58：异常链路——本单位有消费词条且目标带该异常时优先攻击，
 		#   否则托管下三条「施加→消费」短链路都不会被触发。
 		var abn_profile : Dictionary = AbnormalManager.get_profile(unit)
 		for abn_type : String in AbnormalManager.ALL_TYPES:
 			var can_consume : bool = int(abn_profile.get(abn_type, {}).get("consume_value", 0)) > 0
-			if can_consume and AbnormalManager.get_stacks(enemy, abn_type) >= 2:
+			if can_consume and AbnormalManager.get_turns(enemy, abn_type) > 0:
 				score += 120
 				break
 

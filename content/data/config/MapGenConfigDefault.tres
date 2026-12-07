@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="MapGenConfig" format=3]
+
+[ext_resource type="Script" path="res://function/script/map/MapGenConfig.gd" id="1_cfg"]
+[ext_resource type="Script" path="res://function/script/map/MapStaticWeightProvider.gd" id="2_wp"]
+[ext_resource type="Script" path="res://function/script/map/MapSeedProvider.gd" id="3_sp"]
+[ext_resource type="Script" path="res://function/script/map/MapQuotaResolver.gd" id="4_nr"]
+[ext_resource type="Resource" path="res://content/data/config/rules/MapGenRules_Default.tres" id="5_rules"]
+
+[sub_resource type="Resource" id="Resource_wp"]
+script = ExtResource("2_wp")
+default_weight = 1.0
+
+[sub_resource type="Resource" id="Resource_sp"]
+script = ExtResource("3_sp")
+salt = 0
+
+[sub_resource type="Resource" id="Resource_nr"]
+script = ExtResource("4_nr")
+
+[resource]
+script = ExtResource("1_cfg")
+config_name = "默认线"
+weight_provider = SubResource("Resource_wp")
+seed_provider = SubResource("Resource_sp")
+node_resolver = SubResource("Resource_nr")
+rules = ExtResource("5_rules")

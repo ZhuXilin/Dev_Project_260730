@@ -64,23 +64,18 @@ func _conditions_met(r: Dictionary, attacker, defender, extra: int) -> bool:
 			return false
 
 	if bool(r.get("requires_shield", false)):
-		if not attacker_valid or not CombatStatus.has_shield(attacker):
+		if not attacker_valid or not StatusManager.has(attacker, StatusManager.SHELL):
 			return false
 
 	var req_stack : String = str(r.get("target_stack", ""))
 	if req_stack != "":
-		if not defender_valid or AbnormalManager.get_stacks(defender, req_stack) <= 0:
+		if not defender_valid or AbnormalManager.get_turns(defender, req_stack) <= 0:
 			return false
 
 	if bool(r.get("target_any_stack", false)):
 		if not defender_valid:
 			return false
-		var any : bool = false
-		for t in AbnormalManager.ALL_TYPES:
-			if AbnormalManager.get_stacks(defender, t) > 0:
-				any = true
-				break
-		if not any:
+		if not AbnormalManager.has_any(defender):
 			return false
 
 	var min_overflow : int = int(r.get("min_overflow", 0))

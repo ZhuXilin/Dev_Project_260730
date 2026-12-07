@@ -1,7 +1,7 @@
 [gd_resource type="Resource" script_class="MapData" format=3 uid="uid://cawfvk4evgngk"]
 
 [ext_resource type="PackedScene" uid="uid://bxq36pfsygm0" path="res://content/scenes/maps/type001/day2/map_boss01.tscn" id="1_8bp1p"]
-[ext_resource type="Script" uid="uid://ljo1eo241sn4" path="res://function/resource/MapData.gd" id="2_s4u5m"]
+[ext_resource type="Script" uid="uid://ljo1eo241sn4" path="res://function/script/map/MapData.gd" id="2_s4u5m"]
 
 [resource]
 script = ExtResource("2_s4u5m")

@@ -74,6 +74,7 @@ func _build_save_data() -> SaveData:
 	save.window_size = DisplayServer.window_get_size()
 
 	save.current_day = GameState.current_day
+	save.run_seed = GameState.run_seed
 	save.main_unit_name = GameState.main_unit_name
 	save.current_faction = GameState.current_faction
 	save.current_node_key = GameState.current_node_key
@@ -184,6 +185,7 @@ func _apply_save_data(save: SaveData):
 	Globals.set_game_speed(save.game_speed)
 	
 	GameState.current_day = save.current_day
+	GameState.run_seed = int(save.run_seed)
 	LevelManager.current_day = save.current_day - 1
 	GameState.main_unit_name = save.main_unit_name
 	GameState.resume_node_id = save.selected_node_id

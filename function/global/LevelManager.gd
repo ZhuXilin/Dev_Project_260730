@@ -76,6 +76,13 @@ func get_current_layout() -> MapLayout:
 	return _current_entry.layout
 
 
+## ★ L1：当前地图线的生成配置（权重 / 种子 / 节点逻辑插槽）
+func get_current_gen_config() -> MapGenConfig:
+	if _current_entry == null:
+		return null
+	return _current_entry.gen_config
+
+
 func get_map_for_node_type(node_type: int, main_unit: String = "") -> MapData:
 	var day_levels = get_current_day_levels()
 	if day_levels.is_empty():
@@ -109,7 +116,7 @@ func get_random_map_for_node_type(node_type: int, main_unit: String = "") -> Map
 	return maps[0]
 
 
-func get_random_maps_for_node_type(node_type: int, count: int, main_unit: String = "") -> Array:
+func get_random_maps_for_node_type(node_type: int, count: int, main_unit: String = "", rng: RandomNumberGenerator = null) -> Array:
 	var result : Array = []
 	if count <= 0: return result
 	var day_levels = get_current_day_levels()
@@ -125,14 +132,26 @@ func get_random_maps_for_node_type(node_type: int, count: int, main_unit: String
 	)
 	if type_filtered.is_empty(): return result
 	var pool = type_filtered.duplicate()
-	pool.shuffle()
+	_shuffle_pool(pool, rng)
 	for i in range(count):
 		if i < pool.size():
 			result.append(_clone_map_data(pool[i], node_type))
 		else:
-			pool.shuffle()
+			_shuffle_pool(pool, rng)
 			result.append(_clone_map_data(pool[i % pool.size()], node_type))
 	return result
+
+
+## rng 为空时沿用全局随机；传入 rng 时整条链路可复现。
+static func _shuffle_pool(pool: Array, rng: RandomNumberGenerator) -> void:
+	if rng == null:
+		pool.shuffle()
+		return
+	for i in range(pool.size() - 1, 0, -1):
+		var j: int = rng.randi() % (i + 1)
+		var tmp = pool[i]
+		pool[i] = pool[j]
+		pool[j] = tmp
 
 
 func _clone_map_data(src: MapData, node_type: int) -> MapData:

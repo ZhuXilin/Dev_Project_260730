@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="MapGenRules" format=3]
+
+[ext_resource type="Script" path="res://function/script/map/MapGenRules.gd" id="1_rules"]
+
+[resource]
+script = ExtResource("1_rules")
+rules_name = "探索线"
+max_per_type = {1: 2, 2: 1, 3: 2, 5: 2, 6: 2, 7: 2}
+min_per_type = {3: 1, 7: 1}
+elite_min_layer = 2
+elite_no_adjacent = true
+question_guarantee = true
+noncombat_per_layer = true
+min_noncombat_per_day = 2
+intensity_by_layer = Array[int]([0, 0, 1, 1, 2])
+intensity_jitter = 0
+wave_by_layer = Array[int]([1, 1, 2, 2, 2])
+reinforce_by_layer = Array[int]([0, 0, 0, 1, 1])
+reward_mult_requires_intensity = true
+reward_mult_pool = Array[float]([1.0, 1.5])
+exclude_last_variant = false
+scene_pool_strategy = 0
+tag_bias_enabled = true

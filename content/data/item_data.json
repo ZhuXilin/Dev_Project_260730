@@ -56,7 +56,7 @@
 	"type": "armor",
 	"use_type": "equipment",
 	"fixed_effect_id": "affix_poison_consume",
-	"fixed_effect_desc": "消费中毒层数造成大量伤害并回血（随信仰放大）",
+	"fixed_effect_desc": "消费中毒造成大量伤害并回血（随信仰放大）",
 	"no_affix": true
   },
   "burning_core": {
@@ -98,7 +98,7 @@
 	"type": "armor",
 	"use_type": "equipment",
 	"fixed_effect_id": "affix_frost_consume",
-	"fixed_effect_desc": "消费冻寒层数造成大量伤害（随智力放大）",
+	"fixed_effect_desc": "消费冻寒造成大量伤害（随智力放大）",
 	"no_affix": true
   },
   "ember_ring": {
@@ -201,7 +201,7 @@
 	"type": "armor",
 	"use_type": "equipment",
 	"fixed_effect_id": "affix_burn_consume",
-	"fixed_effect_desc": "消费灼烧层数造成大量伤害（随智力放大）",
+	"fixed_effect_desc": "消费灼烧造成大量伤害（随智力放大）",
 	"no_affix": true
   },
   "flamebrand_plate": {

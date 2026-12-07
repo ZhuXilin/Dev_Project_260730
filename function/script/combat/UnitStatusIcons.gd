@@ -6,8 +6,8 @@ extends Node2D
 ##   数据驱动——后续新增图标只需在 ICON_SPECS 加一项 + 在 _eval_condition 加一条。
 ##
 ##   挂在 Unit.tscn 的 AbnormalIcons 节点下，由 Unit 调用 refresh(unit, global_visible)。
-##   灼烧/冻寒色块（焰/霜 Label）仍由 Unit.refresh_abnormal_icons 管理；
-##   中毒改用本模块的 8bit_poison_icon.png 绿色图标显示，不再叠文字色块。
+##   ★ v7.58：灼烧/冻寒的剩余回合文字标记（焰N/霜N，N=剩余回合）也并入本模块统一显示，
+##   Unit.refresh_abnormal_icons 退化为纯转发，显示逻辑全在这一处。
 
 # ---- 布局常量 ----
 const ICON_SIZE : float = 6.0          # 每图标边长（与 8bit_soulfire_icon 一致 6×6）
@@ -51,6 +51,14 @@ var _global_visible : bool = true       # Tab 开关（与血条同开关）
 var _soulfire_ready : bool = false
 var _soulfire_lack : int = 0
 
+## ★ v7.58：异常持续回合文字标记（灼烧焰N / 冻寒霜N，N=剩余回合）。
+##   type -> [文字, 颜色]。中毒走 ICON_SPECS 的绿色图标，不在这里。
+const ABNORMAL_TEXT_SPECS : Dictionary = {
+	"灼烧": ["焰", Color(0.95, 0.42, 0.18)],
+	"冻寒": ["霜", Color(0.45, 0.75, 0.95)],
+}
+var _abnormal_labels : Dictionary = {}  # type -> Label
+
 
 func _ready() -> void:
 	_build_nodes()
@@ -85,6 +93,20 @@ func _build_nodes() -> void:
 	_number_label.add_theme_font_size_override("font_size", 6)
 	_number_label.add_theme_color_override("font_color", COLOR_NUMBER)
 	add_child(_number_label)
+	# ★ v7.58：异常剩余回合文字标记节点（挂在本节点下，与图标同坐标系，
+	#   这样 _build_nodes 的 get_children 清理能覆盖到，避免重复创建）
+	_abnormal_labels.clear()
+	for t in ABNORMAL_TEXT_SPECS.keys():
+		var lb := Label.new()
+		lb.name = "Abnormal_%s" % t
+		lb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lb.z_index = 11
+		lb.add_theme_font_size_override("font_size", 6)
+		lb.add_theme_color_override("font_color", Color.WHITE)
+		lb.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+		lb.add_theme_constant_override("outline_size", 2)
+		add_child(lb)
+		_abnormal_labels[t] = lb
 
 
 ## 主刷新入口——Unit 的所有状态变化都调这里。
@@ -139,6 +161,34 @@ func refresh(unit: Node2D, global_visible: bool = true) -> void:
 	if is_instance_valid(_number_label):
 		_number_label.visible = false
 
+	# ★ v7.58：异常持续回合文字标记（焰N/霜N，N=剩余回合）——显示逻辑统一在此
+	_refresh_abnormal_texts(unit, base_show)
+
+
+## ★ v7.58：灼烧/冻寒的持续回合文字标记显示（焰N/霜N，N=剩余回合）。
+##   与 ICON_SPECS 图标同受 Tab 开关与存活判定控制。
+func _refresh_abnormal_texts(unit: Node2D, base_show: bool) -> void:
+	var stacks_v : Variant = unit.get("abnormal_stacks")
+	var map : Dictionary = stacks_v if stacks_v is Dictionary else {}
+	var slot : int = 0
+	for t in ABNORMAL_TEXT_SPECS.keys():
+		var lb : Label = _abnormal_labels.get(t, null) as Label
+		if lb == null or not is_instance_valid(lb):
+			continue
+		var turns : int = 0
+		var e : Variant = map.get(t, null)
+		if e is Dictionary:
+			turns = int((e as Dictionary).get("turns", 0))
+		if turns <= 0 or not base_show:
+			lb.visible = false
+			continue
+		var pair : Array = ABNORMAL_TEXT_SPECS[t]
+		lb.text = str(pair[0]) + str(turns)
+		lb.add_theme_color_override("font_color", pair[1])
+		lb.position = Vector2(slot * 11.0, 0)
+		lb.visible = true
+		slot += 1
+
 
 ## 单个图标的显示条件——新增图标时在这里加分支即可。
 func _eval_condition(id: String, unit: Node2D) -> bool:
@@ -154,12 +204,12 @@ func _eval_condition(id: String, unit: Node2D) -> bool:
 		"stockpile":
 			return bool(unit.get("stockpile_ready"))
 		"poison":
-			# 中毒层数 > 0 即显示；敌我单位共用同一套异常字典
+			# 中毒剩余回合 > 0 即显示；敌我单位共用同一套异常字典
 			var stacks_v : Variant = unit.get("abnormal_stacks")
 			if stacks_v is Dictionary:
 				var poison_v : Variant = (stacks_v as Dictionary).get(AbnormalManager.TYPE_POISON, null)
 				if poison_v is Dictionary:
-					return int((poison_v as Dictionary).get("stacks", 0)) > 0
+					return int((poison_v as Dictionary).get("turns", 0)) > 0
 			return false
 	return false
 

@@ -148,8 +148,11 @@ func start_turn(team: Team):
 				continue
 			if u.unit_stats.team_id != current_turn_team:
 				continue
-			if u.no_heal_rounds > 0: u.no_heal_rounds -= 1
-			if u.abnormal_slow_rounds > 0: u.abnormal_slow_rounds -= 1
+			# ★ v7.57：负面状态倒计时统一走 StatusManager
+			if StatusManager.has(u, StatusManager.NO_HEAL):
+				StatusManager.remove(u, StatusManager.NO_HEAL, {"decrement": 1})
+			if StatusManager.has(u, StatusManager.SLOW):
+				StatusManager.remove(u, StatusManager.SLOW, {"decrement": 1})
 			# 守护自身减伤 2 回合递减
 			if u.guard_self_dr_rounds > 0:
 				u.guard_self_dr_rounds -= 1
@@ -281,7 +284,7 @@ func _apply_legendary_fusion_turn_start() -> void:
 		if not by_fusion and not by_set: continue
 		var heal : int = maxi(1, int(float(u.unit_stats.max_hp) * 0.1))
 		CombatHeal.apply(u, heal, false, true, false)
-		CombatStatus.grant_shield(u, true)
+		StatusManager.apply(u, StatusManager.SHELL, {"show_hint": true})
 		SignalBus.request_hint_override.emit(
 			"轮回闭环 · %s 魂火归零，回复 %d HP" % [u.unit_stats.display_name, heal], 1.0)
 

@@ -17,72 +17,62 @@ const COMBAT_TYPES : Array = [
 # ============================================================
 #  入口：布局驱动
 # ============================================================
-static func generate_day(day: int, layout: MapLayout, _level_list: Array[MapData] = []) -> MapLevelData:
+static func generate_day(
+	day: int,
+	layout: MapLayout,
+	_level_list: Array[MapData] = [],
+	gen_config: MapGenConfig = null,
+	run_seed: int = 0
+) -> MapLevelData:
 	if layout == null:
 		push_error("[MapGenerator] layout 为空")
 		return null
 	if not layout.has_day(day):
 		push_error("[MapGenerator] 布局缺少 day=%d" % day)
 		return null
-	return _generate_from_layout(day, layout.get_day(day))
+
+	# 全局 RNG 仍按原行为初始化，供非地图系统使用；地图本身只用局部 rng。
+	randomize()
+	var rng := RandomNumberGenerator.new()
+	var seed_provider: MapSeedProvider = gen_config.seed_provider if gen_config != null else null
+	if seed_provider == null:
+		seed_provider = MapSeedProvider.new()
+	rng.seed = seed_provider.get_day_seed(run_seed, day)
+	var day_layout: MapLayoutDay = layout.get_day(day, rng)
+	return _generate_from_layout(day, day_layout, gen_config, rng)
 
 
 # ============================================================
 #  布局驱动
 # ============================================================
-static func _generate_from_layout(day: int, day_layout: MapLayoutDay) -> MapLevelData:
-	randomize()
+static func _generate_from_layout(
+	day: int,
+	day_layout: MapLayoutDay,
+	gen_config: MapGenConfig,
+	rng: RandomNumberGenerator
+) -> MapLevelData:
 	var data = MapLevelData.new()
 	data.day = day
 
 	var nodes: Array[MapNode] = []
 
-	# ---- ★ v6.57：整天去重解析类型 ----
-	#   旧版按层去重，同一天不同层仍会出现多个相同类型（如 3 个精英分布在不同层）。
-	#   新版整天共享 used_types：每种类型在一天内最多出现一次（问号也参与）。
-	#   固定节点（random_pool 空）不可改，先占位；随机节点按候选池从小到大解析，
-	#   尽量避开已用类型；类型数不够时回退到允许重复（数据限制，无法避免）。
-	var resolved_types : Array = []
-	resolved_types.resize(day_layout.nodes.size())
-
-	var used_types : Dictionary = {}
-	# 1) 固定节点先占位
-	for i in range(day_layout.nodes.size()):
-		var ln_fixed : MapLayoutNode = day_layout.nodes[i]
-		if ln_fixed.random_pool.is_empty():
-			resolved_types[i] = ln_fixed.node_type
-			used_types[ln_fixed.node_type] = true
-
-	# 2) 随机节点按候选池大小排序（池小的先定，降低冲突概率）
-	var random_indices : Array = []
-	for i in range(day_layout.nodes.size()):
-		if not day_layout.nodes[i].random_pool.is_empty():
-			random_indices.append(i)
-	random_indices.sort_custom(func(a, b):
-		var sa : int = day_layout.nodes[a].random_pool.size()
-		var sb : int = day_layout.nodes[b].random_pool.size()
-		if sa == sb:
-			return a < b  # 同大小按索引稳定排序，避免随机抖动
-		return sa < sb
+	# ---- ★ L1：类型解析交给可插拔的 node_resolver ----
+	#   默认 MapDedupResolver 保持 v6.57 的"整天去重"语义，只是把等权 randi
+	#   换成权重插槽 + 局部 rng，因此节点树与去重约束都不变。
+	var resolver: MapNodeResolver = gen_config.node_resolver if gen_config != null else null
+	if resolver == null:
+		resolver = MapDedupResolver.new()
+	var weight_provider: MapWeightProvider = gen_config.weight_provider if gen_config != null else null
+	if weight_provider == null:
+		weight_provider = MapStaticWeightProvider.new()
+	var rules: MapGenRules = gen_config.rules if gen_config != null else null
+	var resolved_types: Array = resolver.resolve_types(
+		day_layout, rng, weight_provider, {"day": day, "rules": rules}
 	)
-
-	# 3) 逐个挑未用类型
-	for idx in random_indices:
-		var ln : MapLayoutNode = day_layout.nodes[idx]
-		var available : Array = []
-		for t in ln.random_pool:
-			if not used_types.has(t):
-				available.append(t)
-		if available.is_empty():
-			# 类型已被用完 → 整池回退（无法去重，保持有节点可生成）
-			available = ln.random_pool.duplicate()
-		var pick : int = available[randi() % available.size()]
-		resolved_types[idx] = pick
-		used_types[pick] = true
 
 	# ★ v5.18 问号保底：布局把 QUESTION 放进 random_pool 后，"同层不重复"会挤压问号，
 	# 部分轮次一个问号都不出。只要布局里有问号候选，本轮就强制保留至少一个。
-	_ensure_question_spawn(day_layout, resolved_types)
+	_ensure_question_spawn(day_layout, resolved_types, rng, rules)
 
 	# ---- 创建节点 ----
 	for i in range(day_layout.nodes.size()):
@@ -94,7 +84,7 @@ static func _generate_from_layout(day: int, day_layout: MapLayoutDay) -> MapLeve
 
 		# 问号节点解析
 		if n.node_type == MapNode.NodeType.QUESTION:
-			n.hidden_node_type = _roll_question_node_type()
+			n.hidden_node_type = _roll_question_node_type(rng, rules)
 
 		nodes.append(n)
 
@@ -120,16 +110,17 @@ static func _generate_from_layout(day: int, day_layout: MapLayoutDay) -> MapLeve
 		root = nodes[0]
 
 	# ★ 问号保底：每层至少一个非战斗结果
-	_apply_question_guarantee(nodes)
+	_apply_question_guarantee(nodes, rng, rules)
+	_ensure_min_noncombat(nodes, rng, rules)
 
-	_assign_map_data_to_all_nodes(nodes)
+	_assign_map_data_to_all_nodes(nodes, rng)
 
 	# ★ v6.58：胜利目标唯一数据源=地图场景的 VictoryObjectiveTrigger。
 	#   预读到 MapNode.objective_type 仅供地图界面标记；判胜仍由战场加载 trigger 决定。
 	_read_objective_from_scenes(nodes)
 
-	# ★ 把 layout 层的波次/增援写入 map_data
-	_apply_wave_from_layout(nodes, day_layout)
+	# ★ 把 layout 层的波次/增援写入 map_data（layout 显式值优先，rules 补默认）
+	_apply_wave_from_layout(nodes, day_layout, rng, rules)
 
 	data.nodes = nodes
 	data.root_node = root
@@ -143,8 +134,10 @@ static func _generate_from_layout(day: int, day_layout: MapLayoutDay) -> MapLeve
 #  做法：若 resolved_types 里没有 QUESTION，但布局某节点的 random_pool
 #  含 QUESTION，则挑一个候选节点强制定为 QUESTION。
 # ============================================================
-static func _ensure_question_spawn(day_layout: MapLayoutDay, resolved_types: Array) -> void:
+static func _ensure_question_spawn(day_layout: MapLayoutDay, resolved_types: Array, rng: RandomNumberGenerator, rules: MapGenRules) -> void:
 	if day_layout == null or resolved_types.size() != day_layout.nodes.size():
+		return
+	if rules != null and not rules.question_guarantee:
 		return
 	# 已有问号，无需保底
 	for t in resolved_types:
@@ -158,7 +151,7 @@ static func _ensure_question_spawn(day_layout: MapLayoutDay, resolved_types: Arr
 			candidates.append(i)
 	if candidates.is_empty():
 		return
-	var pick_idx : int = candidates[randi() % candidates.size()]
+	var pick_idx : int = candidates[rng.randi() % candidates.size()]
 	resolved_types[pick_idx] = MapNode.NodeType.QUESTION
 	print("[MapGenerator] 问号保底：node[%d] 强制为 QUESTION（布局含候选但本轮未 roll 出）" % pick_idx)
 
@@ -166,9 +159,11 @@ static func _ensure_question_spawn(day_layout: MapLayoutDay, resolved_types: Arr
 # ============================================================
 #  问号节点掷骰（战斗类型）
 # ============================================================
-static func _roll_question_node_type() -> int:
+static func _roll_question_node_type(rng: RandomNumberGenerator, rules: MapGenRules) -> int:
 	# ★ v6.75：单位不再带流派标签，改从队伍防具统计
-	var tag_weights : Dictionary = SetBonusManager.get_team_armor_tag_counts()
+	var tag_weights : Dictionary = {}
+	if rules == null or rules.tag_bias_enabled:
+		tag_weights = SetBonusManager.get_team_armor_tag_counts()
 
 	var top_tags : Array = []
 	var sorted_tags = tag_weights.keys()
@@ -211,13 +206,15 @@ static func _roll_question_node_type() -> int:
 						add_w += 15
 		entry["weight"] += add_w
 
-	var total : int = 0
+	var total : float = 0.0
 	for entry in pool:
-		total += entry["weight"]
-	var roll : int = randi() % total
-	var acc : int = 0
+		total += float(entry["weight"])
+	if total <= 0.0:
+		return MapNode.NodeType.NORMAL
+	var roll : float = rng.randf() * total
+	var acc : float = 0.0
 	for entry in pool:
-		acc += entry["weight"]
+		acc += float(entry["weight"])
 		if roll < acc:
 			return entry["type"]
 
@@ -227,7 +224,9 @@ static func _roll_question_node_type() -> int:
 # ============================================================
 #  ★ 问号保底：每层至少一个非战斗结果
 # ============================================================
-static func _apply_question_guarantee(nodes: Array) -> void:
+static func _apply_question_guarantee(nodes: Array, rng: RandomNumberGenerator, rules: MapGenRules) -> void:
+	if rules != null and not rules.noncombat_per_layer:
+		return
 	# 按层分组
 	var by_layer : Dictionary = {}
 	for n in nodes:
@@ -265,10 +264,40 @@ static func _apply_question_guarantee(nodes: Array) -> void:
 			continue
 
 		# 4. 全战斗 → 强制把其中一个 QUESTION 改为非战斗
-		var target : MapNode = question_nodes[randi() % question_nodes.size()]
-		target.hidden_node_type = _roll_non_combat_question_type()
+		var target : MapNode = question_nodes[rng.randi() % question_nodes.size()]
+		target.hidden_node_type = _roll_non_combat_question_type(rng, rules)
 		print("[MapGenerator] 问号保底：layer %d 强制 QUESTION → %s" % [
 			layer_key, MapConst.get_node_display_name(target.hidden_node_type)])
+
+
+## L2：全天非战斗下限。优先改写 QUESTION 的隐藏类型，其次把 NORMAL 改为 TREASURE。
+static func _ensure_min_noncombat(nodes: Array, rng: RandomNumberGenerator, rules: MapGenRules) -> void:
+	if rules == null or rules.min_noncombat_per_day <= 0:
+		return
+	var count: int = 0
+	for n in nodes:
+		var node: MapNode = n
+		var t: int = node.node_type
+		if t == MapNode.NodeType.QUESTION:
+			t = node.hidden_node_type
+		if t in NON_COMBAT_TYPES:
+			count += 1
+	if count >= rules.min_noncombat_per_day:
+		return
+	for n in nodes:
+		var node: MapNode = n
+		if node.node_type == MapNode.NodeType.QUESTION:
+			node.hidden_node_type = _roll_non_combat_question_type(rng, rules)
+			count += 1
+			if count >= rules.min_noncombat_per_day:
+				return
+	for n in nodes:
+		var node: MapNode = n
+		if node.node_type == MapNode.NodeType.NORMAL:
+			node.node_type = MapNode.NodeType.TREASURE
+			count += 1
+			if count >= rules.min_noncombat_per_day:
+				return
 
 
 static func _read_objective_from_scenes(nodes: Array) -> void:
@@ -313,7 +342,7 @@ static func _peek_objective_type(scene: PackedScene) -> int:
 # ============================================================
 #  layout 波次 → MapData
 # ============================================================
-static func _apply_wave_from_layout(nodes: Array, day_layout: MapLayoutDay) -> void:
+static func _apply_wave_from_layout(nodes: Array, day_layout: MapLayoutDay, rng: RandomNumberGenerator, rules: MapGenRules) -> void:
 	if day_layout == null:
 		return
 	if nodes.size() != day_layout.nodes.size():
@@ -333,26 +362,42 @@ static func _apply_wave_from_layout(nodes: Array, day_layout: MapLayoutDay) -> v
 		if real_type in NON_COMBAT_TYPES:
 			continue
 
+		# ★ L2：layout 上的显式值优先；没配的值由 rules 按层补默认。
 		if layout_node.max_waves > 1:
 			map_node.map_data.max_waves = layout_node.max_waves
+		elif rules != null:
+			map_node.map_data.max_waves = rules.roll_wave(map_node.layer)
+
 		if layout_node.reinforcement_count > 0:
 			map_node.map_data.reinforcement_count = layout_node.reinforcement_count
-
-		# 高收益倍率（只有显式配置才覆盖）
-		if layout_node.reward_multiplier > 1.0:
-			map_node.map_data.reward_multiplier = layout_node.reward_multiplier
+		elif rules != null:
+			map_node.map_data.reinforcement_count = rules.roll_reinforce(map_node.layer)
 
 		# 强度档写入 MapData，运行时折算为敌方等级成长
 		if layout_node.intensity > 0:
 			map_node.map_data.intensity = clampi(layout_node.intensity, 0, 3)
+		elif rules != null:
+			map_node.map_data.intensity = rules.roll_intensity(map_node.layer, rng)
+
+		# 高收益倍率：显式值优先，否则走倍率池；倍率>1 且规则要求时必须带强度
+		var mult: float = 1.0
+		if layout_node.reward_multiplier > 1.0:
+			mult = layout_node.reward_multiplier
+		elif rules != null:
+			mult = rules.roll_reward_mult(rng)
+		if mult > 1.0 and rules != null and rules.reward_mult_requires_intensity and map_node.map_data.intensity <= 0:
+			mult = 1.0
+		map_node.map_data.reward_multiplier = mult
 
 
 # ============================================================
 #  保底专用：非战斗 QUESTION 类型掷骰
 # ============================================================
-static func _roll_non_combat_question_type() -> int:
+static func _roll_non_combat_question_type(rng: RandomNumberGenerator, rules: MapGenRules) -> int:
 	# ★ v6.75：单位不再带流派标签，改从队伍防具统计
-	var tag_weights : Dictionary = SetBonusManager.get_team_armor_tag_counts()
+	var tag_weights : Dictionary = {}
+	if rules == null or rules.tag_bias_enabled:
+		tag_weights = SetBonusManager.get_team_armor_tag_counts()
 
 	var pool : Array = [
 		{"type": MapNode.NodeType.TREASURE, "weight": 70},
@@ -367,13 +412,15 @@ static func _roll_non_combat_question_type() -> int:
 			if tag_weights.has("吸血") or tag_weights.has("暴击"):
 				entry["weight"] += 15
 
-	var total : int = 0
+	var total : float = 0.0
 	for entry in pool:
-		total += entry["weight"]
-	var roll : int = randi() % total
-	var acc : int = 0
+		total += float(entry["weight"])
+	if total <= 0.0:
+		return MapNode.NodeType.TREASURE
+	var roll : float = rng.randf() * total
+	var acc : float = 0.0
 	for entry in pool:
-		acc += entry["weight"]
+		acc += float(entry["weight"])
 		if roll < acc:
 			return entry["type"]
 	return MapNode.NodeType.TREASURE
@@ -396,7 +443,7 @@ static func _create_node(type: MapNode.NodeType, pos: Vector2, layer: int) -> Ma
 # ============================================================
 #  地图数据分配
 # ============================================================
-static func _assign_map_data_to_all_nodes(nodes: Array):
+static func _assign_map_data_to_all_nodes(nodes: Array, rng: RandomNumberGenerator):
 	var combat_nodes_by_type : Dictionary = {}
 	for node in nodes:
 		var real_type : int = node.node_type
@@ -416,7 +463,7 @@ static func _assign_map_data_to_all_nodes(nodes: Array):
 	for node_type in combat_nodes_by_type:
 		var group : Array = combat_nodes_by_type[node_type]
 		var maps : Array = LevelManager.get_random_maps_for_node_type(
-			node_type, group.size(), GameState.main_unit_name
+			node_type, group.size(), GameState.main_unit_name, rng
 		)
 		for i in range(group.size()):
 			if i < maps.size():

@@ -7,6 +7,7 @@ var _enabled : bool = true
 
 const DISABLED_SCENES : Array[String] = [
 	"res://function/tool/editor/MapLayoutEditor.tscn",
+	"res://function/tool/editor/MapGenConfigEditor.tscn",
 	"res://function/tool/audio/ChipMusicValidator.tscn",
 	"res://function/tool/audio/ChipMusicPreviewer.tscn",
 	"res://function/tool/editor/ChipMusicEditor.tscn",
@@ -312,6 +313,8 @@ func _register_commands():
 	register("threshold", _cmd_threshold, "threshold <0|1>  开启/关闭魂火阈值调节")
 	register("refine_relic", _cmd_refine_relic, "refine_relic <relic_id>  直接精炼指定遗物")
 	register("levelup", _cmd_levelup, "levelup <idx>  给队伍第 idx 个单位升 1 级（调试用，绕过金币/上限）")
+	register("mapgen", _cmd_mapgen, "mapgen  打印当前地图生成配置与三天节点预览")
+	register("mapconfig", _cmd_mapconfig, "mapconfig  打开地图生成配置编辑器")
 
 func _on_submit(text: String):
 	text = text.strip_edges()
@@ -348,6 +351,46 @@ func _execute(text: String):
 
 func _out(msg: String, color: String = "white"):
 	_output.append_text("[color=%s]%s[/color]\n" % [color, msg])
+
+
+func _cmd_mapconfig(_args: Array):
+	get_tree().change_scene_to_file("res://function/tool/editor/MapGenConfigEditor.tscn")
+
+
+## L2 设置工具：不进战场，直接按当前配置生成三天地图并打印摘要。
+func _cmd_mapgen(_args: Array):
+	var cfg: MapGenConfig = LevelManager.get_current_gen_config()
+	var layout: MapLayout = LevelManager.get_current_layout()
+	_out("=== 地图生成配置 ===", "yellow")
+	_out("run_seed=%d  地图线=%s" % [GameState.run_seed, cfg.config_name if cfg != null else "（无配置）"], "cyan")
+	if cfg != null:
+		_out("权重槽=%s  种子槽=%s  节点逻辑=%s  规则=%s" % [
+			cfg.weight_provider.get_class() if cfg.weight_provider != null else "空",
+			cfg.seed_provider.get_class() if cfg.seed_provider != null else "空",
+			cfg.node_resolver.get_class() if cfg.node_resolver != null else "空",
+			cfg.rules.rules_name if cfg.rules != null else "空",
+		], "white")
+	if layout == null:
+		_out("当前阵营没有 MapLayout，无法预览", "red")
+		return
+	for day in range(1, 4):
+		var data: MapLevelData = MapGenerator.generate_day(
+			day, layout, LevelManager.get_levels_for_day(day), cfg, GameState.run_seed)
+		if data == null:
+			_out("Day%d 生成失败" % day, "red")
+			continue
+		var parts: Array = []
+		for node in data.nodes:
+			var real_type: int = node.node_type
+			if real_type == MapNode.NodeType.QUESTION and node.hidden_node_type != -1:
+				real_type = node.hidden_node_type
+			parts.append("%s(L%d,I%d,W%d,M%.1f)" % [
+				MapConst.get_node_display_name(real_type), node.layer,
+				node.map_data.intensity if node.map_data != null else 0,
+				node.map_data.max_waves if node.map_data != null else 0,
+				node.map_data.reward_multiplier if node.map_data != null else 1.0,
+			])
+		_out("Day%d[%d节点]: %s" % [day, data.nodes.size(), " ".join(parts)], "green")
 
 
 func _cmd_help(_args: Array):
