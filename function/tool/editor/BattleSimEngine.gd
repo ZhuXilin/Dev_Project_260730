@@ -490,11 +490,15 @@ func _calc_penetration(atk : UnitData, is_magic : bool) -> float:
 
 
 func _calc_total_attack(atk : UnitData) -> float:
-	# 与 CombatManager.calculate_damage 的攻击段对齐（无献祭换攻 / 魂火燃烧态加成）
+	# ★ v7.68：与 CombatManager.calculate_damage 对齐。
+	#   attack 已是 compute_attack() 快照，不能再按 modifier 二次加成，否则属性被双算。
 	var qm : float = QUALITY_MULT.get(atk.weapon_quality, 1.0)
-	var total : float = atk.attack * qm
-	for attr in atk.modifier:
-		total += atk.get_effective_attr(attr) * float(atk.modifier[attr])
+	var total : float = atk.compute_attack() * qm
+	# 词条裸加攻击与正式战斗一致
+	for slot in atk.armor_slots:
+		if slot:
+			total += float(slot.get_affix_value("attack_flat"))
+	# 编辑器模拟特有的临时 buff（正式战斗由 TurnController/AuraManager 写入）
 	total += atk.buff_attack_flat
 	if _is_magic_attack(atk):
 		total += atk.buff_magic_attack_flat

@@ -29,7 +29,7 @@ const FROST : String = "frost"              # 冻寒
 const POISON : String = "poison"            # 中毒
 const NO_HEAL : String = "no_heal"          # 禁疗
 const SLOW : String = "slow"                # 减速
-const VULNERABLE : String = "vulnerable"    # 易伤（受到伤害 ×1.5 + 目标所有减伤归零，含原圣伤）
+const VULNERABLE : String = "vulnerable"    # 易伤（受到伤害 ×1.3 + 目标减伤减半，含原圣伤）
 
 ## 状态定义：id -> {field, category, display, permanent}
 ##   field      : 落地字段（异常类走 abnormal_stacks 的 turns 剩余回合，字段名为空）
@@ -49,7 +49,10 @@ const STATUS_DEFS : Dictionary = {
 }
 
 ## 易伤倍率：独立于异常的伤害放大，接入 CombatManager 主伤害公式。
-const VULNERABLE_MULT : float = 1.5
+## ★ v7.69：从 ×1.5 下调到 ×1.3，且不再清空目标减伤（改为减半），
+##   避免异常 Build 覆盖暴击/守护/吸血的选择空间。
+const VULNERABLE_MULT : float = 1.3
+const VULNERABLE_REDUCTION_FACTOR : float = 0.5
 ## 独立易伤（无绑定源）默认持续 3 回合；被状态触发时则跟随该状态的剩余回合。
 const VULNERABLE_DEFAULT_ROUNDS : int = 3
 
@@ -155,7 +158,7 @@ static func apply(unit, id: String, params: Dictionary = {}) -> bool:
 				unit.abnormal_slow_rounds = maxi(int(unit.abnormal_slow_rounds), rounds)
 			_refresh(unit)
 		VULNERABLE:
-			# v7.63 合并圣伤：本状态同时承担「受伤 ×1.5」与「目标所有减伤归零」。
+			# v7.69：合并圣伤后的易伤承担「受伤 ×1.3」与「目标减伤减半」。
 			# v7.60 动态绑定：给了 source_status 就挂到该源上（不设独立回合），
 			# 否则是独立易伤，走自己的默认 3 回合倒计时（圣者被动传入的 rounds 优先）。
 			var bind_id : String = str(params.get("source_status", ""))

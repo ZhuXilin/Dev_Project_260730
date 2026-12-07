@@ -3,6 +3,16 @@ extends RefCounted
 
 const Style = preload("res://function/script/equipmentconfig/EquipmentConfigStyle.gd")
 
+## ★ v7.68：防具部位化展示名
+const ATTR_DISPLAY_NAMES : Dictionary = {
+	"max_hp": "生命", "vitality": "体质", "strength": "力量",
+	"dexterity": "敏捷", "intelligence": "智力", "faith": "信仰",
+	"physical_defense": "物防", "magic_defense": "魔防",
+}
+const PART_DISPLAY_NAMES : Dictionary = {
+	"head": "头部", "chest": "胸甲", "gloves": "手套", "boots": "靴子", "accessory": "饰品"
+}
+
 var panel = null
 var _info_ui : Control = null
 var _hover_ref : Dictionary = {}   # {"kind": "item/relic/talent/aura/unit", "id": "..."}
@@ -167,9 +177,17 @@ func show_item(item_id: String, affixes: Array = [], detailed: bool = false):
 		var mdef : int = int(data.get_defense_points(true))
 		if pdef > 0 or mdef > 0:
 			stats_arr.append("物防 +%d | 魔防 +%d" % [pdef, mdef])
-		# 品质 → 机制 Lv 上限（合并决策的关键信息）
-		var cap : int = int(BuildManager.QUALITY_CAP.get(data.quality, 1))
-		stats_arr.append("机制上限 Lv%d" % cap)
+		# ★ v7.68：部位 + 主副属性 + 三件套条件，不再展示旧「机制上限 Lv」
+		var part_cn : String = str(PART_DISPLAY_NAMES.get(data.equipment_part, ""))
+		if part_cn != "":
+			stats_arr.append("部位: %s" % part_cn)
+		var main_text : String = _format_attr_map(data.main_attr)
+		if main_text != "":
+			stats_arr.append("主属性: %s" % main_text)
+		var sub_text : String = _format_attr_map(data.sub_attr)
+		if sub_text != "":
+			stats_arr.append("副属性: %s" % sub_text)
+		stats_arr.append("三件套：同流派 3 件激活")
 		# ★ v6.38（A3）：词条默认折叠；详细视图才展开，且隐藏 tag（tag 只用于抽取池不参与共鸣）
 		if detailed and not affixes.is_empty():
 			stats_arr.append("—— 词条详情 ——")
@@ -270,6 +288,17 @@ func _show_raw(name: String, type_str: String, desc: String, flavor: String, sta
 		"stats": stats,
 		"icon": icon
 	})
+
+func _format_attr_map(attr_map) -> String:
+	if not (attr_map is Dictionary):
+		return ""
+	var parts : Array = []
+	for k in (attr_map as Dictionary):
+		var key : String = str(k)
+		var label : String = str(ATTR_DISPLAY_NAMES.get(key, key))
+		parts.append("%s+%s" % [label, str((attr_map as Dictionary)[k])])
+	return " / ".join(parts)
+
 
 func _build_set_hint(data : ItemData) -> String:
 	if data.tags.is_empty(): return ""

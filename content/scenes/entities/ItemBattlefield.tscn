@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://cnojklatu1oyp"]
 
 [ext_resource type="Script" uid="uid://13xja1aqssfq" path="res://function/script/ItemBattlefield.gd" id="1_script"]
-[ext_resource type="Texture2D" uid="uid://b7j4014ialie2" path="res://content/images/item/item_089.png" id="1_td3ip"]
+[ext_resource type="Texture2D" uid="uid://b7j4014ialie2" path="res://content/images/item/relic/relic_089.png" id="1_td3ip"]
 
 [node name="ItemBattlefield" type="Area2D" unique_id=1361125922]
 z_index = 2

@@ -26,6 +26,17 @@ const TYPE_ENTRIES : Array = [
 	{"id": 7, "name": "未知"},
 ]
 
+## 拓扑语义控件 → 底层数字的映射表（用户不必再填 1,2,3,5,7 这类 ID 串）
+const TOPO_LEN_LABELS: Array = ["短（3层）", "中（4~5层）", "长（6~7层）", "终局（仅BOSS）"]
+const TOPO_WIDTH_LABELS: Array = ["单线（1点）", "双线（2点）", "三线（2~3点）"]
+const TOPO_WEAVE_LABELS: Array = ["简单（直连）", "适中（分叉2）", "复杂（宽覆盖）"]
+const TOPO_BOSS_LABELS: Array = ["普通", "偏难 +1", "决战 +2", "终局 +3"]
+const TOPO_PRESET_NAMES: Array = ["新手友好", "标准节奏", "高压硬核", "探索多变"]
+const RELIC_LABELS: Dictionary = {
+	"relic_attack": "攻击", "relic_defense": "防御", "relic_health": "生命",
+	"relic_strength": "力量", "relic_faith": "信念", "relic_phoenix": "不死鸟",
+}
+
 const FS : int = 7
 const COL_BG : Color = Color(0.08, 0.08, 0.10)
 
@@ -51,19 +62,31 @@ var _weight_spins: Dictionary = {}
 var _status: Label = null
 var _tab_btns: Array = []
 var _tab_panels: Array = []
+## 每个页签在 body 下的根容器（规则等页是 ScrollContainer，测试页是固定 VBox）。
+## 页签可见性统一切这里，避免依赖具体内部结构。
+var _tab_roots: Array = []
 
 var _preset_opt: OptionButton = null
 var _cfg_name_edit: LineEdit = null
 var _salt_spin: SpinBox = null
 var _resolver_opt: OptionButton = null
 
-var _topo_rule_spins: Dictionary = {}
-var _topo_pool_edits: Dictionary = {}
-var _topo_relic_edits: Dictionary = {}
+## 语义控件：day -> {"len":OptionButton,"width":...,"weave":...,"boss":...,"pool":{id:CheckBox},"relics":{name:CheckBox},"summary":Label}
+var _topo_simple: Dictionary = {}
 
+## 页签索引（测试页放第一位，打开即用）
+const TAB_PREVIEW: int = 0
+const TAB_TOPO: int = 1
+const TAB_RULES: int = 2
+const TAB_WEIGHTS: int = 3
+const TAB_SLOTS: int = 4
+
+var _preview_faction_opt: OptionButton = null
+var _preview_source_label: Label = null
+var _preview_config: MapGenConfig = null
 var _preview_day_opt: OptionButton = null
 var _preview_seed_spin: SpinBox = null
-var _preview_out: RichTextLabel = null
+var _preview_out: Label = null
 var _preview_canvas: Control = null
 var _preview_line_layer: Node2D = null
 var _preview_node_layer: Node2D = null
@@ -207,15 +230,20 @@ func _rebuild_ui() -> void:
 		c.free()
 	_tab_btns.clear()
 	_tab_panels.clear()
+	_tab_roots.clear()
 	_max_spins.clear()
 	_min_spins.clear()
 	_weight_spins.clear()
-	_topo_rule_spins.clear()
-	_topo_pool_edits.clear()
-	_topo_relic_edits.clear()
 	_scan_config_paths()
 	_scan_factions()
 	_build_ui()
+	# 重建后预览页的阵营下拉是全新的，按当前 _preview_config 恢复选中项
+	if _preview_faction_opt != null and _preview_config != null:
+		for i in range(_faction_entries.size()):
+			var e: UnitLevelMapEntry = _faction_entries[i]["entry"] as UnitLevelMapEntry
+			if e != null and e.gen_config == _preview_config:
+				_preview_faction_opt.selected = i
+				break
 
 
 func _set_status(text: String) -> void:
@@ -387,7 +415,7 @@ func _build_ui() -> void:
 	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	root.add_child(bar)
 
-	var names: Array = ["规则", "权重", "插槽", "拓扑规则", "预览"]
+	var names: Array = ["测试预览", "拓扑规则", "配置规则", "类型权重", "插槽与阵营"]
 	for i in range(names.size()):
 		var b := _mk_btn(names[i], func(): _switch_tab(i))
 		b.toggle_mode = true
@@ -399,22 +427,34 @@ func _build_ui() -> void:
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	root.add_child(body)
 
-	_tab_panels.append(_build_rules_tab(body))
-	_tab_panels.append(_build_weights_tab(body))
-	_tab_panels.append(_build_slots_tab(body))
-	_tab_panels.append(_build_topology_tab(body))
-	_tab_panels.append(_build_preview_tab(body))
+	# 顺序与 TAB_* 常量一致：测试 → 拓扑 → 规则 → 权重 → 插槽
+	# 每个 _build_*_tab 都会往 body 加一个根容器（ScrollContainer 或 VBox），
+	# 记录该根容器供切页使用。
+	_add_tab(body, _build_preview_tab(body))
+	_add_tab(body, _build_topology_tab(body))
+	_add_tab(body, _build_rules_tab(body))
+	_add_tab(body, _build_weights_tab(body))
+	_add_tab(body, _build_slots_tab(body))
 
 	_status = _mk_label("")
 	root.add_child(_status)
-	_switch_tab(0)
+	_switch_tab(TAB_PREVIEW)
+
+
+## 构建函数把内容 VBox 加进 parent 的某个根容器里；取 parent 最后一个子节点作为页根。
+func _add_tab(parent: Node, panel: Control) -> void:
+	_tab_panels.append(panel)
+	var root_node: Node = parent.get_child(parent.get_child_count() - 1)
+	_tab_roots.append(root_node)
 
 
 func _switch_tab(idx: int) -> void:
 	for i in range(_tab_btns.size()):
 		_tab_btns[i].button_pressed = (i == idx)
-	for i in range(_tab_panels.size()):
-		_tab_panels[i].visible = (i == idx)
+	for i in range(_tab_roots.size()):
+		var root_node: Node = _tab_roots[i]
+		if root_node != null and is_instance_valid(root_node):
+			root_node.visible = (i == idx)
 
 
 func _make_scroll_tab(parent: Control) -> VBoxContainer:
@@ -661,16 +701,20 @@ func _on_load_preset() -> void:
 	_rules_path = path
 	_config.rules = loaded
 	_set_status("已载入预设：" + loaded.rules_name)
-	var idx: int = 0
-	for i in range(_tab_panels.size()):
-		if _tab_panels[i] == _tab_panels[0]:
-			idx = i
-			break
+	var idx: int = TAB_RULES
 	var old: Node = _tab_panels[idx]
-	old.queue_free()
-	_tab_panels[idx] = _build_rules_tab(old.get_parent())
-	_tab_panels[idx].visible = false
-	_switch_tab(2)
+	# 结构为 body > ScrollContainer > VBox。先存 body 引用，再删掉整个
+	# ScrollContainer —— 只删 VBox 会留下空的滚动容器挡住鼠标。
+	var sc: Node = old.get_parent() as Node
+	var body: Node = sc.get_parent() if sc != null else null
+	if sc != null:
+		sc.free()
+	_tab_panels[idx] = _build_rules_tab(body)
+	# 重建后隐藏新页的 ScrollContainer，再切回插槽页。
+	var new_sc: Node = _tab_panels[idx].get_parent()
+	if new_sc != null:
+		new_sc.visible = false
+	_switch_tab(TAB_SLOTS)
 
 
 func _on_save_slots() -> void:
@@ -691,18 +735,139 @@ func _on_save_slots() -> void:
 
 
 # ============================================================
-#  拓扑规则页（替代手工节点树编辑）
+#  拓扑规则页（语义化：风格预设 + 中文选项，数字映射在后台）
 # ============================================================
+
+func _mk_opt(items: Array, selected: int) -> OptionButton:
+	var o := OptionButton.new()
+	for it in items:
+		o.add_item(str(it))
+	o.selected = selected
+	return o
+
+
+## 把一天的语义选项翻译成底层 rule 数字。
+func _topo_sel(day: int, key: String, fallback: int) -> int:
+	var d: Dictionary = _topo_simple.get(day, {})
+	var ctl = d.get(key, null)
+	if ctl is OptionButton:
+		return (ctl as OptionButton).selected
+	return int(d.get(key, fallback))
+
+
+func _topo_values(day: int) -> Dictionary:
+	var d: Dictionary = _topo_simple.get(day, {})
+	var len_idx: int = _topo_sel(day, "len", 0)
+	var width_idx: int = _topo_sel(day, "width", 1)
+	var weave_idx: int = _topo_sel(day, "weave", 0)
+	var boss_idx: int = _topo_sel(day, "boss", 0)
+	var min_l: int = 3
+	var max_l: int = 3
+	match len_idx:
+		0: min_l = 3; max_l = 3
+		1: min_l = 4; max_l = 5
+		2: min_l = 6; max_l = 7
+		3: min_l = 1; max_l = 1
+	var nmin: int = 1
+	var nmax: int = 2
+	match width_idx:
+		0: nmin = 1; nmax = 1
+		1: nmin = 2; nmax = 2
+		2: nmin = 2; nmax = 3
+	var branch: int = 1
+	var link_mode: int = 0
+	match weave_idx:
+		0: branch = 1; link_mode = 0
+		1: branch = 2; link_mode = 0
+		2: branch = 2; link_mode = 1
+	# 终局日强制单层单 BOSS，宽度/交织不生效
+	if len_idx == 3:
+		nmin = 1; nmax = 1; branch = 1; link_mode = 0
+	var pool: Array[MapNode.NodeType] = []
+	var pool_cbs: Dictionary = d.get("pool", {})
+	for id in pool_cbs:
+		var cb: CheckBox = pool_cbs[id]
+		if cb != null and cb.button_pressed:
+			pool.append(id as MapNode.NodeType)
+	var relics: Array[String] = []
+	var relic_cbs: Dictionary = d.get("relics", {})
+	for relic_name in relic_cbs:
+		var cb: CheckBox = relic_cbs[relic_name]
+		if cb != null and cb.button_pressed:
+			relics.append(str(relic_name))
+	return {
+		"min_layers": min_l, "max_layers": max_l,
+		"nmin": nmin, "nmax": nmax,
+		"branch": branch, "link_mode": link_mode,
+		"bonus": boss_idx, "pool": pool, "relics": relics,
+	}
+
+
+func _topo_summary(day: int) -> String:
+	var v: Dictionary = _topo_values(day)
+	var len_idx: int = _topo_sel(day, "len", 0)
+	var weave_idx: int = _topo_sel(day, "weave", 0)
+	var parts: Array = []
+	if len_idx == 3:
+		parts.append("单层决战")
+	else:
+		parts.append("L%d~%d" % [v["min_layers"], v["max_layers"]])
+		parts.append("每层%d~%d点" % [v["nmin"], v["nmax"]])
+		parts.append(str(TOPO_WEAVE_LABELS[weave_idx]))
+	parts.append(str(TOPO_BOSS_LABELS[int(v["bonus"])]))
+	return "  →  " + " · ".join(parts)
+
+
+func _on_topo_simple_changed(day: int, _key: String, _value: int) -> void:
+	if not _topo_simple.has(day):
+		return
+	# 控件本身保存选中项，字典里存的是控件引用，不要再覆盖成整数
+	var lbl: Label = _topo_simple[day].get("summary") as Label
+	if lbl != null:
+		lbl.text = _topo_summary(day)
+
+
+func _apply_topo_preset(idx: int) -> void:
+	# 四套预设 = 三天的语义组合，比逐个填数字直观得多
+	var presets: Array = [
+		[{"len":0,"width":0,"weave":0,"boss":0},{"len":0,"width":1,"weave":0,"boss":0},{"len":3,"width":0,"weave":0,"boss":1}],
+		[{"len":0,"width":1,"weave":0,"boss":0},{"len":1,"width":1,"weave":1,"boss":0},{"len":3,"width":0,"weave":0,"boss":2}],
+		[{"len":1,"width":2,"weave":1,"boss":1},{"len":2,"width":2,"weave":2,"boss":1},{"len":3,"width":0,"weave":0,"boss":3}],
+		[{"len":0,"width":2,"weave":0,"boss":0},{"len":2,"width":1,"weave":2,"boss":1},{"len":3,"width":0,"weave":0,"boss":1}],
+	]
+	if idx < 0 or idx >= presets.size():
+		return
+	var days: Array = presets[idx]
+	for day in range(1, 4):
+		if not _topo_simple.has(day):
+			continue
+		var cfg: Dictionary = days[day - 1]
+		for k in ["len", "width", "weave", "boss"]:
+			var opt: OptionButton = _topo_simple[day].get(k) as OptionButton
+			if opt != null:
+				opt.selected = int(cfg[k])
+		var lbl: Label = _topo_simple[day].get("summary") as Label
+		if lbl != null:
+			lbl.text = _topo_summary(day)
+	_set_status("已套用风格：" + TOPO_PRESET_NAMES[idx] + "（记得点保存拓扑策略）")
+
+
 func _build_topology_tab(parent: Control) -> Control:
 	var box := _make_scroll_tab(parent)
 	_new_policy_edit = null
-	box.add_child(_mk_label("按天配置拓扑骨架。运行时按 seed 自动生成节点树。"))
+	_topo_simple.clear()
+	box.add_child(_mk_label("选一种风格一键套用，再按天微调。保存后到「测试预览」验证。"))
+
+	var preset := _mk_opt(TOPO_PRESET_NAMES, 1)
+	preset.item_selected.connect(_apply_topo_preset)
+	_mk_row(box, "地图风格", preset)
+
 	if _policy == null:
-		box.add_child(_mk_label("没有拓扑策略，请先在插槽页配置。"))
+		box.add_child(_mk_label("没有拓扑策略，请先在「插槽与阵营」页配置。"))
 		return box
 
 	for day in range(1, 4):
-		box.add_child(_mk_label("── Day %d ──" % day))
+		box.add_child(_mk_label("── 第 %d 天 ──" % day))
 		var rule: MapTopologyDayRule = _policy.get_rule(day)
 		if rule == null:
 			rule = MapTopologyDayRule.new()
@@ -710,45 +875,69 @@ func _build_topology_tab(parent: Control) -> Control:
 				1: _policy.day1_rule = rule
 				2: _policy.day2_rule = rule
 				3: _policy.day3_rule = rule
-		var prefix: String = "D%d_" % day
-		var k_min: String = prefix + "min_layers"
-		var k_max: String = prefix + "max_layers"
-		var k_nmin: String = prefix + "middle_min"
-		var k_nmax: String = prefix + "middle_max"
-		var k_branch: String = prefix + "branch"
-		var k_mode: String = prefix + "mode"
-		var k_bonus: String = prefix + "bonus"
-		var s_min := _mk_int_spin(rule.min_layers, 1, 8)
-		_mk_row(box, "Day%d 最少层" % day, s_min)
-		_topo_rule_spins[k_min] = s_min
-		var s_max := _mk_int_spin(rule.max_layers, 1, 8)
-		_mk_row(box, "Day%d 最多层" % day, s_max)
-		_topo_rule_spins[k_max] = s_max
-		var s_nmin := _mk_int_spin(rule.middle_nodes_min, 1, 6)
-		_mk_row(box, "Day%d 中层最少点" % day, s_nmin)
-		_topo_rule_spins[k_nmin] = s_nmin
-		var s_nmax := _mk_int_spin(rule.middle_nodes_max, 1, 6)
-		_mk_row(box, "Day%d 中层最多点" % day, s_nmax)
-		_topo_rule_spins[k_nmax] = s_nmax
-		var s_branch := _mk_int_spin(rule.branch_count, 1, 4)
-		_mk_row(box, "Day%d 分叉数" % day, s_branch)
-		_topo_rule_spins[k_branch] = s_branch
-		var mode := OptionButton.new()
-		mode.add_item("相邻映射")
-		mode.add_item("宽覆盖")
-		mode.selected = rule.link_mode
-		_mk_row(box, "Day%d 连线" % day, mode)
-		_topo_rule_spins[k_mode] = mode
-		var s_bonus := _mk_int_spin(rule.boss_intensity_bonus, -3, 3)
-		_mk_row(box, "Day%d BOSS强度+" % day, s_bonus)
-		_topo_rule_spins[k_bonus] = s_bonus
 
-		var pool_edit := _mk_line(_array_to_text(rule.middle_pool))
-		_mk_row(box, "Day%d 类型池" % day, pool_edit)
-		_topo_pool_edits[day] = pool_edit
-		var relic_edit := _mk_line(_array_to_text(rule.boss_unlock_relics))
-		_mk_row(box, "Day%d BOSS解锁" % day, relic_edit)
-		_topo_relic_edits[day] = relic_edit
+		# 由底层数字反推语义选项的初始选中项
+		var len_idx: int = 1
+		if rule.min_layers == 1 and rule.max_layers == 1: len_idx = 3
+		elif rule.min_layers <= 3 and rule.max_layers <= 3: len_idx = 0
+		elif rule.min_layers >= 6: len_idx = 2
+		var width_idx: int = 1
+		if rule.middle_nodes_max <= 1: width_idx = 0
+		elif rule.middle_nodes_max >= 3: width_idx = 2
+		var weave_idx: int = 0
+		if rule.link_mode == 1: weave_idx = 2
+		elif rule.branch_count >= 2: weave_idx = 1
+		var boss_idx: int = clampi(rule.boss_intensity_bonus, 0, 3)
+
+		var d: Dictionary = {"len": len_idx, "width": width_idx, "weave": weave_idx, "boss": boss_idx}
+		_topo_simple[day] = d
+
+		var len_opt := _mk_opt(TOPO_LEN_LABELS, len_idx)
+		len_opt.item_selected.connect(_on_topo_simple_changed.bind(day, "len"))
+		_mk_row(box, "路线长度", len_opt)
+		d["len"] = len_opt
+		var width_opt := _mk_opt(TOPO_WIDTH_LABELS, width_idx)
+		width_opt.item_selected.connect(_on_topo_simple_changed.bind(day, "width"))
+		_mk_row(box, "路线宽度", width_opt)
+		d["width"] = width_opt
+		var weave_opt := _mk_opt(TOPO_WEAVE_LABELS, weave_idx)
+		weave_opt.item_selected.connect(_on_topo_simple_changed.bind(day, "weave"))
+		_mk_row(box, "分岔程度", weave_opt)
+		d["weave"] = weave_opt
+		var boss_opt := _mk_opt(TOPO_BOSS_LABELS, boss_idx)
+		boss_opt.item_selected.connect(_on_topo_simple_changed.bind(day, "boss"))
+		_mk_row(box, "守关难度", boss_opt)
+		d["boss"] = boss_opt
+
+		# 节点类型：中文复选，替代 "1, 2, 3, 5, 7"
+		var pool_row := HBoxContainer.new()
+		var pool_cbs: Dictionary = {}
+		for entry in TYPE_ENTRIES:
+			var tid: int = int(entry["id"])
+			if tid == 4:  # BOSS 固定，不进随机池
+				continue
+			var cb := _mk_check(str(entry["name"]), rule.middle_pool.has(tid as MapNode.NodeType))
+			cb.toggled.connect(_on_topo_pool_toggled.bind(day, tid))
+			pool_row.add_child(cb)
+			pool_cbs[tid] = cb
+		_mk_row(box, "可能出现的节点", pool_row)
+		d["pool"] = pool_cbs
+
+		# BOSS 遗物：中文复选，替代 relic_attack 这类字符串
+		var relic_row := HBoxContainer.new()
+		var relic_cbs: Dictionary = {}
+		for rid in RELIC_LABELS:
+			var cb := _mk_check(str(RELIC_LABELS[rid]), rule.boss_unlock_relics.has(str(rid)))
+			cb.toggled.connect(_on_topo_relic_toggled.bind(day, str(rid)))
+			relic_row.add_child(cb)
+			relic_cbs[str(rid)] = cb
+		_mk_row(box, "守关奖励", relic_row)
+		d["relics"] = relic_cbs
+
+		var summary := _mk_label("")
+		d["summary"] = summary
+		box.add_child(summary)
+		summary.text = _topo_summary(day)
 
 	var save_btn := _mk_btn("保存拓扑策略到 " + _policy_path, func(): _on_save_topology())
 	save_btn.custom_minimum_size = Vector2(0, 18)
@@ -764,6 +953,16 @@ func _build_topology_tab(parent: Control) -> Control:
 	return box
 
 
+func _on_topo_pool_toggled(day: int, _id: int, _on: bool) -> void:
+	var lbl: Label = _topo_simple.get(day, {}).get("summary") as Label
+	if lbl != null:
+		lbl.text = _topo_summary(day)
+
+
+func _on_topo_relic_toggled(_day: int, _rid: String, _on: bool) -> void:
+	pass
+
+
 func _on_save_topology(save_as: String = "") -> void:
 	if _policy == null:
 		return
@@ -771,27 +970,16 @@ func _on_save_topology(save_as: String = "") -> void:
 		var rule: MapTopologyDayRule = _policy.get_rule(day)
 		if rule == null:
 			continue
-		var prefix: String = "D%d_" % day
-		rule.min_layers = int((_topo_rule_spins[prefix + "min_layers"] as SpinBox).value)
-		rule.max_layers = int((_topo_rule_spins[prefix + "max_layers"] as SpinBox).value)
-		rule.middle_nodes_min = int((_topo_rule_spins[prefix + "middle_min"] as SpinBox).value)
-		rule.middle_nodes_max = int((_topo_rule_spins[prefix + "middle_max"] as SpinBox).value)
-		rule.branch_count = int((_topo_rule_spins[prefix + "branch"] as SpinBox).value)
-		rule.link_mode = (_topo_rule_spins[prefix + "mode"] as OptionButton).selected
-		rule.boss_intensity_bonus = int((_topo_rule_spins[prefix + "bonus"] as SpinBox).value)
-		var pool_ids: Array[int] = _parse_int_array(
-			(_topo_pool_edits[day] as LineEdit).text, [])
-		var pool: Array[MapNode.NodeType] = []
-		for id in pool_ids:
-			if id >= 1 and id <= 7 and id != 4:
-				pool.append(id as MapNode.NodeType)
-		rule.middle_pool = pool
-		var relics: Array[String] = []
-		for rid in (_topo_relic_edits[day] as LineEdit).text.split(",", false):
-			var s: String = str(rid).strip_edges()
-			if s != "":
-				relics.append(s)
-		rule.boss_unlock_relics = relics
+		var v: Dictionary = _topo_values(day)
+		rule.min_layers = int(v["min_layers"])
+		rule.max_layers = int(v["max_layers"])
+		rule.middle_nodes_min = int(v["nmin"])
+		rule.middle_nodes_max = int(v["nmax"])
+		rule.branch_count = int(v["branch"])
+		rule.link_mode = int(v["link_mode"])
+		rule.boss_intensity_bonus = int(v["bonus"])
+		rule.middle_pool = v["pool"]
+		rule.boss_unlock_relics = v["relics"]
 	var target: MapTopologyPolicy = _policy
 	var path: String = _policy_path
 	if save_as != "":
@@ -813,34 +1001,58 @@ func _on_save_topology(save_as: String = "") -> void:
 #  预览页
 # ============================================================
 func _build_preview_tab(parent: Control) -> Control:
-	var box := _make_scroll_tab(parent)
-	var ctrl_row := HBoxContainer.new()
-	ctrl_row.add_theme_constant_override("separation", 4)
-	box.add_child(ctrl_row)
+	# 固定布局：页眉（阵营/天数/seed）和页脚（悬停信息）常驻，只有画布区滚动。
+	# 这样信息条永远贴在标签组下方，不会随滚轮滚到 UI 底下看不见。
+	var box := VBoxContainer.new()
+	box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	box.add_theme_constant_override("separation", 2)
+	parent.add_child(box)
+
+	# 页眉合并成一行，尽量给 400×240 画布留空间
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 4)
+	box.add_child(header)
+	_preview_faction_opt = OptionButton.new()
+	for f in _faction_entries:
+		_preview_faction_opt.add_item(str(f["name"]))
+	if _preview_faction_opt.item_count == 0:
+		_preview_faction_opt.add_item("（无阵营数据）")
+	_preview_faction_opt.item_selected.connect(_on_preview_faction_changed)
+	header.add_child(_preview_faction_opt)
 
 	_preview_day_opt = OptionButton.new()
 	for d in ["Day 1", "Day 2", "Day 3"]:
 		_preview_day_opt.add_item(d)
-	ctrl_row.add_child(_preview_day_opt)
+	header.add_child(_preview_day_opt)
 
 	_preview_seed_spin = _mk_int_spin(0, 0, 2147483647)
-	_preview_seed_spin.custom_minimum_size = Vector2(110, 0)
-	ctrl_row.add_child(_preview_seed_spin)
-	ctrl_row.add_child(_mk_btn("生成预览", func(): _on_preview()))
-	ctrl_row.add_child(_mk_btn("换随机 seed", func():
+	_preview_seed_spin.custom_minimum_size = Vector2(90, 0)
+	header.add_child(_preview_seed_spin)
+	header.add_child(_mk_btn("生成", func(): _on_preview()))
+	header.add_child(_mk_btn("换seed", func():
 		_preview_seed_spin.value = int(Time.get_ticks_msec()) % 2000000000
 		_on_preview()))
+	_preview_source_label = _mk_label("")
+	_preview_source_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(_preview_source_label)
+
+	# 只有画布区可滚动：页眉页脚不进滚动容器，永远可见。
+	var canvas_scroll := ScrollContainer.new()
+	canvas_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	canvas_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(canvas_scroll)
 
 	# 画布：与局内 MapScene 的逻辑视口严格一致 —— 400×240（project.godot 的
 	# viewport_width/height，背景图 mapui_scene_*.png 也是原生 400×240）。
-	# 外层 ScrollContainer 只作滚动兜底；画布本身绝不变大，否则节点会溢出画框。
+	# 用居中壳包住，画布本身绝不被拉宽，否则节点会溢出、背景被放大。
+	var canvas_holder := CenterContainer.new()
+	canvas_holder.set_anchors_preset(Control.PRESET_FULL_RECT)
+	canvas_scroll.add_child(canvas_holder)
 	_preview_canvas = Control.new()
 	_preview_canvas.custom_minimum_size = Vector2(400, 240)
-	# 关键：容器里默认 SIZE_FILL 会把画布拉宽到窗口宽度，导致背景被放大铺满、
-	# 节点溢出。设为 0（不填充），严格保持 400×240 逻辑视口。
 	_preview_canvas.size_flags_horizontal = 0
 	_preview_canvas.size_flags_vertical = 0
-	box.add_child(_preview_canvas)
+	canvas_holder.add_child(_preview_canvas)
 
 	var canvas_bg := ColorRect.new()
 	canvas_bg.color = Color(0.07, 0.07, 0.09)
@@ -869,28 +1081,55 @@ func _build_preview_tab(parent: Control) -> Control:
 	_preview_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_preview_canvas.add_child(_preview_hint)
 
-	_preview_out = RichTextLabel.new()
-	_preview_out.fit_content = false
-	_preview_out.bbcode_enabled = true
-	_preview_out.custom_minimum_size = Vector2(0, 62)
+	# 用普通 Label，直接继承工具紧凑主题的 7px 字号。
+	# RichTextLabel 的 bbcode 会用自带默认字号，覆盖 override 也压不下来，
+	# 曾把页脚撑成几行、把 400×240 画布挤成窄条。
+	_preview_out = _mk_label("")
+	_preview_out.custom_minimum_size = Vector2(0, 18)
+	_preview_out.size_flags_vertical = 0
+	_preview_out.clip_text = true
 	box.add_child(_preview_out)
 	_clear_preview_node_info()
 	return box
 
 
 func _auto_preview() -> void:
+	# 默认选中第一阵营（通常是默认条目），用它挂的配置生成
+	if _preview_faction_opt != null and _preview_faction_opt.item_count > 0:
+		_preview_faction_opt.selected = 0
+		_on_preview_faction_changed(0)
+	else:
+		_on_preview()
+
+
+## 选阵营 → 取该阵营 entry 挂的 gen_config → 用它生成预览。
+func _on_preview_faction_changed(idx: int) -> void:
+	_preview_config = null
+	if idx >= 0 and idx < _faction_entries.size():
+		var entry: UnitLevelMapEntry = _faction_entries[idx]["entry"] as UnitLevelMapEntry
+		if entry != null:
+			_preview_config = entry.gen_config
+	var cfg_name: String = "无配置"
+	if _preview_config != null:
+		cfg_name = _preview_config.config_name
+		if _preview_config.resource_path != "":
+			cfg_name += "（" + _preview_config.resource_path.get_file() + "）"
+	if _preview_source_label != null:
+		_preview_source_label.text = "使用配置：" + cfg_name
 	_on_preview()
 
 
 func _on_preview() -> void:
-	if _config == null or _config.topology_policy == null:
-		_preview_out.text = "未配置拓扑策略"
+	# 优先用阵营挂的配置；没挂就回退到顶部当前编辑的配置
+	var cfg: MapGenConfig = _preview_config if _preview_config != null else _config
+	if cfg == null or cfg.topology_policy == null:
+		_preview_out.text = "该阵营未挂配置或缺少拓扑策略（请到「插槽与阵营」页挂载）"
 		if _preview_hint != null:
-			_preview_hint.text = "未配置拓扑策略"
+			_preview_hint.text = "该阵营未挂配置"
 		return
 	var day: int = _preview_day_opt.selected + 1
 	var data: MapLevelData = MapGenerator.generate_day(
-		day, [], _config, int(_preview_seed_spin.value))
+		day, [], cfg, int(_preview_seed_spin.value))
 	if data == null:
 		_preview_out.text = "生成失败"
 		if _preview_hint != null:
@@ -900,7 +1139,7 @@ func _on_preview() -> void:
 	_preview_last_day = day
 	_draw_preview(data, day)
 	_set_status("预览完成：%s · Day%d · %d 节点" % [
-		_config.config_name, day, data.nodes.size()])
+		cfg.config_name, day, data.nodes.size()])
 
 
 ## 按局内 MapScene 的方式绘制节点树：共用 MapConst 布局函数、MapNodeButton 图标、
@@ -990,7 +1229,7 @@ func _show_preview_node_info(n: MapNode) -> void:
 	if real_type == MapNode.NodeType.QUESTION and n.hidden_node_type != -1:
 		real_type = n.hidden_node_type
 	var md: MapData = n.map_data
-	var head: String = "[b]%s[/b]  L%d  出边 %d" % [
+	var head: String = "%s  L%d  出边 %d" % [
 		MapConst.get_node_display_name(n.node_type), n.layer, n.connected_nodes.size()]
 	if n.node_type == MapNode.NodeType.QUESTION:
 		head += "  （实际：%s）" % MapConst.get_node_display_name(real_type)
@@ -999,13 +1238,13 @@ func _show_preview_node_info(n: MapNode) -> void:
 		detail = "强度 I%d · 波次 %d · 增援 %d · 倍率 ×%.1f · 目标 %s" % [
 			md.intensity, md.max_waves, md.reinforcement_count,
 			md.reward_multiplier, _preview_objective_name(n.objective_type)]
-	_preview_out.text = head + "\n" + detail
+	_preview_out.text = head + "   " + detail
 
 
 func _clear_preview_node_info() -> void:
 	if _preview_out == null:
 		return
-	_preview_out.text = "[color=#9a9aa5]悬停节点查看强度 / 波次 / 倍率；图标、连线、布局均与局内 MapScene 一致。[/color]"
+	_preview_out.text = "悬停节点查看强度 / 波次 / 倍率；图标、连线、布局均与局内 MapScene 一致。"
 
 
 func _preview_objective_name(t: int) -> String:

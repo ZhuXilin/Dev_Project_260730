@@ -13,13 +13,15 @@ extends Node
 const QUALITY_ORDER : Dictionary = {
 	"common": 0, "rare": 1, "epic": 2, "legendary": 3,
 }
-## 套装生效件数（单位内）
-const SET_THRESHOLD : int = 2
+## 套装生效件数（单位内）——★ v7.68：3 件同流派激活
+const SET_THRESHOLD : int = 3
 ## 触发质变所需的最低品质档（epic = 2）
 const TIER2_QUALITY : int = 2
 
 var _bonuses : Dictionary = {}
 var _cross_bonuses : Dictionary = {}
+## ★ v7.68：三件套行为型词条（霜链/燎原/疫核/血契/处刑/壁垒）
+var _school_sets : Dictionary = {}
 
 
 func _ready():
@@ -38,15 +40,44 @@ func load_bonuses():
 		return
 	_bonuses.clear()
 	_cross_bonuses.clear()
+	_school_sets.clear()
 	for key in data:
 		if key == "cross_bonuses":
 			var cb : Dictionary = data[key]
 			for cid in cb:
 				_cross_bonuses[cid] = cb[cid]
+		elif key == "school_sets":
+			var ss : Dictionary = data[key]
+			for sid in ss:
+				_school_sets[sid] = ss[sid]
 		else:
 			_bonuses[key] = data[key]
-	print("[SetBonusManager] 加载 %d 个套装 + %d 个交叉效果" % [
-		_bonuses.size(), _cross_bonuses.size()])
+	print("[SetBonusManager] 加载 %d 个套装 + %d 个交叉效果 + %d 个三件套" % [
+		_bonuses.size(), _cross_bonuses.size(), _school_sets.size()])
+
+
+## ★ v7.68：该单位激活的三件套行为词条列表（同流派 ≥3 件）
+##   [{id, name, school, effect, ...}, ...]
+func get_active_school_sets(unit) -> Array:
+	var result : Array = []
+	var tags : Dictionary = _collect_unit_tags(unit)
+	for sid in _school_sets:
+		var s : Dictionary = _school_sets[sid]
+		var school : String = str(s.get("school", ""))
+		var need : int = int(s.get("pieces", 3))
+		if school == "" or not tags.has(school): continue
+		if int(tags[school]["count"]) < need: continue
+		result.append(s)
+	return result
+
+
+## 该单位是否激活指定三件套（供战斗层事件触发判定）
+func has_school_set(unit, set_id: String) -> bool:
+	if not _school_sets.has(set_id): return false
+	var s : Dictionary = _school_sets[set_id]
+	var school : String = str(s.get("school", ""))
+	var tags : Dictionary = _collect_unit_tags(unit)
+	return tags.has(school) and int(tags[school]["count"]) >= int(s.get("pieces", 3))
 
 
 func get_bonus(tag: String) -> Dictionary:
@@ -58,14 +89,43 @@ func get_bonus(tag: String) -> Dictionary:
 # ============================================================
 func _collect_unit_tags(unit) -> Dictionary:
 	var result : Dictionary = {}
-	for slot in unit.armor_slots:
+	if unit == null:
+		return result
+	# ★ v7.68：槽位保持原样，流派件数取「同流派并入计数」mechs.count；
+	#   物理 armor_slots 只用于取最高品质档，不再累加流派件数。
+	# ★ v7.69 修复：调用方可能是 Unit(Area2D) 或 UnitData，mechanisms 只存在于 UnitData，
+	#   先统一解析到 unit_stats，避免直接访问 Unit.mechanisms 报错。
+	var ud : UnitData = null
+	if unit is UnitData:
+		ud = unit as UnitData
+	else:
+		var stats_v : Variant = unit.get("unit_stats")
+		if stats_v is UnitData:
+			ud = stats_v as UnitData
+	var mechs : Dictionary = {}
+	if ud != null and ud.get("mechanisms") is Dictionary:
+		mechs = ud.get("mechanisms")
+	var counted_schools : Dictionary = {}
+	for school in mechs:
+		var m : Variant = mechs[school]
+		if not (m is Dictionary): continue
+		var count : int = int((m as Dictionary).get("count", 0))
+		if count <= 0: continue
+		result[school] = {"count": count, "max_quality": 0}
+		counted_schools[school] = true
+	# Object.get() 只接受 1 个参数（Resource/Area2D 都不是 Dictionary），不能传默认值。
+	var slots_v : Variant = unit.get("armor_slots")
+	if not (slots_v is Array):
+		return result
+	for slot in (slots_v as Array):
 		if slot == null: continue
 		var data : ItemData = ItemManager.get_item_data(slot.item_id)
 		if not data: continue
 		for tag in data.tags:
 			if not result.has(tag):
 				result[tag] = {"count": 0, "max_quality": 0}
-			result[tag]["count"] += 1
+			if not counted_schools.has(str(tag)):
+				result[tag]["count"] = int(result[tag]["count"]) + 1
 			var q : int = int(QUALITY_ORDER.get(data.quality, 0))
 			if q > int(result[tag]["max_quality"]):
 				result[tag]["max_quality"] = q

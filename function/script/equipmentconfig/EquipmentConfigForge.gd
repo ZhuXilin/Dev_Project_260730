@@ -4,6 +4,8 @@ extends RefCounted
 const Style = preload("res://function/script/equipmentconfig/EquipmentConfigStyle.gd")
 
 const QUALITY_ORDER : Array = ["common", "rare", "epic", "legendary"]
+## ★ v7.68：合成/熔合/重铸入口已停用；保留旧逻辑便于后续重建，但不产生不可达代码警告。
+const FORGE_CRAFT_ENABLED : bool = false
 
 const FUSION_COST : int = 2000
 var REFORGE_COST : int = 500
@@ -172,50 +174,9 @@ func _refresh_forge_action_btns():
 	clear_btn.pressed.connect(on_forge_clear_pressed)
 	_forge_btn_row.add_child(clear_btn)
 
-	if input_insts.size() == 1:
-		var inst : ItemInstance = input_insts[0]
-		var d : ItemData = ItemManager.get_item_data(inst.item_id)
-		if d == null: return
-		
-		# ★ v7.66：词条体系待重建，重铸功能暂下线。
-			
-		if inst.direction != Direction.Value.NONE and not inst.item_id.begins_with("melt_"):
-			var dir_btn := Style.create_styled_button(Style.FONT_SMALL, Style.BTN_ITEM_SIZE)
-			dir_btn.clip_text = false
-			dir_btn.custom_minimum_size = Vector2(36, 28)
-			dir_btn.text = "调整\n(%dG)" % REROLL_DIR_COST
-			dir_btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
-			dir_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			
-			var can_afford_d : bool = panel._context.get_gold() >= REROLL_DIR_COST
-			dir_btn.disabled = not can_afford_d
-			dir_btn.modulate = Color(0.6, 0.8, 1.0) if can_afford_d else Color(0.5, 0.5, 0.5)
-			dir_btn.pressed.connect(_on_forge_action_reroll_dir.bind(inst))
-			_forge_btn_row.add_child(dir_btn)
-			
-		return
-
-	# 多件合成（2件或以上）
-	var cost : int = CRAFT_COST
-	var txt : String = "合成防具\n(%dG)" % cost
-	
-	if input_insts.size() == 2:
-		var fusion : Dictionary = _check_fusion(input_insts)
-		if fusion.get("ok", false):
-			cost = FUSION_COST
-			txt = "熔合\n(%dG)" % cost
-			
-	var craft_btn := Style.create_styled_button(Style.FONT_SMALL, Style.BTN_ITEM_SIZE)
-	craft_btn.clip_text = false # ★ 取消裁切
-	craft_btn.custom_minimum_size = Vector2(48, 28) # ★ 宽度定死
-	craft_btn.text = txt
-	craft_btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	craft_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var can_afford_c : bool = panel._context.get_gold() >= cost
-	craft_btn.disabled = not can_afford_c
-	craft_btn.modulate = Color(1.0, 0.6, 0.2) if can_afford_c else Color(0.5, 0.5, 0.5)
-	craft_btn.pressed.connect(_on_forge_action_multi)
-	_forge_btn_row.add_child(craft_btn)
+	# ★ v7.68：防具合成/熔合/重铸全部取消（当前玩法验证不需要，后续可重建规则）。
+	#   仅保留「清空」按钮用于把放进来的防具取回；不再生成任何合成/重铸按钮。
+	return
 
 
 # ============================================================
@@ -225,6 +186,8 @@ func _on_forge_action_single(_inst : ItemInstance):
 	pass   # ★ v7.66：词条体系待重建，重铸暂下线
 
 func _on_forge_action_reroll_dir(inst : ItemInstance):
+	if not FORGE_CRAFT_ENABLED:
+		return  # ★ v7.68：重铸已取消，旧逻辑保留可恢复
 	if panel._context.get_gold() < REROLL_DIR_COST:
 		panel._show_buy_failure_message("not_enough_gold"); return
 	if not panel._context.subtract_gold(REROLL_DIR_COST):
@@ -255,6 +218,8 @@ func _on_forge_action_reroll_dir(inst : ItemInstance):
 
 
 func _on_forge_action_multi():
+	if not FORGE_CRAFT_ENABLED:
+		return  # ★ v7.68：防具合成/熔合已取消，旧逻辑保留可恢复
 	var input_insts : Array = []
 	for entry in forge_slots:
 		if entry != null:
@@ -295,7 +260,7 @@ func _on_forge_action_multi():
 
 	var out_ids : Array = result["item_ids"]
 	if out_ids.is_empty():
-		panel._show_detail_in_zone("合成失败：无可产出防具")
+		panel._show_detail_in_zone("锻造失败：无可产出防具")
 		panel._schedule_build_ui()
 		return
 
@@ -369,7 +334,7 @@ func execute_forge_slot_return(_data: Dictionary):
 	if unresolved > 0:
 		panel._show_detail_in_zone("有 %d 件防具无法归还" % unresolved)
 	else:
-		panel._show_detail_in_zone("已清空合成槽")
+		panel._show_detail_in_zone("已清空锻造槽")
 	build_forge_slots()
 	panel._schedule_build_ui()
 
@@ -378,7 +343,7 @@ func on_forge_clear_pressed():
 	var unresolved_count : int = return_all_forge_slots()
 	panel._build_unit_columns()
 	if unresolved_count > 0:
-		panel._show_detail_in_zone("有 %d 件防具无法归还，已保留在合成槽" % unresolved_count)
+		panel._show_detail_in_zone("有 %d 件防具无法归还，已保留在锻造槽" % unresolved_count)
 	build_forge_slots()
 	panel._schedule_build_ui()
 

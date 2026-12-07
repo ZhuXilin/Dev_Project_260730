@@ -59,7 +59,7 @@ func _build_ui() -> void:
 	vbox.add_child(title)
 
 	var hint := Label.new()
-	hint.text = "流派机制由防具觉醒 / 并入形成，同流派不占额外槽位"
+	hint.text = "流派机制由同流派防具并入形成，3 件激活三件套"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_theme_font_size_override("font_size", FS_SMALL)
 	hint.add_theme_color_override("font_color", _dim_color)
@@ -117,7 +117,7 @@ func _make_unit_card(ud: UnitData) -> Control:
 	var mechs: Array = BuildManager.get_unit_mechanisms(ud)
 	if mechs.is_empty():
 		var empty := Label.new()
-		empty.text = "（尚未觉醒流派机制）"
+		empty.text = "（尚未并入同流派防具）"
 		empty.add_theme_font_size_override("font_size", FS_SMALL)
 		empty.add_theme_color_override("font_color", _dim_color)
 		vb.add_child(empty)

@@ -689,7 +689,7 @@ func _create_unit_column(unit_idx: int, is_preview: bool = false) -> Control:
 		var mechs : Array = BuildManager.get_unit_mechanisms(unit)
 		var parts : Array = []
 		for m in mechs:
-			parts.append("%s Lv%d" % [str(m.get("school", "")), int(m.get("level", 1))])
+			parts.append("%s %d件" % [str(m.get("school", "")), int(m.get("count", 1))])
 		school_lbl.text = " / ".join(parts) if not parts.is_empty() else "无流派"
 		school_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		school_lbl.add_theme_font_size_override("font_size", Style.FONT_SMALL)

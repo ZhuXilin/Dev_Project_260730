@@ -1,5 +1,14 @@
 extends PanelContainer
 
+const ATTR_DISPLAY_NAMES : Dictionary = {
+	"max_hp": "生命", "vitality": "体质", "strength": "力量",
+	"dexterity": "敏捷", "intelligence": "智力", "faith": "信仰",
+	"physical_defense": "物防", "magic_defense": "魔防",
+}
+const PART_DISPLAY_NAMES : Dictionary = {
+	"head": "头部", "chest": "胸甲", "gloves": "手套", "boots": "靴子", "accessory": "饰品"
+}
+
 @onready var weapon_list = $VBoxContainer/HBoxContainer/LeftPanel/HBoxContainer/WeaponScroll/WeaponList
 @onready var armor_list = $VBoxContainer/HBoxContainer/LeftPanel/HBoxContainer/ArmorScroll/ArmorList
 @onready var relic_list = $VBoxContainer/HBoxContainer/LeftPanel/HBoxContainer/RelicScroll/RelicList
@@ -110,9 +119,16 @@ func _show_item_detail(data):
 
 	var stats_arr : Array = []
 	if data.type == "armor":
+		var part_cn : String = str(PART_DISPLAY_NAMES.get(data.equipment_part, ""))
+		if part_cn != "": stats_arr.append("部位: %s" % part_cn)
 		var pdef : int = int(data.get_defense_points(false))
 		var mdef : int = int(data.get_defense_points(true))
 		if pdef > 0 or mdef > 0: stats_arr.append("物防 +%d | 魔防 +%d" % [pdef, mdef])
+		var main_text : String = _format_attr_map(data.main_attr)
+		if main_text != "": stats_arr.append("主属性: %s" % main_text)
+		var sub_text : String = _format_attr_map(data.sub_attr)
+		if sub_text != "": stats_arr.append("副属性: %s" % sub_text)
+		stats_arr.append("三件套：同流派 3 件激活")
 
 	info_panel.show_info({
 		"name": data.name,
@@ -122,6 +138,17 @@ func _show_item_detail(data):
 		"stats": "\n".join(stats_arr),
 		"icon": data.icon
 	})
+
+func _format_attr_map(attr_map) -> String:
+	if not (attr_map is Dictionary):
+		return ""
+	var parts : Array = []
+	for k in (attr_map as Dictionary):
+		var key : String = str(k)
+		var label : String = str(ATTR_DISPLAY_NAMES.get(key, key))
+		parts.append("%s+%s" % [label, str((attr_map as Dictionary)[k])])
+	return " / ".join(parts)
+
 
 func _show_relic_detail(relic_id: String):
 	if not info_panel: return

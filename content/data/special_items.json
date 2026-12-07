@@ -2,7 +2,7 @@
   "key_of_sleep": {
     "id": "key_of_sleep",
     "name": "死眠之钥",
-    "icon": "item_083",
+    "icon": "relic_083",
     "desc": "可在宝箱高级隐藏开启，单局1把",
     "price": 200,
     "effect_type": "grant_key",
@@ -11,7 +11,7 @@
   "tag_pin": {
     "id": "tag_pin",
     "name": "标签定向器",
-    "icon": "item_084",
+    "icon": "relic_084",
     "desc": "下一局商店前7格偏向指定标签",
     "price": 100,
     "effect_type": "tag_pin",
@@ -28,7 +28,7 @@
   "sf_threshold": {
     "id": "sf_threshold",
     "name": "魂火阈值调节器",
-    "icon": "item_085",
+    "icon": "relic_085",
     "desc": "本局燃烧线50%→40%（更易进入燃烧）",
     "price": 120,
     "effect_type": "sf_threshold",
@@ -38,7 +38,7 @@
   "boss_intel": {
     "id": "boss_intel",
     "name": "Boss 情报",
-    "icon": "item_086",
+    "icon": "relic_086",
     "desc": "揭示一条 Boss 机制（Day1/2/3）",
     "price": 40,
     "effect_type": "boss_intel",

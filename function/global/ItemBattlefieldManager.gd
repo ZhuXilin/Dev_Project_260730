@@ -52,7 +52,7 @@ func try_spawn_orb(cell: Vector2i):
 	if bf and bf.name == "Battlefield":
 		# ★ 必须先 add_child，让 _ready() 跑完，@onready 才有值
 		bf.add_child(orb)
-		orb.setup(cell, _config.get("icon_id", "item_089"))
+		orb.setup(cell, _config.get("icon_id", "relic_089"))
 		orb.position = bf.grid_to_world(cell)
 		_orbs[cell] = orb
 

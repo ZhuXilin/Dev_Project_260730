@@ -10,6 +10,11 @@ class_name ItemData
 @export var flavor: String = ""
 @export var category: String = ""
 @export var equipment_slot: String = ""
+## ★ v7.68：部位化防具（头/胸/手/靴/饰品）
+@export var equipment_part: String = ""
+## ★ v7.68：主属性/副属性（如 {"intelligence":1} / {"max_hp":2}）
+@export var main_attr: Dictionary = {}
+@export var sub_attr: Dictionary = {}
 
 @export var quality: String = "common"
 @export var attack_style: String = "standard"
@@ -22,7 +27,7 @@ class_name ItemData
 @export var magic_penetration: float = 0.0
 
 @export var armor_type: String = "medium"
-## ★ v6.76：防具基础防御（整数点，1 点 = 1% 减伤，乘品质倍率）。
+## ★ v7.69：防具基础防御（整数点，1 点 = 1% 减伤，不乘品质倍率；品质只决定词条档）。
 @export var physical_defense: int = 0
 @export var magic_defense: int = 0
 @export var slot_count: int = 1
@@ -59,4 +64,8 @@ class_name ItemData
 
 ## 返回该防具的防御点数（1 点 = 1% 减伤）。
 func get_defense_points(is_magic: bool) -> float:
-	return float(magic_defense if is_magic else physical_defense)
+	var base : int = magic_defense if is_magic else physical_defense
+	var key : String = "magic_defense" if is_magic else "physical_defense"
+	# ★ v7.68：部位防具的主/副属性可再补防御点数（如胸甲副属性 物防+2）
+	base += int(main_attr.get(key, 0)) + int(sub_attr.get(key, 0))
+	return float(base)

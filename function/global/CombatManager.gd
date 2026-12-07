@@ -209,9 +209,8 @@ func calculate_reduction(defender, is_magic: bool, current_hp: int = -1, opts: D
 				continue
 			var d : ItemData = ItemManager.get_item_data(slot.item_id)
 			if d:
-				# ★ v7.31：防御 = 基础点 × 品质倍率 × 升级层级倍率（金1.5/钻2.0）
-				var tier_mult : float = float(UPGRADE_TIER_MULT.get(str(slot.upgrade_level), 1.0))
-				armor_bonus += d.get_defense_points(is_magic) * 0.01 * QUALITY_MULT.get(d.quality, 1.0) * tier_mult
+				# ★ v7.69：防具品质只决定词条档，不影响基础防御；旧品质/升级防御倍率已移除。
+				armor_bonus += d.get_defense_points(is_magic) * 0.01
 	# ★ v7.28：守护流派「铁壁」按力量放大（词条值 × 力量 ÷ 10）；非缩放词条保持原值。
 	#   Unit / UnitData 都走统一聚合口，竞技场与模拟器同样吃到守护收益。
 	affix_bonus += BuildManager.get_scaled_affix_total(defender, "defense_flat") * 0.01
@@ -261,9 +260,10 @@ func calculate_reduction(defender, is_magic: bool, current_hp: int = -1, opts: D
 
 	var total : float = clampf(armor_bonus + affix_bonus + low_hp_bonus + buff_bonus \
 		+ guard_self_bonus + soulfire_bonus + terrain_bonus - shred, 0.0, REDUCTION_CAP)
-	# ★ v7.63：原圣伤已并入【易伤】——目标处于易伤时所有减伤归零（物理/魔法都归零）
+	# ★ v7.69：原圣伤已并入【易伤】——目标处于易伤时减伤减半（不再归零），
+	#   保留守护/减伤流派的收益，避免异常 Build 一家独大。
 	if StatusManager.has(defender, StatusManager.VULNERABLE):
-		total = 0.0
+		total *= StatusManager.VULNERABLE_REDUCTION_FACTOR
 	return {
 		"armor": armor_bonus, "affix": affix_bonus, "low_hp": low_hp_bonus,
 		"buff": buff_bonus, "guard_self": guard_self_bonus, "soulfire": soulfire_bonus,
@@ -345,10 +345,15 @@ func calculate_damage(attacker: Unit, defender: Unit, is_normal_attack: bool = t
 			var sm : float = float(TalentManager.get_passive_params(attacker, "pass_stockpile").get("stockpile_multiplier", 1.5))
 			total_attack *= sm
 
-	# ★ v7.59：易伤独立状态——受到伤害 ×1.5（可与其他状态叠加）
+	# ★ v7.69：易伤独立状态——受到伤害 ×1.3（可与其他状态叠加）
 	var vuln_mult : float = StatusManager.VULNERABLE_MULT if StatusManager.has(defender, StatusManager.VULNERABLE) else 1.0
-	var damage_raw : float = total_attack * (1.0 - effective_reduction) * vuln_mult
-	var floor_raw : float = total_attack * MIN_DAMAGE_FLOOR * vuln_mult
+	# ★ v7.68：冰封(frost_target_damage)——对带冻寒目标伤害 +{v}%（按智力缩放）
+	var frost_bonus : float = 0.0
+	if StatusManager.has(defender, StatusManager.FROST):
+		frost_bonus = attacker.get_scaled_affix_value_float("frost_target_damage")
+	var damage_mult : float = vuln_mult * (1.0 + frost_bonus)
+	var damage_raw : float = total_attack * (1.0 - effective_reduction) * damage_mult
+	var floor_raw : float = total_attack * MIN_DAMAGE_FLOOR * damage_mult
 	var damage : int = max(1, int(max(damage_raw, floor_raw)))
 	return damage
 
@@ -1003,6 +1008,15 @@ func _on_kill(attacker: Unit, _defender: Unit) -> bool:
 		TurnManager.call_deferred("check_victory")
 	if not is_instance_valid(attacker): return false
 
+	# ★ v7.68：余烬(burn_spread)——击杀时给目标相邻敌人传播灼烧累积
+	var spread_amt : int = int(attacker.get_scaled_affix_value("burn_spread"))
+	if spread_amt > 0 and is_instance_valid(_defender):
+		for d in [Vector2i(1,0), Vector2i(-1,0), Vector2i(0,1), Vector2i(0,-1)]:
+			var near : Unit = UnitManager.get_unit_at_cell(_defender.grid_cell + d)
+			if near == null or not is_instance_valid(near) or near.hit_points <= 0: continue
+			if near.unit_stats.team_id == attacker.unit_stats.team_id: continue
+			StatusBuildupManager.add_buildup(near, StatusBuildupManager.TYPE_BURN, spread_amt, attacker)
+
 	# ★ v6.59：阵型系统已移除（见 FormationManager），不再重算
 
 	if is_instance_valid(_defender) and _defender.unit_stats.team_id == 1:
@@ -1403,6 +1417,7 @@ static func _apply_status_affixes(attacker: Unit, defender: Unit) -> void:
 		"stun_apply": StatusBuildupManager.TYPE_STUN,
 		"no_heal_apply": StatusBuildupManager.TYPE_NO_HEAL,
 		"slow_apply": StatusBuildupManager.TYPE_SLOW,
+		"bleed_apply": StatusBuildupManager.TYPE_BLEED,  # ★ v7.68：裂伤施加出血
 	}
 	for affix_type : String in mapping.keys():
 		var amount : int = int(attacker.get_scaled_affix_value(affix_type))

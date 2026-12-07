@@ -221,9 +221,14 @@ func get_armor_modifier_bonus() -> Dictionary:
 		var slot : ItemInstance = slot_v
 		var data : ItemData = ItemManager.get_item_data(slot.item_id)
 		if not data: continue
-		for key in data.modifier:
+		# ★ v7.68：主属性/副属性汇总（含四维与 max_hp；防御类由 calculate_reduction 另读防御点数）
+		var attr_map : Dictionary = {}
+		for k in data.main_attr: attr_map[k] = data.main_attr[k]
+		for k in data.sub_attr: attr_map[k] = data.sub_attr[k]
+		for k in data.modifier: attr_map[k] = data.modifier[k]
+		for key in attr_map:
 			var cur : int = int(bonus.get(key, 0))
-			var add : int = int(data.modifier[key])
+			var add : int = int(attr_map[key])
 			bonus[key] = cur + add
 	return bonus
 

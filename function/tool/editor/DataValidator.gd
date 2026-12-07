@@ -18,6 +18,17 @@ const NARRATIVE_PATH : String = "res://content/data/narrative.json"
 
 const VALID_UNIT_TAGS : Array = ["物理", "法术", "暴击", "吸血", "冰冻", "灼烧", "中毒", "守护"]
 const VALID_SET_TAGS : Array = ["暴击", "吸血", "冰冻", "灼烧", "中毒", "守护"]
+## ★ v7.68：防具部位化模板
+const VALID_ARMOR_PARTS : Array = ["head", "chest", "gloves", "boots", "accessory"]
+const VALID_ARMOR_ATTR_KEYS : Array = [
+	"max_hp", "vitality", "strength", "dexterity", "intelligence", "faith",
+	"physical_defense", "magic_defense"
+]
+## ★ v7.68：三件套行为型效果白名单
+const VALID_SCHOOL_SET_EFFECTS : Array = [
+	"spread_slow_to_adjacent", "spread_burn_to_adjacent", "poison_burst_on_death",
+	"lifesteal_bonus_to_shield", "crit_damage_bonus_and_pierce", "slow_and_counter"
+]
 # v5.1 套装 tier1/tier2 + 交叉套装效果白名单
 const VALID_SET_EFFECTS : Array = [
 	"attack_percent", "defense_flat", "move_flat", "hp_flat",
@@ -42,7 +53,9 @@ const VALID_AFFIX_TYPES : Array = [
 	"abnormal_frost_apply", "abnormal_frost_consume",
 	"abnormal_poison_apply", "abnormal_poison_consume",
 	# ★ v7.64：被赋予状态施加词条（防具 build 触发，改由 StatusBuildupManager 累积）
-	"vulnerable_apply", "stun_apply", "no_heal_apply", "slow_apply"
+	"vulnerable_apply", "stun_apply", "no_heal_apply", "slow_apply",
+	# ★ v7.68：部位化 build 新增词条
+	"frost_target_damage", "burn_spread", "bleed_apply", "poison_damage"
 ]
 const VALID_UNLOCK_TYPES : Array = ["unit", "relic", "aura", "route", "talent", "transform_branch"]
 const VALID_ACTION_TYPES : Array = [
@@ -357,6 +370,23 @@ func _validate_items():
 			for legacy in ["defense", "physical_reduction", "magic_reduction"]:
 				if dd.has(legacy):
 					_error(fname, "%s.%s" % [item_id, legacy], "旧防御字段已废弃，请改用 physical_defense/magic_defense（整数点）")
+			# ★ v7.68：6 流派 × 5 部位模板，部位与主副属性必须合法
+			var part : String = str(dd.get("equipment_part", ""))
+			if part == "":
+				_warn(fname, "%s.equipment_part" % item_id, "防具缺少 equipment_part")
+			elif part not in VALID_ARMOR_PARTS:
+				_warn(fname, "%s.equipment_part" % item_id, "未知装备部位: %s" % part)
+			for attr_key in ["main_attr", "sub_attr"]:
+				var attr_v : Variant = dd.get(attr_key, {})
+				if not (attr_v is Dictionary):
+					_warn(fname, "%s.%s" % [item_id, attr_key], "主副属性必须是 Dictionary")
+					continue
+				for ak in (attr_v as Dictionary):
+					if str(ak) not in VALID_ARMOR_ATTR_KEYS:
+						_warn(fname, "%s.%s.%s" % [item_id, attr_key, ak], "未知主副属性 key: %s" % str(ak))
+					var av : Variant = (attr_v as Dictionary)[ak]
+					if not (av is int) and not (av is float):
+						_warn(fname, "%s.%s.%s" % [item_id, attr_key, ak], "主副属性值必须是数字")
 
 		var tags : Array = dd.get("tags", [])
 		for i in range(tags.size()):
@@ -457,6 +487,9 @@ func _validate_set_bonuses():
 						if t2 not in VALID_SET_TAGS:
 							_warn(fname, "cross_bonuses.%s.tags[%d]" % [cid, i], "未知标签: %s" % t2)
 					_validate_set_effect_list(fname, "cross_bonuses.%s" % cid, [c.get("effect", "")])
+		elif tag == "school_sets":
+			# ★ v7.68：三件套是独立分组，不是套装标签，不能按 tag 校验；交给专门函数处理。
+			continue
 		else:
 			if tag not in VALID_SET_TAGS:
 				_warn(fname, tag, "未知标签: %s" % tag)
@@ -464,6 +497,43 @@ func _validate_set_bonuses():
 			# v5.1：tier1（effects）与 tier2（tier2_effects）效果枚举校验
 			_validate_set_effect_list(fname, "%s.effects" % tag, _collect_effect_ids(sb.get("effects", [])))
 			_validate_set_effect_list(fname, "%s.tier2_effects" % tag, _collect_effect_ids(sb.get("tier2_effects", [])))
+	_validate_school_sets()
+
+
+## ★ v7.68：三件套行为型配置校验
+func _validate_school_sets() -> void:
+	var fname := "set_bonuses.json"
+	var school_sets_v : Variant = _set_bonus_db.get("school_sets", {})
+	if not (school_sets_v is Dictionary):
+		_error(fname, "school_sets", "school_sets 必须是 Dictionary")
+		return
+	var school_sets : Dictionary = school_sets_v
+	for sid in school_sets:
+		var raw : Variant = school_sets[sid]
+		if not (raw is Dictionary):
+			_warn(fname, "school_sets.%s" % sid, "三件套配置必须是 Dictionary")
+			continue
+		var sd : Dictionary = raw
+		if str(sd.get("name", "")) == "":
+			_warn(fname, "school_sets.%s.name" % sid, "三件套缺少名称")
+		var school : String = str(sd.get("school", ""))
+		if school == "" or school not in VALID_SET_TAGS:
+			_warn(fname, "school_sets.%s.school" % sid, "未知/空流派: %s" % school)
+		if int(sd.get("pieces", 0)) != 3:
+			_warn(fname, "school_sets.%s.pieces" % sid, "v7.68 三件套 pieces 必须为 3")
+		if str(sd.get("trigger", "")) == "":
+			_warn(fname, "school_sets.%s.trigger" % sid, "缺少触发事件")
+		var effect : String = str(sd.get("effect", ""))
+		if effect == "":
+			_warn(fname, "school_sets.%s.effect" % sid, "缺少行为效果")
+		elif effect not in VALID_SCHOOL_SET_EFFECTS:
+			_warn(fname, "school_sets.%s.effect" % sid, "未知三件套效果: %s" % effect)
+		for k in ["value", "radius", "lifesteal_bonus", "shield_cap_ratio",
+				"damage_bonus", "defense_ignore", "slow_rounds", "counter_ratio", "no_heal_rounds"]:
+			if not sd.has(k): continue
+			var v : Variant = sd[k]
+			if not (v is int) and not (v is float):
+				_warn(fname, "school_sets.%s.%s" % [sid, k], "该字段必须是数字")
 
 
 ## ★ v7.52：机制反应表——trigger / handler 必填，handler 在白名单内

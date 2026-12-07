@@ -4,13 +4,13 @@ extends Node
 #  AffixManager — 装备词条
 # ============================================================
 
-# v6.38（C1）：词条池 20→16（按 type 去重，乘区全保留），
-# 品质梯度温和收缩（原 1/2/3/4 → 1/2/2/3），减少"高品质要读4条"的负担。
+# ★ v7.68：部位化 Build 固定「每件防具 1 个词条槽」；
+# 品质只决定词条取值档（quality_values），不再决定词条数量。
 const QUALITY_AFFIX_COUNT : Dictionary = {
 	"common": 1,
-	"rare": 2,
-	"epic": 2,
-	"legendary": 3,
+	"rare": 1,
+	"epic": 1,
+	"legendary": 1,
 }
 
 var _affixes : Dictionary = {}
@@ -94,9 +94,8 @@ func roll_affixes(quality: String, item_tags: Array, allowed_schools: Array = []
 	tagged_pool.shuffle()
 	universal_pool.shuffle()
 
-	# ★ v6.62x：专精防具（allowed_schools 非空）优先出异常词条——
-	#   让玩家有"主动追求异常 build"的可控入口，而不是纯随机抽卡。
-	#   只调整优先级，不保证必出（保持词条 1/2/2/3 与流派判定不变）。
+	# ★ v7.68：每件防具只抽 1 条词条；有标签防具优先吃本流派词条池，
+	#   空标签词条（tags=[]）作为通用池补位。
 	if not allowed_schools.is_empty():
 		var priority : Array = []
 		var rest : Array = []

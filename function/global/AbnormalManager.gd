@@ -8,11 +8,11 @@ extends RefCounted
 ##   · 取消「层数」概念。灼烧/冻寒/中毒只有「剩余回合」，施加后持续 N 回合，
 ##     期间效果恒定；到期直接消失，不随回合临近递减。
 ##   · 强度：
-##       DOT：灼烧/中毒均每回合掉目标最大 HP ×5%；冻寒不跳伤害
+##       DOT：灼烧/中毒均每回合掉目标最大 HP ×3%；两类 DOT 同回合合计封顶 ×6%；冻寒不跳伤害
 ##       消费：引爆 攻击×36%、融化 30%、降解 30%（随流派 Lv 每级 +2%）
 ##       降解回血：施加者最大 HP ×6%
 ##       冻寒移动：-2（封顶，不跳过行动）
-##   · 易伤是独立状态 StatusManager.VULNERABLE（受到伤害 ×1.5）：灼烧/冻寒施加时
+##   · 易伤是独立状态 StatusManager.VULNERABLE（受到伤害 ×1.3 + 目标减伤减半）：灼烧/冻寒施加时
 ##     附带并动态绑定，中毒不加易伤。本模块不再提供内置易伤数值。
 ##   · 持续回合：灼烧/冻寒/中毒 3 回合；眩晕 1 回合。
 ##   · 重复施加 = 刷新满额回合，不叠加、不加速。
@@ -28,7 +28,7 @@ const ALL_TYPES : Array = [TYPE_BURN, TYPE_FROST, TYPE_POISON]
 const STATUS_DURATION : int = 3              # 三种异常统一 3 回合，重复施加刷新满额
 const QUALITY_ORDER : Array = ["common", "rare", "epic", "legendary"]
 
-## ---- 易伤：已独立为 StatusManager.VULNERABLE（×1.5），异常施加时附带 ----
+## ---- 易伤：已独立为 StatusManager.VULNERABLE（×1.3 + 减伤减半），异常施加时附带 ----
 const FROST_MOVE_PENALTY : int = 2           # 冻寒移动 -2（满层值，不跳过行动）
 const THAW_SLOW_ROUNDS : int = 2             # 融雪 epic+：融化后目标减速 2 回合
 
@@ -42,11 +42,13 @@ const CONSUME_LEVEL_STEP : float = 0.02
 const BURN_HEAL_BAN_ROUNDS : int = 1         # 引爆 epic+：禁疗 1 回合
 const POISON_CONSUME_HEAL_RATIO : float = 0.06  # 降解回血：最大 HP ×6%（原每层 2%×3）
 
-## ---- DOT：灼烧/中毒都按目标最大生命百分比（v7.61：灼烧改为 5%）----
+## ---- DOT：灼烧/中毒都按目标最大生命百分比（★ v7.69：5% → 3%，并加合计上限）----
 const DOT_MAX_HP_RATIO : Dictionary = {
-	TYPE_BURN: 0.05,    # 灼烧每回合掉目标最大生命 5%（并附带易伤）
-	TYPE_POISON: 0.05,  # 中毒每回合掉目标最大生命 5%（不加易伤）
+	TYPE_BURN: 0.03,    # 灼烧每回合掉目标最大生命 3%（并附带易伤）
+	TYPE_POISON: 0.03,  # 中毒每回合掉目标最大生命 3%（不加易伤）
 }
+## 同一目标同回合灼烧+毒爆合计不超过最大生命 6%，防止异常 Build 直接压过其它流派。
+const DOT_TOTAL_CAP_RATIO : float = 0.06
 const DOT_MIN : int = 1                         # DOT 保底 1 点
 
 ## ---- 原满层系数：供曾以「层数」做倍率的机制反应复用 ----
@@ -263,28 +265,53 @@ static func clear_type(unit: Unit, type: String = "") -> void:
 static func tick_dot(unit: Unit) -> void:
 	if not is_instance_valid(unit) or unit.hit_points <= 0:
 		return
+	var events : Array = []
+	var total_dmg : int = 0
 	for t in ALL_TYPES:
 		var e : Dictionary = unit.abnormal_stacks.get(t, {})
 		if e.is_empty():
 			continue
-		# DOT：灼烧/中毒均为目标最大生命 5%（恒定）；易伤只作用于主伤害公式，不叠加到 DOT。
+		var dmg : int = 0
+		# ★ v7.69：灼烧/中毒都按目标最大生命 3% 结算；毒爆加成后仍受合计上限约束。
 		if DOT_MAX_HP_RATIO.has(t):
 			var src : Unit = e.get("source", null) as Unit
-			var dmg : int = maxi(DOT_MIN, int(float(unit.unit_stats.max_hp) * float(DOT_MAX_HP_RATIO[t])))
-			SignalBus.request_damage_popup.emit(unit.global_position, dmg, false, false, false)
-			var dead : bool = unit.apply_damage(dmg)
-			if dead and is_instance_valid(src) and src.unit_stats.team_id != unit.unit_stats.team_id:
-				CombatManager._on_kill(src, unit)
-			if dead:
-				return
-		# 持续回合 -1，到期直接消失（不清层、不递减效果）
+			var ratio : float = float(DOT_MAX_HP_RATIO[t])
+			if t == TYPE_POISON and is_instance_valid(src):
+				ratio *= (1.0 + src.get_scaled_affix_value_float("poison_damage"))
+			dmg = maxi(DOT_MIN, int(float(unit.unit_stats.max_hp) * ratio))
+			total_dmg += dmg
+		events.append({"type": t, "entry": e, "damage": dmg, "source": e.get("source", null)})
+
+	if events.is_empty():
+		return
+
+	# 同一目标所有 DOT 合并结算，合计封顶 6% maxHP，避免叠异常秒人。
+	var cap : int = maxi(DOT_MIN, int(float(unit.unit_stats.max_hp) * DOT_TOTAL_CAP_RATIO))
+	var applied : int = mini(total_dmg, cap)
+	if applied > 0:
+		var killer : Unit = null
+		for ev in events:
+			if int(ev.get("damage", 0)) > 0:
+				killer = ev.get("source", null) as Unit
+				break
+		SignalBus.request_damage_popup.emit(unit.global_position, applied, false, false, false)
+		var dead : bool = unit.apply_damage(applied)
+		if dead:
+			if killer != null and is_instance_valid(killer) and killer.unit_stats.team_id != unit.unit_stats.team_id:
+				CombatManager._on_kill(killer, unit)
+			return
+
+	# 持续回合 -1，到期直接消失（不清层、不递减效果）
+	for ev in events:
+		var t : String = str(ev.get("type", ""))
+		var e : Dictionary = ev.get("entry", {})
 		var turns : int = int(e.get("turns", 0)) - 1
 		if turns <= 0:
 			unit.abnormal_stacks.erase(t)
 		else:
 			e["turns"] = turns
 			unit.abnormal_stacks[t] = e
-		unit.refresh_abnormal_icons()
+	unit.refresh_abnormal_icons()
 	# 禁疗/减速倒计时由 TurnManager 在「目标所属队伍回合结束」时统一递减（见 start_turn）。
 
 

@@ -401,6 +401,10 @@ func _load_all_data():
 	#   否则地图摆放编辑器 / 战斗里仍读旧单位和旧防具数据。
 	UnitDataManager.reload_all()
 	ItemManager.load_items()
+	# ★ v7.68：数值编辑页保存词条池/套装后立即刷新运行时缓存，
+	#   否则战斗模拟仍按旧 affixes / school_sets 运行。
+	AffixManager.load_affixes()
+	SetBonusManager.load_bonuses()
 	ItemBattlefieldManager._load_config()
 
 	_armor_ids.clear()

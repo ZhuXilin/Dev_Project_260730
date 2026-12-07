@@ -179,5 +179,78 @@
       "effect": "kill_soul_fire",
       "value": 1
     }
+  },
+  "school_sets": {
+    "set_frost_chain": {
+      "id": "set_frost_chain",
+      "name": "霜链",
+      "school": "冰冻",
+      "pieces": 3,
+      "trigger": "frost_consume",
+      "effect": "spread_slow_to_adjacent",
+      "value": 1,
+      "limit": "每目标每2回合最多1次",
+      "description": "碎冰消费冻寒后，对目标相邻1格敌人施加减速1回合"
+    },
+    "set_burn_spread": {
+      "id": "set_burn_spread",
+      "name": "燎原",
+      "school": "灼烧",
+      "pieces": 3,
+      "trigger": "burn_consume",
+      "effect": "spread_burn_to_adjacent",
+      "value": 2,
+      "limit": "每目标每2回合最多1次",
+      "description": "引爆消费灼烧后，对目标相邻1格施加2层灼烧累积"
+    },
+    "set_poison_core": {
+      "id": "set_poison_core",
+      "name": "疫核",
+      "school": "中毒",
+      "pieces": 3,
+      "trigger": "poison_target_death",
+      "effect": "poison_burst_on_death",
+      "radius": 2,
+      "value": 3,
+      "no_heal_rounds": 1,
+      "limit": "每场最多2次",
+      "description": "中毒目标死亡时，对周围2格敌人施加3层中毒累积并禁疗1回合"
+    },
+    "set_blood_pact": {
+      "id": "set_blood_pact",
+      "name": "血契",
+      "school": "吸血",
+      "pieces": 3,
+      "trigger": "attack_bleeding_target",
+      "effect": "lifesteal_bonus_to_shield",
+      "lifesteal_bonus": 0.1,
+      "shield_cap_ratio": 0.2,
+      "limit": "护盾每场上限=最大HP20%",
+      "description": "攻击出血目标时吸血效率+10%，溢出治疗转为护盾"
+    },
+    "set_execution": {
+      "id": "set_execution",
+      "name": "处刑",
+      "school": "暴击",
+      "pieces": 3,
+      "trigger": "crit_on_vulnerable_or_stun",
+      "effect": "crit_damage_bonus_and_pierce",
+      "damage_bonus": 0.15,
+      "defense_ignore": 0.2,
+      "limit": "每回合最多1次",
+      "description": "暴击命中易伤或眩晕目标时，本次暴击伤害+15%，并无视20%防御"
+    },
+    "set_bastion": {
+      "id": "set_bastion",
+      "name": "壁垒",
+      "school": "守护",
+      "pieces": 3,
+      "trigger": "shield_broken_by_physical",
+      "effect": "slow_and_counter",
+      "slow_rounds": 1,
+      "counter_ratio": 0.5,
+      "limit": "每回合最多1次",
+      "description": "护盾被物理攻击消耗时，对攻击者施加减速1回合并反击50%普攻"
+    }
   }
 }

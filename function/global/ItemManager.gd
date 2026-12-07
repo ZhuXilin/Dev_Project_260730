@@ -35,6 +35,10 @@ func load_items():
 		item.flavor = dict.get("flavor", "")
 		item.category = dict.get("category", "")
 		item.equipment_slot = dict.get("equipment_slot", "")
+		# ★ v7.68：部位化防具
+		item.equipment_part = str(dict.get("equipment_part", ""))
+		item.main_attr = dict.get("main_attr", {})
+		item.sub_attr = dict.get("sub_attr", {})
 		item.price = dict.get("price", 0)
 		item.quality = dict.get("quality", "common")
 		item.attack_style = dict.get("attack_style", "standard")
@@ -121,8 +125,8 @@ func create_instance_with_affixes(item_id: String) -> ItemInstance:
 	# ★ v7.31：升级层级（普通/金/钻）由防具定义注入实例，与稀有度解耦，只乘防御数值
 	inst.upgrade_level = data.upgrade_tier
 	if data.type == "armor":
-		# ★ v7.66：防具词条体系待重建，当前实例不带任何词条（裸装）
-		inst.affixes = []
+		# ★ v7.68：每件防具 1 个词条槽；商店/奖励/落位实例都从这里取同一组词条。
+		inst.affixes = AffixManager.roll_affixes(data.quality, data.tags)
 		if data.enable_direction:
 			inst.direction = Direction.roll_birth_direction(data.quality)
 		else:

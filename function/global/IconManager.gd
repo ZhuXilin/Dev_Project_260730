@@ -9,7 +9,7 @@ static var _placeholder : Texture2D = null
 ## 核心入口：
 ## 1. 如果是 "res://..." 绝对路径，直接加载。
 ## 2. 如果是 "characters/avatar/avatar_003"，自动补全前缀和 .png
-## 3. 如果是纯文件名 "item_100" 或 "avatar_003"，自动去各个常用目录里搜索。
+## 3. 如果是纯文件名 "rollrelic_100" 或 "avatar_003"，自动去各个常用目录里搜索。
 static func get_icon(icon_name: String, use_placeholder: bool = true) -> Texture2D:
 	if icon_name == "":
 		return _get_placeholder() if use_placeholder else null
@@ -58,6 +58,12 @@ static func _get_candidate_paths(icon_name: String) -> Array[String]:
 		return paths
 		
 	# 3. 纯文件名：按优先级搜索各个常用目录
+	#    v7.x：item 下已按用途分文件夹，先查五类子目录，再兜底根目录
+	paths.append(IMAGE_ROOT + "item/armor/" + icon_name + add_ext)
+	paths.append(IMAGE_ROOT + "item/relic/" + icon_name + add_ext)
+	paths.append(IMAGE_ROOT + "item/rollrelic/" + icon_name + add_ext)
+	paths.append(IMAGE_ROOT + "item/skill/" + icon_name + add_ext)
+	paths.append(IMAGE_ROOT + "item/battlefield/" + icon_name + add_ext)
 	paths.append(IMAGE_ROOT + "item/" + icon_name + add_ext)
 	paths.append(IMAGE_ROOT + "characters/avatar/" + icon_name + add_ext)
 	paths.append(IMAGE_ROOT + "sanctuary/" + icon_name + add_ext)

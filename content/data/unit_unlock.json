@@ -1,5 +1,4 @@
 {
-  "unlock_all_non_boss": true,
   "default_unlocked": [
     "archer",
     "armored",
@@ -40,6 +39,7 @@
     "armored",
     "swordsman"
   ],
+  "unlock_all_non_boss": true,
   "unlock_costs": {
     "armored": 120.0,
     "dragonborn": 150.0,

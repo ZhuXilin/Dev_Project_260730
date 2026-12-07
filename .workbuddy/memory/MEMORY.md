@@ -38,7 +38,16 @@
 - 改按钮尺寸时**必须同步检查父容器宽度**：MapScene BottomBar 已从 112px 加宽到 224px；SettingBar SettingPanel 已从 48px 加宽到 88px，否则 64px 按钮会溢出。
 
 ## 防具防御数值口径（2026-12-02 起）
-- 防具基础防御用**整数点**：`physical_defense`/`magic_defense`，**1 点 = 1% 减伤**，乘品质倍率。展示/存储是整数，伤害公式仍是百分比减伤池，不可改成"伤害减 N 点"（单位攻击只有 3~6，会全打保底）。
+- 防具基础防御用**整数点**：`physical_defense`/`magic_defense`，**1 点 = 1% 减伤**，**不乘品质倍率**（v7.69 起品质只决定词条档 C/R/E/L）。展示/存储是整数，伤害公式仍是百分比减伤池，不可改成"伤害减 N 点"（单位攻击只有 3~6，会全打保底）。
 - 统一从 `ItemData.get_defense_points(is_magic)` 读取；旧 `physical_reduction`/`magic_reduction` 仅兼容，点数为 0 时回退 `旧值 × 100`。
 - **只有防具基础**用整数；流派词条、buff、地形、遗物、敌方固有减伤、破甲/穿透**全部保持百分比**。
-- 模拟器 `BattleSimEngine.gd:490` 用独立"减法防御"模型且读闲置 `d.defense`，尚未统一，改它需单独处理，不要顺手接防御点。
+- 模拟器 `BattleSimEngine.gd` 攻击段已对齐 `CombatManager`（`compute_attack()*品质倍率 + 词条 attack_flat`），不要再按 modifier 二次加成。
+
+## 易伤 / DOT 平衡（v7.69）
+- 易伤 = 受到伤害 **×1.3 + 目标减伤减半**；不再「×1.5 + 减伤归零」，保留守护/减伤流派收益。
+- 灼烧/中毒 DOT 各 **3% maxHP/回合**；同一目标同回合 DOT 合计封顶 **6% maxHP**，毒爆加成后仍吃上限。
+- 异常 Build 仍强，但不得压过暴击/守护/吸血的选择空间。
+
+## 词条聚合口径（v7.69）
+- **同名词条（同 affix id）只取最高**，重复携带不叠加；**不同词条按 type 聚合**。
+- 机制反应强度读聚合值，但不会因「多带同一条」翻倍；`ItemInstance.get_affix_value` 与 `BuildManager.get_scaled_affix_total` 均已去重取最高。

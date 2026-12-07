@@ -39,7 +39,7 @@ var _quality_level: int:
 var _current: Dictionary = {}          # 当前待领取防具 {item_id,quality,school,name,mechanic}
 ## ★ v6.62z：封顶二选一相关（离开结算 UI 销毁即重置，天然"每场限 1 次"）
 var _last_roll_cost: int = 0           # 本次抽取实际花费，封顶时全额退还
-var _inject_used_this_session: bool = false  # 本场是否已用过「注入词条」
+var _inject_used_this_session: bool = false  # 本场是否已用过「替换词条」
 ## ★ v6.68c / v6.72：唯一一次免费重掷只用于开局技能 roll；防具 roll 停轮后直接落位。
 ##   v6.72：改为剩余次数计数（默认 1），确认框实时显示「重掷 N/M」。
 var _free_rerolls_total: int = 1
@@ -563,7 +563,7 @@ func _render_result() -> void:
 				mark.custom_minimum_size = Vector2(7, 7)
 				school_row.add_child(mark)
 				var tag := Label.new()
-				tag.text = "%s Lv%d" % [str(m.get("school", "")), int(m.get("level", 1))]
+				tag.text = "%s %d件" % [str(m.get("school", "")), int(m.get("count", 1))]
 				tag.add_theme_font_size_override("font_size", FS_BODY)
 				tag.add_theme_color_override("font_color", mcolor)
 				school_row.add_child(tag)
@@ -587,7 +587,7 @@ func _render_result() -> void:
 		name_lbl.add_theme_color_override("font_color", _dim_color if ud.is_dead else Color.WHITE)
 		name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.add_child(name_lbl)
-		# ★ v6.38（A2）：落位结果预判——并入后 Lv / 觉醒 / 覆盖删几件，一眼可见
+		# ★ v7.68：落位结果预判——并入后同流派件数 / 新流派 / 替换，一眼可见
 		var preview := Label.new()
 		preview.text = _preview_placement(ud, school, cap)
 		preview.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -602,8 +602,8 @@ func _render_result() -> void:
 		unit_row.add_child(card)
 
 
-## ★ v6.38（A2）：预判落位结果，让"该给谁"一眼可见（不改动任何状态）。
-## 口径与 BuildManager.apply_armor 完全一致。
+## ★ v7.68：预判落位结果，让"该给谁"一眼可见（不改动任何状态）。
+## 口径与 BuildManager.apply_armor 的同流派并入计数一致。
 func _preview_placement(ud: UnitData, school: String, cap: int) -> String:
 	if ud == null:
 		return ""
@@ -615,12 +615,11 @@ func _preview_placement(ud: UnitData, school: String, cap: int) -> String:
 			continue
 		var count: int = int(m.get("count", 1)) + 1
 		var new_cap: int = maxi(int(m.get("cap", 1)), cap)
-		var new_lv: int = mini(count, new_cap)
-		return "并入 → Lv%d（上限 Lv%d）" % [new_lv, new_cap]
+		return "并入 → %d 件（上限 %d 件）" % [count, new_cap]
 	var used: int = mechs.size()
-	var slots: int = ud.max_armor_slots   # ★ v6.51：当前槽上限（随天数+1）
+	var slots: int = ud.max_armor_slots   # ★ v7.68：槽位保持原样
 	if used < slots:
-		return "觉醒 Lv1"
+		return "新流派 → 1 件"
 	# 槽满：覆盖会删掉该流派所有旧防具，统计件数
 	var remove_n: int = 0
 	for slot in ud.armor_slots:
@@ -719,12 +718,12 @@ func _on_place(ud: UnitData, slot_idx: int = -1) -> void:
 		if slot_inst != null:
 			slot_school = BuildManager.get_school_of_instance(slot_inst)
 
-	# 空槽且流派未满 → 纯觉醒，无取舍，直接落位不弹面板
+	# 空槽且流派未满 → 新流派直接落位，无取舍，不弹面板
 	if slot_school == "" and used < slots:
 		_do_apply_armor(ud, item_id, quality, affixes)
 		return
 
-	# ---- 选项A：强化（并入同流派升 Lv，词条不动） ----
+	# ---- 选项A：并入同流派（累积同流派件数，词条随本次防具展示） ----
 	var same : Dictionary = {}
 	for m in mechs:
 		if str(m.get("school", "")) == school:
@@ -741,22 +740,21 @@ func _on_place(ud: UnitData, slot_idx: int = -1) -> void:
 	var a_detail : String = ""
 	if can_strengthen:
 		if is_capped:
-			a_title = "强化 · %s 已满 Lv%d" % [school, int(same.get("level", 1))]
-			a_detail = "Lv 已达上限，选「返还金币」或「注入词条」"
+			a_title = "并入同流派 · %s（已达上限）" % school
+			a_detail = "已达当前上限：返还金币，或替换该流派防具词条"
 		else:
-			var new_lv : int = mini(int(same.get("count", 1)) + 1, maxi(int(same.get("cap", 1)), cap))
-			a_title = "强化 · %s Lv%d → Lv%d" % [school, int(same.get("level", 1)), new_lv]
-			a_detail = "机制升 Lv，已有词条与搭配不变"
+			a_title = "并入同流派 · %s（当前 %d 件）" % [school, int(same.get("count", 1))]
+			a_detail = "同流派件数 +1；新词条：" + affix_text
 	else:
-		a_title = "觉醒 · 新流派 %s Lv1" % school
-		a_detail = "占 1 个流派槽，词条生效"
+		a_title = "装备新流派 · %s" % school
+		a_detail = "同流派件数 +1；新词条：" + affix_text
 	var cb_a := func():
 		if is_capped:
 			_show_capped_choice(ud, slot_idx, school, affixes)
 		else:
 			_do_apply_armor(ud, item_id, quality, affixes)
 
-	# ---- 选项B：转向（替换点击槽的流派，100% 继承等级，用新词条） ----
+	# ---- 选项B：替换（覆盖点击槽所在流派，用新流派与新词条） ----
 	if slot_school == "":
 		for m in mechs:
 			slot_school = str(m.get("school", ""))
@@ -766,8 +764,8 @@ func _on_place(ud: UnitData, slot_idx: int = -1) -> void:
 		if str(m.get("school", "")) == slot_school:
 			inherit_lv = maxi(1, int(m.get("level", 1)))
 			break
-	var b_title : String = "转向 · %s → %s Lv%d" % [slot_school if slot_school != "" else "空槽", school, inherit_lv]
-	var b_detail : String = "100% 继承等级，新词条：" + affix_text
+	var b_title : String = "替换 · %s → %s" % [slot_school if slot_school != "" else "空槽", school]
+	var b_detail : String = "替换该槽流派与词条：" + affix_text
 	var cb_b := func(): _do_overwrite_at(ud, slot_idx, slot_school, item_id, quality, affixes, inherit_lv)
 
 	var confirm_parent : Node = get_tree().current_scene if get_tree() != null else self
@@ -778,15 +776,15 @@ func _on_place(ud: UnitData, slot_idx: int = -1) -> void:
 		func(): _on_merge_cancelled())
 
 
-## ★ v6.62z：强化封顶二选一——返还本次 roll 金币 / 注入新词条（Lv 不变）。
-##   注入每场限 1 次；退款不受限（封顶本就该全额退，避免"白花钱"负反馈）。
+## ★ v7.68：同流派已达上限二选一——返还本次 roll 金币 / 替换该流派防具词条。
+##   替换每场限 1 次；退款不受限，避免"白花钱"负反馈。
 func _show_capped_choice(ud: UnitData, slot_idx: int, school: String, affixes: Array) -> void:
 	var refund_gold : int = _last_roll_cost
 	var can_inject : bool = not _inject_used_this_session and not affixes.is_empty()
-	var inject_text : String = "用新防具词条替换该槽旧词条，Lv 不变"
+	var inject_text : String = "用新防具词条替换该槽旧词条"
 	if _inject_used_this_session:
-		inject_text = "本场已用过注入，本次只能返还金币"
-	var a_detail : String = "退回本次抽取花费 %dG（该流派已满级）" % refund_gold
+		inject_text = "本场已用过替换，本次只能返还金币"
+	var a_detail : String = "退回本次抽取花费 %dG（该流派已达上限）" % refund_gold
 	var b_detail : String = inject_text + "：" + _affix_summary(affixes)
 	var refund_cb := func():
 		_refund_capped_roll(refund_gold)
@@ -796,21 +794,21 @@ func _show_capped_choice(ud: UnitData, slot_idx: int, school: String, affixes: A
 			return
 		var n : int = BuildManager.inject_affixes(ud, school, affixes, slot_idx)
 		if n <= 0:
-			_msg.text = "该槽无可注入词条，已返还金币"
+			_msg.text = "该槽无可替换词条，已返还金币"
 			_refund_capped_roll(refund_gold)
 			return
 		_inject_used_this_session = true
 		SoundManager.play_get_item_sound()
-		_msg.text = "已注入 %d 条新词条（Lv 不变，本场不再注入）" % n
+		_msg.text = "已替换 %d 条词条（本场不再替换）" % n
 		_set_current({})
 		_refresh()
 	var cancel_cb := func():
 		_open_equipment_for_pick()
 	var parent : Node = get_tree().current_scene if get_tree() != null else self
 	Globals.show_choice(parent,
-		"%s · %s 已满级，如何处理？" % [ud.display_name, school],
+		"%s · %s 已达上限，如何处理？" % [ud.display_name, school],
 		{"title": "返还金币 +%dG" % refund_gold, "detail": a_detail, "cb": refund_cb},
-		{"title": "注入词条（每场 1 次）" if can_inject else "注入词条（本场已用）", "detail": b_detail, "cb": inject_cb},
+		{"title": "替换词条（每场 1 次）" if can_inject else "替换词条（本场已用）", "detail": b_detail, "cb": inject_cb},
 		cancel_cb)
 
 
@@ -822,7 +820,7 @@ func _refund_capped_roll(amount: int) -> void:
 	else:
 		EconomyManager.add_temp_gold(amount)
 	SoundManager.play_get_item_sound()
-	_msg.text = "该流派已满级，本次强化不消耗金币（已返还 %dG）。可转向其他槽，或放弃。" % amount
+	_msg.text = "该流派已达上限，本次并入不消耗金币（已返还 %dG）。可替换其他槽，或放弃。" % amount
 	_set_current({})
 	_refresh()
 
@@ -862,7 +860,7 @@ func _do_apply_armor(ud: UnitData, item_id: String, quality: String, affixes: Ar
 			_msg.text = "无法落位"
 
 
-## ★ v6.53：转向执行——替换点击槽的流派，100% 继承等级，新词条
+## ★ v7.68：替换执行——覆盖点击槽的流派与新词条
 func _do_overwrite_at(ud: UnitData, slot_idx: int, slot_school: String,item_id: String, quality: String, affixes: Array, inherit_lv: int) -> void:
 	BuildManager.overwrite_at_slot(ud, slot_idx, slot_school, item_id, quality, affixes, inherit_lv)
 	SoundManager.play_get_item_sound()

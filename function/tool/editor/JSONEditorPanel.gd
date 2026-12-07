@@ -65,7 +65,6 @@ const FIELD_TRANSLATIONS : Dictionary = {
 	"damage_reduction": "减伤",
 	"counter_bonus": "反击加成",
 	"soul_fire_gain": "魂火获取",
-	"heal_percent": "治疗百分比",
 	"effect": "效果代码",
 	# v5.1 防具系统：套装 tier1/tier2 + 交叉套装
 	"tier2_description": "质变效果说明",
@@ -94,9 +93,43 @@ const FIELD_TRANSLATIONS : Dictionary = {
 	"school": "流派",
 	"attr": "挂靠属性",
 	"scale_by_attr": "按属性放大（值×属性÷10）",
+	# ★ v7.68：防具部位化 Build / 三件套 / 主副属性
+	"equipment_part": "装备部位",
+	"equipment_slot": "装备槽",
+	"use_type": "用途类型",
+	"main_attr": "主属性",
+	"sub_attr": "副属性",
+	"modifier": "属性系数",
+	"enable_direction": "启用方向",
+	"no_sell": "不可出售",
+	"weapon_quality": "武器品质（旧字段）",
+	"max_hp": "生命上限",
+	"vitality": "体质",
+	"strength": "力量",
+	"dexterity": "敏捷",
+	"intelligence": "智力",
+	"faith": "信仰",
+	"school_sets": "三件套（同流派 3 件）",
+	"pieces": "激活件数",
+	"limit": "触发限制",
+	"radius": "作用半径",
+	"no_heal_rounds": "禁疗回合",
+	"shield_cap_ratio": "护盾上限比例",
+	"lifesteal_bonus": "吸血加成",
+	"damage_bonus": "伤害加成",
+	"defense_ignore": "无视防御",
+	"slow_rounds": "减速回合",
+	"counter_ratio": "反击比例",
+	"abnormal": "异常参数",
+	"role": "词条角色",
+	"frost_target_damage": "对冻寒目标伤害",
+	"burn_spread": "灼烧扩散",
+	"bleed_apply": "施加出血",
+	"poison_damage": "中毒伤害",
 }
 
 const ITEM_ICON_DIR : String = "res://content/images/item/"
+const ITEM_ICON_SUBDIRS : Array[String] = ["armor", "relic", "rollrelic", "skill", "battlefield"]
 
 var _path : String = ""
 var _cfg : Dictionary = {}
@@ -916,16 +949,23 @@ func _render_array_index_editor(parent : Node, arr : Array, i : int, path : Stri
 # ============================================================
 func _scan_item_icons():
 	_item_icon_ids.clear()
-	if not DirAccess.dir_exists_absolute(ITEM_ICON_DIR): return
-	var dir := DirAccess.open(ITEM_ICON_DIR)
-	if dir == null: return
-	dir.list_dir_begin()
-	var fname : String = dir.get_next()
-	while fname != "":
-		if not dir.current_is_dir() and fname.ends_with(".png"):
-			_item_icon_ids.append(fname.get_basename())
-		fname = dir.get_next()
-	dir.list_dir_end()
+	# 根目录（特殊物品）+ 四个用途子目录都要扫
+	var dirs : Array[String] = [ITEM_ICON_DIR]
+	for sub in ITEM_ICON_SUBDIRS:
+		dirs.append(ITEM_ICON_DIR + sub + "/")
+	for path in dirs:
+		if not DirAccess.dir_exists_absolute(path): continue
+		var dir := DirAccess.open(path)
+		if dir == null: continue
+		dir.list_dir_begin()
+		var fname : String = dir.get_next()
+		while fname != "":
+			if not dir.current_is_dir() and fname.ends_with(".png"):
+				var id : String = fname.get_basename()
+				if id not in _item_icon_ids:
+					_item_icon_ids.append(id)
+			fname = dir.get_next()
+		dir.list_dir_end()
 	_item_icon_ids.sort()
 
 
@@ -940,7 +980,7 @@ func _is_icon_picker_file() -> bool:
 
 
 func _render_icon_picker_row(row : HBoxContainer, target_dict : Dictionary, key : String, current : String):
-	# 归一化当前值：允许 "item_005" / "item_005.png" / 完整 res:// 路径
+	# 归一化当前值：允许 "armor_005" / "armor_005.png" / 完整 res:// 路径
 	var current_id : String = _normalize_icon_id(current)
 
 	var opt := OptionButton.new()

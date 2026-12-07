@@ -112,7 +112,7 @@ static func _fallback_specs() -> void:
 		"frost": {"texture": "res://content/images/ui/statusicon/status_frost_icon.png", "color": COLOR_FROST, "order": 5, "hint": "冻寒"},
 		"poison": {"texture": "res://content/images/ui/statusicon/status_poison_icon.png", "color": COLOR_POISON, "order": 6, "hint": "中毒"},
 		"no_heal": {"texture": "res://content/images/ui/statusicon/status_unheal_icon.png", "color": COLOR_PURPLE, "order": 7, "hint": "禁疗"},
-		"vulnerable": {"texture": "res://content/images/ui/statusicon/status_unshell_icon.png", "color": COLOR_PALE, "order": 8, "hint": "易伤（受伤×1.5+减伤归零）"},
+		"vulnerable": {"texture": "res://content/images/ui/statusicon/status_unshell_icon.png", "color": COLOR_PALE, "order": 8, "hint": "易伤（受伤×1.3+减伤减半）"},
 		"burn": {"texture": "res://content/images/ui/statusicon/status_burn_icon.png", "color": COLOR_RED_BURN, "order": 9, "hint": "灼烧"},
 		"soulfire": {"texture": "res://content/images/ui/statusicon/status_soulfire_icon.png", "color": COLOR_SOULFIRE_IDLE, "order": 99, "hint": "魂火技能"},
 	}

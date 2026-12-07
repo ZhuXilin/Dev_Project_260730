@@ -36,7 +36,7 @@ var shell_guard : bool = false
 var stockpile_ready : bool = false
 var hide_ready : bool = false
 var attacked_this_round : bool = false
-## ★ v7.63：易伤——受到伤害 ×1.5 + 目标所有减伤归零（原圣伤已并入），可与其他状态叠加。
+## ★ v7.69：易伤——受到伤害 ×1.3 + 目标减伤减半（原圣伤已并入），可与其他状态叠加。
 ##   vulnerable_rounds      : 独立易伤的剩余回合（无源时自己倒数，默认 3）。
 ##   vulnerable_sources     : 绑定的源状态 id 列表（如 burn/frost/poison/slow）；
 ##                            源在则易伤在、源消失则易伤自动失效，多源取最长剩余回合。

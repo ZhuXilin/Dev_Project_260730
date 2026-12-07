@@ -24,12 +24,22 @@ func has_affix(affix_type: String) -> bool:
 
 
 func get_affix_value(affix_type: String) -> int:
-	var total : int = 0
+	# ★ v7.69：同名词条（同 id）只取最高，不同词条才按类型聚合。
+	#   这样"多带同名"不会重复增强，而不同词条的组合仍然累加。
+	var best_by_id : Dictionary = {}
 	for a in affixes:
-		var aid : String = a.get("id", "")
+		if not (a is Dictionary):
+			continue
+		var aid : String = str(a.get("id", ""))
 		var d : Dictionary = AffixManager.get_affix(aid)
-		if d.get("type", "") == affix_type:
-			total += int(a.get("value", 0))
+		if str(d.get("type", "")) != affix_type:
+			continue
+		var value : int = int(a.get("value", 0))
+		if not best_by_id.has(aid) or value > int(best_by_id[aid]):
+			best_by_id[aid] = value
+	var total : int = 0
+	for value in best_by_id.values():
+		total += int(value)
 	return total
 
 

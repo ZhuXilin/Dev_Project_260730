@@ -29,7 +29,7 @@
 	"actions": [
 	  {
 		"count": 1.0,
-		"item_id": "knight_armor",
+		"item_id": "soul_guardian_plate",
 		"type": "give_item"
 	  }
 	],
@@ -39,7 +39,7 @@
 	"actions": [
 	  {
 		"count": 1.0,
-		"item_id": "power_ring",
+		"item_id": "ember_ring",
 		"type": "give_item"
 	  }
 	],
@@ -49,7 +49,7 @@
 	"actions": [
 	  {
 		"count": 1.0,
-		"item_id": "steel_armor",
+		"item_id": "guard_helm",
 		"type": "give_item"
 	  }
 	],
