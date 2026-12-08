@@ -78,7 +78,16 @@ static func _generate_from_layout(
 	# 部分轮次一个问号都不出。只要布局里有问号候选，本轮就强制保留至少一个。
 	_ensure_question_spawn(day_layout, resolved_types, rng, rules)
 
+	# ★ 问号不相邻：当天若有两个问号被连线直接相连，改写其中一个为普通类型。
+	#   保底仍留至少一个问号；改写优先从该节点候选池的非问号类型里按权重抽。
+	_resolve_adjacent_questions(day_layout, resolved_types, rng, rules, weight_provider)
+
 	# ---- 创建节点 ----
+	# ★ v7.70：问号揭示避重——收集本天已出现的显式类型，揭示时优先避开
+	var used_types : Array = []
+	for t in resolved_types:
+		if int(t) != MapNode.NodeType.QUESTION and not used_types.has(int(t)):
+			used_types.append(int(t))
 	for i in range(day_layout.nodes.size()):
 		var ln : MapLayoutNode = day_layout.nodes[i]
 		var actual_type : int = resolved_types[i]
@@ -86,9 +95,11 @@ static func _generate_from_layout(
 		n.unlock_relics = ln.unlock_relics.duplicate()
 		n.unlock_units = ln.unlock_units.duplicate()
 
-		# 问号节点解析
+		# 问号节点解析：避开已用类型，揭示后把自己也登记进去，防止两个问号同结果
 		if n.node_type == MapNode.NodeType.QUESTION:
-			n.hidden_node_type = _roll_question_node_type(rng, rules)
+			n.hidden_node_type = _roll_question_node_type(rng, rules, used_types)
+			if not used_types.has(n.hidden_node_type):
+				used_types.append(n.hidden_node_type)
 
 		nodes.append(n)
 
@@ -161,9 +172,92 @@ static func _ensure_question_spawn(day_layout: MapLayoutDay, resolved_types: Arr
 
 
 # ============================================================
+#  ★ 问号不相邻：有连线直接相连的两个 QUESTION 改写其一。
+#    - 改写优先从该节点 random_pool 的非问号候选里按权重抽，空池回退 NORMAL。
+#    - 至少保留一个问号（respect question_guarantee），避免把保底改没。
+#    - 拓扑连线不变，只改 resolved_types，因此不影响可达性。
+# ============================================================
+static func _resolve_adjacent_questions(
+	day_layout: MapLayoutDay,
+	resolved_types: Array,
+	rng: RandomNumberGenerator,
+	rules: MapGenRules,
+	weight_provider: MapWeightProvider
+) -> void:
+	if day_layout == null or resolved_types.size() != day_layout.nodes.size():
+		return
+
+	var changed: Dictionary = {}  # idx -> true，记录已改写，避免重复处理
+	for i in range(day_layout.nodes.size()):
+		if int(resolved_types[i]) != MapNode.NodeType.QUESTION:
+			continue
+		var ln_i: MapLayoutNode = day_layout.nodes[i]
+		for target_idx in ln_i.connects_to:
+			if target_idx < 0 or target_idx >= day_layout.nodes.size():
+				continue
+			if target_idx == i or changed.has(target_idx):
+				continue
+			if int(resolved_types[target_idx]) != MapNode.NodeType.QUESTION:
+				continue
+
+			# 至少保留一个问号：若改掉 target 会让全天问号归零，则跳过
+			if _count_questions(resolved_types) <= 1:
+				return
+
+			var ln_t: MapLayoutNode = day_layout.nodes[target_idx]
+			var new_type: int = _pick_non_question_type(ln_t, target_idx, rng, weight_provider, rules)
+			resolved_types[target_idx] = new_type
+			changed[target_idx] = true
+			print("[MapGenerator] 问号不相邻：node[%d] 与 node[%d] 相连，node[%d] 改为 %s" % [
+				i, target_idx, target_idx, MapConst.get_node_display_name(new_type)])
+
+
+static func _count_questions(resolved_types: Array) -> int:
+	var n: int = 0
+	for t in resolved_types:
+		if int(t) == MapNode.NodeType.QUESTION:
+			n += 1
+	return n
+
+
+static func _pick_non_question_type(
+	ln: MapLayoutNode,
+	idx: int,
+	rng: RandomNumberGenerator,
+	weight_provider: MapWeightProvider,
+	rules: MapGenRules
+) -> int:
+	var candidates: Array = []
+	for t in ln.random_pool:
+		if int(t) != MapNode.NodeType.QUESTION:
+			candidates.append(int(t))
+	if candidates.is_empty():
+		candidates = [MapNode.NodeType.NORMAL]
+
+	var ctx: Dictionary = {
+		"day": 0, "layer": ln.layer, "layout_node": ln, "index": idx,
+		"rules": rules, "purpose": "replace_adjacent_question",
+	}
+	var total: float = 0.0
+	for t in candidates:
+		total += maxf(0.0, weight_provider.get_weight(t, ctx))
+	if total <= 0.0:
+		return candidates[rng.randi() % candidates.size()]
+
+	var roll: float = rng.randf() * total
+	var acc: float = 0.0
+	for t in candidates:
+		acc += maxf(0.0, weight_provider.get_weight(t, ctx))
+		if roll < acc:
+			return t
+	return candidates[candidates.size() - 1]
+
+
+# ============================================================
 #  问号节点掷骰（战斗类型）
 # ============================================================
-static func _roll_question_node_type(rng: RandomNumberGenerator, rules: MapGenRules) -> int:
+static func _roll_question_node_type(rng: RandomNumberGenerator, rules: MapGenRules, exclude: Array = []) -> int:
+	# ★ 问号揭示避重：exclude 里是本天已经出现的类型，优先不重复（v7.70）
 	# ★ v6.75：单位不再带流派标签，改从队伍防具统计
 	var tag_weights : Dictionary = {}
 	if rules == null or rules.tag_bias_enabled:
@@ -210,14 +304,22 @@ static func _roll_question_node_type(rng: RandomNumberGenerator, rules: MapGenRu
 						add_w += 15
 		entry["weight"] += add_w
 
-	var total : float = 0.0
+	# 过滤已用类型；若全被排除则退回整池（数据限制，无法避免）
+	var candidates : Array = []
 	for entry in pool:
+		if exclude.has(int(entry["type"])):
+			continue
+		candidates.append(entry)
+	if candidates.is_empty():
+		candidates = pool
+	var total : float = 0.0
+	for entry in candidates:
 		total += float(entry["weight"])
 	if total <= 0.0:
 		return MapNode.NodeType.NORMAL
 	var roll : float = rng.randf() * total
 	var acc : float = 0.0
-	for entry in pool:
+	for entry in candidates:
 		acc += float(entry["weight"])
 		if roll < acc:
 			return entry["type"]

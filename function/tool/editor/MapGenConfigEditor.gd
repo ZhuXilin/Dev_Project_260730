@@ -12,7 +12,7 @@ extends Control
 const CONFIG_DIR : String = "res://content/data/config/"
 const CONFIG_PATH : String = CONFIG_DIR + "MapGenConfigDefault.tres"
 const UNIT_MAP_PATH : String = "res://content/scenes/levels/UnitLevelMap.tres"
-const RULES_DIR : String = CONFIG_DIR + "rules/"
+const RULES_DIR : String = "res://content/scenes/levels/rules/"
 const DEFAULT_RULES_PATH : String = RULES_DIR + "MapGenRules_Default.tres"
 const DEFAULT_POLICY_PATH : String = CONFIG_DIR + "MapTopologyPolicyDefault.tres"
 
@@ -27,9 +27,9 @@ const TYPE_ENTRIES : Array = [
 ]
 
 ## 拓扑语义控件 → 底层数字的映射表（用户不必再填 1,2,3,5,7 这类 ID 串）
-const TOPO_LEN_LABELS: Array = ["短（3层）", "中（4~5层）", "长（6~7层）", "终局（仅BOSS）"]
+const TOPO_LEN_LABELS: Array = ["短（4~5层）", "中（5~6层）", "长（6~7层）", "终局（仅BOSS）"]
 const TOPO_WIDTH_LABELS: Array = ["单线（1点）", "双线（2点）", "三线（2~3点）"]
-const TOPO_WEAVE_LABELS: Array = ["简单（直连）", "适中（分叉2）", "复杂（宽覆盖）"]
+const TOPO_WEAVE_LABELS: Array = ["简单（直连）", "适中（随机分叉）", "复杂（宽覆盖）"]
 const TOPO_BOSS_LABELS: Array = ["普通", "偏难 +1", "决战 +2", "终局 +3"]
 const TOPO_PRESET_NAMES: Array = ["新手友好", "标准节奏", "高压硬核", "探索多变"]
 const RELIC_LABELS: Dictionary = {
@@ -45,13 +45,20 @@ var _config: MapGenConfig = null
 var _config_path: String = CONFIG_PATH
 var _config_paths: Array = []
 var _config_opt: OptionButton = null
-var _new_cfg_edit: LineEdit = null
+## 右上角保存栏：保存全部 + 另存（配置/规则/拓扑）
+var _save_as_opt: OptionButton = null
+var _save_as_edit: LineEdit = null
 var _faction_opt: OptionButton = null
 var _faction_entries: Array = []
-var _new_rules_edit: LineEdit = null
-var _new_policy_edit: LineEdit = null
+## UnitLevelMap.tres 编辑：关卡列表候选 + 当前选中阵营的字段控件
+var _unit_map: UnitLevelMapConfig = null
+var _level_list_paths: Array = []
+var _faction_name_edit: LineEdit = null
+var _day_list_opts: Array = []
 var _rules: MapGenRules = null
 var _rules_path: String = ""
+## 刷新控件值期间为 true，避免控件的 value_changed/text_changed 反向写回内存
+var _refreshing: bool = false
 var _policy: MapTopologyPolicy = null
 var _policy_path: String = ""
 
@@ -98,6 +105,7 @@ var _preview_hint: Label = null
 func _ready():
 	_scan_config_paths()
 	_scan_factions()
+	_scan_level_lists()
 	_load_data()
 	_apply_theme()
 	_build_ui()
@@ -162,12 +170,31 @@ func _scan_factions() -> void:
 	var umc := load(UNIT_MAP_PATH) as UnitLevelMapConfig
 	if umc == null:
 		return
+	_unit_map = umc
 	if umc.default_entry != null:
-		_faction_entries.append({"name": "默认条目", "entry": umc.default_entry})
+		_faction_entries.append({"name": "默认条目", "entry": umc.default_entry, "is_default": true})
 	for e in umc.entries:
 		if e != null:
 			var label: String = e.faction if e.faction != "" else "（未命名阵营）"
-			_faction_entries.append({"name": label, "entry": e})
+			_faction_entries.append({"name": label, "entry": e, "is_default": false})
+
+
+## 扫描可装配到 Day1~3 槽位的关卡列表资源。
+func _scan_level_lists() -> void:
+	_level_list_paths.clear()
+	var dir := DirAccess.open("res://content/scenes/levels/levellists")
+	if dir == null:
+		return
+	dir.list_dir_begin()
+	var fname := dir.get_next()
+	while fname != "":
+		if not dir.current_is_dir() and fname.ends_with(".tres"):
+			var path: String = "res://content/scenes/levels/levellists/" + fname
+			if load(path) is LevelListResource:
+				_level_list_paths.append(path)
+		fname = dir.get_next()
+	dir.list_dir_end()
+	_level_list_paths.sort()
 
 
 func _on_select_config(idx: int) -> void:
@@ -175,14 +202,15 @@ func _on_select_config(idx: int) -> void:
 		return
 	_config_path = _config_paths[idx]
 	_load_data()
-	_rebuild_ui()
+	call_deferred("_rebuild_ui")
 	_set_status("已切换配置：" + _config_path)
 
 
 ## 以当前配置为模板复制一份新配置。内联插槽（权重/种子/解析器）深拷贝，
 ## 改新配置不会污染原配置；外部预设（规则/拓扑策略）保留引用以便统一调整。
-func _on_new_config() -> void:
-	var n: String = _new_cfg_edit.text.strip_edges() if _new_cfg_edit != null else ""
+func _on_new_config(n: String = "") -> void:
+	if n == "" and _save_as_edit != null:
+		n = _save_as_edit.text.strip_edges()
 	if n == "":
 		_set_status("请先输入新配置名")
 		return
@@ -201,8 +229,75 @@ func _on_new_config() -> void:
 	if _save_resource(copy, path, "配置"):
 		_config_path = path
 		_load_data()
-		_rebuild_ui()
+		call_deferred("_rebuild_ui")
 		_set_status("已创建并切换到：" + path)
+
+
+## 右上角「保存全部」：把四份内存资源一次性落盘。
+## 编辑已在各控件回调里实时写回内存，这里只负责保存。
+func _on_save_all() -> void:
+	_sync_slots_from_ui()
+	_sync_weights_from_ui()
+	_sync_rules_from_ui()
+	_sync_topology_from_ui()
+	_sync_faction_from_ui()
+	var ok: bool = true
+	if not _save_resource(_config, _config_path, "配置"):
+		ok = false
+	if _rules != null and _rules_path != "" and not _save_resource(_rules, _rules_path, "规则"):
+		ok = false
+	if _policy != null and _policy_path != "" and not _save_resource(_policy, _policy_path, "拓扑策略"):
+		ok = false
+	if _unit_map != null and not _save_resource(_unit_map, UNIT_MAP_PATH, "阵营表"):
+		ok = false
+	if ok:
+		_set_status("已保存全部：配置 / 规则 / 拓扑 / 阵营表")
+
+
+## 右上角另存下拉：选中项后显示名称输入框，回车提交。
+func _on_save_as(idx: int) -> void:
+	if _save_as_edit == null:
+		return
+	if idx < 0:
+		return
+	_save_as_edit.visible = true
+	_save_as_edit.text = ""
+	_save_as_edit.grab_focus()
+	# 断开旧回调，避免重复连接（显式列出，避免 Array[Callable] 推断问题）
+	if _save_as_edit.text_submitted.is_connected(_on_save_as_config):
+		_save_as_edit.text_submitted.disconnect(_on_save_as_config)
+	if _save_as_edit.text_submitted.is_connected(_on_save_as_rules):
+		_save_as_edit.text_submitted.disconnect(_on_save_as_rules)
+	if _save_as_edit.text_submitted.is_connected(_on_save_as_topo):
+		_save_as_edit.text_submitted.disconnect(_on_save_as_topo)
+	match idx:
+		0: _save_as_edit.text_submitted.connect(_on_save_as_config)
+		1: _save_as_edit.text_submitted.connect(_on_save_as_rules)
+		2: _save_as_edit.text_submitted.connect(_on_save_as_topo)
+	_save_as_edit.set_meta("save_as_idx", idx)
+
+
+func _on_save_as_config(_text: String) -> void:
+	_on_new_config(_save_as_edit.text.strip_edges())
+	_hide_save_as()
+
+
+func _on_save_as_rules(_text: String) -> void:
+	_sync_rules_from_ui()
+	_on_save_rules(_save_as_edit.text.strip_edges())
+	_hide_save_as()
+
+
+func _on_save_as_topo(_text: String) -> void:
+	_sync_topology_from_ui()
+	_on_save_topology(_save_as_edit.text.strip_edges())
+	_hide_save_as()
+
+
+func _hide_save_as() -> void:
+	if _save_as_edit != null:
+		_save_as_edit.visible = false
+		_save_as_edit.text = ""
 
 
 ## 把当前配置挂到指定阵营。运行时 LevelManager 按 GameState.current_faction
@@ -223,11 +318,143 @@ func _on_attach_faction() -> void:
 		_set_status("已将 %s 挂载到 %s" % [_config_path.get_file(), info["name"]])
 
 
+## 切换编辑阵营时，把该 entry 的名字与三天关卡列表填进控件。
+## 用 _refreshing 包住，避免填控件的信号反向写回刚选中的 entry。
+func _on_faction_selected(idx: int) -> void:
+	if _faction_name_edit == null or _day_list_opts.size() < 3:
+		return
+	_refreshing = true
+	if idx < 0 or idx >= _faction_entries.size():
+		_faction_name_edit.text = ""
+		for opt in _day_list_opts:
+			(opt as OptionButton).selected = 0
+		_refreshing = false
+		return
+	var info: Dictionary = _faction_entries[idx]
+	var entry: UnitLevelMapEntry = info["entry"] as UnitLevelMapEntry
+	if entry != null:
+		_faction_name_edit.text = entry.faction
+		var lists: Array = [entry.day1, entry.day2, entry.day3]
+		for day in range(3):
+			var opt: OptionButton = _day_list_opts[day]
+			var cur: LevelListResource = lists[day] as LevelListResource
+			var sel: int = 0
+			if cur != null and cur.resource_path != "":
+				sel = _level_list_paths.find(cur.resource_path)
+				if sel < 0:
+					# 关卡列表不在当前目录候选里（外部资源），补进下拉避免误保存成（无）
+					_level_list_paths.append(cur.resource_path)
+					opt.add_item(cur.resource_path.get_file())
+					sel = _level_list_paths.size() - 1
+			opt.selected = sel + 1  # 第 0 项是（无）
+	_refreshing = false
+
+
+## 阵营页控件改动 → 立即写回内存里的 entry（不落盘）。
+func _on_faction_ctrl_changed(_v: Variant = null) -> void:
+	if _refreshing or _unit_map == null:
+		return
+	_sync_faction_from_ui()
+
+
+func _current_faction_entry() -> UnitLevelMapEntry:
+	if _faction_opt == null or _faction_opt.selected < 0 or _faction_opt.selected >= _faction_entries.size():
+		return null
+	var info: Dictionary = _faction_entries[_faction_opt.selected]
+	return info["entry"] as UnitLevelMapEntry
+
+
+func _sync_faction_from_ui() -> void:
+	if _unit_map == null or _faction_name_edit == null or _day_list_opts.size() < 3:
+		return
+	var entry: UnitLevelMapEntry = _current_faction_entry()
+	if entry == null:
+		return
+	entry.faction = _faction_name_edit.text.strip_edges()
+	var day_fields: Array = ["day1", "day2", "day3"]
+	for day in range(3):
+		var opt: OptionButton = _day_list_opts[day]
+		var path: String = ""
+		if opt.selected > 0 and opt.selected - 1 < _level_list_paths.size():
+			path = str(_level_list_paths[opt.selected - 1])
+		var res: LevelListResource = null
+		if path != "" and ResourceLoader.exists(path):
+			res = load(path) as LevelListResource
+		match day_fields[day]:
+			"day1": entry.day1 = res
+			"day2": entry.day2 = res
+			"day3": entry.day3 = res
+
+
+## 保存当前选中阵营的名字 + 三天关卡列表到 UnitLevelMap.tres。
+func _on_save_faction() -> void:
+	if _unit_map == null:
+		_set_status("阵营表未加载")
+		return
+	_sync_faction_from_ui()
+	var entry: UnitLevelMapEntry = _current_faction_entry()
+	if entry == null:
+		_set_status("没有可编辑的阵营")
+		return
+	if _save_resource(_unit_map, UNIT_MAP_PATH, "阵营表"):
+		_set_status("阵营表已保存：" + entry.faction)
+
+
+## 新增一个阵营条目：默认条目复制一份，改名字后挂空配置。
+func _on_add_faction(name_text: String) -> void:
+	var n: String = name_text.strip_edges()
+	if n == "":
+		_set_status("请先输入新阵营名")
+		return
+	if _unit_map == null:
+		_set_status("阵营表未加载")
+		return
+	for f in _faction_entries:
+		if str(f["name"]) == n:
+			_set_status("阵营已存在：" + n)
+			return
+	var entry: UnitLevelMapEntry = null
+	if _unit_map.default_entry != null:
+		entry = _unit_map.default_entry.duplicate(true) as UnitLevelMapEntry
+	if entry == null:
+		entry = UnitLevelMapEntry.new()
+	entry.faction = n
+	entry.gen_config = null  # 新阵营默认不挂配置，需手动挂载
+	_unit_map.entries.append(entry)
+	if _save_resource(_unit_map, UNIT_MAP_PATH, "阵营表"):
+		_set_status("已新增阵营：" + n)
+		call_deferred("_rebuild_ui")
+
+
+## 删除当前选中的非默认阵营（默认条目不可删）。
+func _on_delete_faction() -> void:
+	if _faction_opt == null or _faction_opt.selected < 0 or _faction_opt.selected >= _faction_entries.size():
+		_set_status("没有可删除的阵营")
+		return
+	var info: Dictionary = _faction_entries[_faction_opt.selected]
+	if bool(info.get("is_default", false)):
+		_set_status("默认条目不可删除")
+		return
+	if _unit_map == null:
+		return
+	var entry: UnitLevelMapEntry = info["entry"] as UnitLevelMapEntry
+	var idx: int = _unit_map.entries.find(entry)
+	if idx >= 0:
+		_unit_map.entries.remove_at(idx)
+		if _save_resource(_unit_map, UNIT_MAP_PATH, "阵营表"):
+			_set_status("已删除阵营：" + str(info["name"]))
+			call_deferred("_rebuild_ui")
+
+
 ## 切换配置 / 新建配置后重建整窗，避免页签控件仍指向旧资源。
+## ★ 必须从信号回调里 call_deferred 调用：直接调用会在按钮/OptionButton 的
+##   signal 发射过程中释放该对象，触发 "freed while a signal is being emitted" 崩溃。
+##   释放用 queue_free（延迟到帧末），但先 remove_child 让树立即干净，
+##   否则 _build_ui 取「最后一个子节点」当页根时会拿到旧节点。
 func _rebuild_ui() -> void:
 	for c in get_children():
 		remove_child(c)
-		c.free()
+		c.queue_free()
 	_tab_btns.clear()
 	_tab_panels.clear()
 	_tab_roots.clear()
@@ -236,6 +463,7 @@ func _rebuild_ui() -> void:
 	_weight_spins.clear()
 	_scan_config_paths()
 	_scan_factions()
+	_scan_level_lists()
 	_build_ui()
 	# 重建后预览页的阵营下拉是全新的，按当前 _preview_config 恢复选中项
 	if _preview_faction_opt != null and _preview_config != null:
@@ -300,7 +528,8 @@ func _mk_row(parent: Node, label_text: String, control: Control) -> HBoxContaine
 	row.add_theme_constant_override("separation", 4)
 	parent.add_child(row)
 	var l := _mk_label(label_text)
-	l.custom_minimum_size = Vector2(112, 0)
+	l.custom_minimum_size = Vector2(84, 0)
+	l.clip_text = true
 	row.add_child(l)
 	control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(control)
@@ -390,12 +619,15 @@ func _build_ui() -> void:
 	root.add_theme_constant_override("separation", 3)
 	add_child(root)
 
+	# 第一行：配置选择（左，自适应伸缩） + 退出（右）
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 4)
 	root.add_child(top)
-	top.add_child(_mk_label("编辑配置"))
+	top.add_child(_mk_label("配置"))
 
 	_config_opt = OptionButton.new()
+	_config_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_config_opt.custom_minimum_size = Vector2(90, 0)
 	for p in _config_paths:
 		_config_opt.add_item(str(p).get_file())
 	var sel: int = _config_paths.find(_config_path)
@@ -403,24 +635,47 @@ func _build_ui() -> void:
 	_config_opt.item_selected.connect(_on_select_config)
 	top.add_child(_config_opt)
 
-	_new_cfg_edit = _mk_line("")
-	_new_cfg_edit.placeholder_text = "新配置名"
-	_new_cfg_edit.custom_minimum_size = Vector2(100, 0)
-	top.add_child(_new_cfg_edit)
-	top.add_child(_mk_btn("复制为新配置", _on_new_config))
-	top.add_child(_mk_btn("✕ 退出", func(): get_tree().quit()))
+	top.add_child(_mk_btn("✕", func(): get_tree().quit()))
 
+	# 第二行：页签（左） + 保存 / 另存（右，常驻右上角）
 	var bar := HBoxContainer.new()
 	bar.add_theme_constant_override("separation", 2)
 	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	root.add_child(bar)
 
-	var names: Array = ["测试预览", "拓扑规则", "配置规则", "类型权重", "插槽与阵营"]
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 2)
+	tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.add_child(tabs)
+	var names: Array = ["测试", "拓扑", "规则", "权重", "阵营"]
 	for i in range(names.size()):
-		var b := _mk_btn(names[i], func(): _switch_tab(i))
+		# 用 bind 显式固定页签索引，避免 lambda 捕获循环变量
+		var b := _mk_btn(names[i], _switch_tab.bind(i))
 		b.toggle_mode = true
-		bar.add_child(b)
+		b.custom_minimum_size = Vector2(38, 16)
+		tabs.add_child(b)
 		_tab_btns.append(b)
+
+	# 右上角保存组：保存全部 + 三个另存；另存名输入框放在其下方隐藏区，
+	# 这里用一个紧凑下拉选择另存对象，避免再占一行。
+	var save_group := HBoxContainer.new()
+	save_group.add_theme_constant_override("separation", 2)
+	bar.add_child(save_group)
+	save_group.add_child(_mk_btn("保存全部", func(): _on_save_all()))
+	_save_as_opt = OptionButton.new()
+	_save_as_opt.add_item("另存配置…")
+	_save_as_opt.add_item("另存规则…")
+	_save_as_opt.add_item("另存拓扑…")
+	_save_as_opt.item_selected.connect(_on_save_as)
+	_save_as_opt.custom_minimum_size = Vector2(76, 0)
+	save_group.add_child(_save_as_opt)
+
+	# 另存名输入（默认隐藏，点另存项时显示并聚焦）
+	_save_as_edit = _mk_line("")
+	_save_as_edit.placeholder_text = "另存名称"
+	_save_as_edit.custom_minimum_size = Vector2(120, 0)
+	_save_as_edit.visible = false
+	top.add_child(_save_as_edit)
 
 	var body := Control.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -481,41 +736,105 @@ func _build_rules_tab(parent: Control) -> Control:
 		row.add_theme_constant_override("separation", 4)
 		box.add_child(row)
 		var l := _mk_label("%d %s" % [id, entry["name"]])
-		l.custom_minimum_size = Vector2(112, 0)
+		l.custom_minimum_size = Vector2(92, 0)
 		row.add_child(l)
 		var mx := _mk_int_spin(_rules.max_count_for(id) if id != 4 else 1, 0, 9)
+		mx.value_changed.connect(_on_rules_ctrl_changed)
 		row.add_child(mx)
 		var mn := _mk_int_spin(_rules.min_count_for(id) if id != 4 else 1, 0, 9)
+		mn.value_changed.connect(_on_rules_ctrl_changed)
 		row.add_child(mn)
 		_max_spins[id] = mx
 		_min_spins[id] = mn
 
-	box.add_child(_mk_check("问号保底", _rules.question_guarantee))
-	box.add_child(_mk_check("每层非战斗保底", _rules.noncombat_per_layer))
-	box.add_child(_mk_check("精英不相邻", _rules.elite_no_adjacent))
-	box.add_child(_mk_check("倍率 >1 必须带强度", _rules.reward_mult_requires_intensity))
-	box.add_child(_mk_check("问号按流派标签加权", _rules.tag_bias_enabled))
+	for spec in [
+		["问号保底", _rules.question_guarantee],
+		["每层非战斗保底", _rules.noncombat_per_layer],
+		["精英不相邻", _rules.elite_no_adjacent],
+		["倍率 >1 必须带强度", _rules.reward_mult_requires_intensity],
+		["问号按流派标签加权", _rules.tag_bias_enabled],
+	]:
+		var cb := _mk_check(str(spec[0]), bool(spec[1]))
+		cb.toggled.connect(_on_rules_ctrl_changed)
+		box.add_child(cb)
 
-	_mk_row(box, "精英最早层", _mk_int_spin(_rules.elite_min_layer, 0, 5))
-	_mk_row(box, "全天非战斗下限", _mk_int_spin(_rules.min_noncombat_per_day, 0, 5))
-	_mk_row(box, "强度抖动", _mk_int_spin(_rules.intensity_jitter, 0, 2))
-	_mk_row(box, "强度曲线(按层)", _mk_line(_array_to_text(_rules.intensity_by_layer)))
-	_mk_row(box, "波次曲线(按层)", _mk_line(_array_to_text(_rules.wave_by_layer)))
-	_mk_row(box, "增援曲线(按层)", _mk_line(_array_to_text(_rules.reinforce_by_layer)))
-	_mk_row(box, "倍率池", _mk_line(_array_to_text(_rules.reward_mult_pool)))
-
-	var save_btn := _mk_btn("保存规则到 " + _rules_path, func(): _on_save_rules())
-	save_btn.custom_minimum_size = Vector2(0, 18)
-	box.add_child(save_btn)
-
-	_new_rules_edit = _mk_line("")
-	_new_rules_edit.placeholder_text = "新预设名"
-	_mk_row(box, "另存规则名", _new_rules_edit)
-	var as_btn := _mk_btn("另存为新规则预设", func():
-		_on_save_rules(_new_rules_edit.text.strip_edges()))
-	as_btn.custom_minimum_size = Vector2(0, 18)
-	box.add_child(as_btn)
+	for spec in [
+		["精英最早层", _mk_int_spin(_rules.elite_min_layer, 0, 5)],
+		["全天非战斗下限", _mk_int_spin(_rules.min_noncombat_per_day, 0, 5)],
+		["强度抖动", _mk_int_spin(_rules.intensity_jitter, 0, 2)],
+		["强度曲线(按层)", _mk_line(_array_to_text(_rules.intensity_by_layer))],
+		["波次曲线(按层)", _mk_line(_array_to_text(_rules.wave_by_layer))],
+		["增援曲线(按层)", _mk_line(_array_to_text(_rules.reinforce_by_layer))],
+		["倍率池", _mk_line(_array_to_text(_rules.reward_mult_pool))],
+	]:
+		var ctl: Control = spec[1]
+		if ctl is SpinBox:
+			(ctl as SpinBox).value_changed.connect(_on_rules_ctrl_changed)
+		elif ctl is LineEdit:
+			(ctl as LineEdit).text_changed.connect(_on_rules_ctrl_changed)
+		_mk_row(box, str(spec[0]), ctl)
 	return box
+
+
+## 规则页任意控件改动 → 立即写回内存里的 _rules（不落盘）。
+## 这样切页/重建都从已更新的内存对象读值，未保存编辑不会丢。
+func _on_rules_ctrl_changed(_v: Variant = null) -> void:
+	if _rules == null or _refreshing:
+		return
+	_sync_rules_from_ui()
+
+
+func _sync_rules_from_ui() -> void:
+	if _rules == null:
+		return
+	var new_max: Dictionary = {}
+	var new_min: Dictionary = {}
+	for entry in TYPE_ENTRIES:
+		var id: int = int(entry["id"])
+		if _max_spins.has(id):
+			new_max[id] = int((_max_spins[id] as SpinBox).value)
+		if _min_spins.has(id):
+			new_min[id] = int((_min_spins[id] as SpinBox).value)
+	if not new_max.is_empty():
+		_rules.max_per_type = new_max
+	if not new_min.is_empty():
+		_rules.min_per_type = new_min
+	var el: Control = _find_row_control("精英最早层", "SpinBox")
+	if el != null:
+		_rules.elite_min_layer = int((el as SpinBox).value)
+	var nc: Control = _find_row_control("全天非战斗下限", "SpinBox")
+	if nc != null:
+		_rules.min_noncombat_per_day = int((nc as SpinBox).value)
+	var jt: Control = _find_row_control("强度抖动", "SpinBox")
+	if jt != null:
+		_rules.intensity_jitter = int((jt as SpinBox).value)
+	var ib: Control = _find_row_control("强度曲线(按层)", "LineEdit")
+	if ib != null:
+		_rules.intensity_by_layer = _parse_int_array((ib as LineEdit).text, _rules.intensity_by_layer)
+	var wb: Control = _find_row_control("波次曲线(按层)", "LineEdit")
+	if wb != null:
+		_rules.wave_by_layer = _parse_int_array((wb as LineEdit).text, _rules.wave_by_layer)
+	var rb: Control = _find_row_control("增援曲线(按层)", "LineEdit")
+	if rb != null:
+		_rules.reinforce_by_layer = _parse_int_array((rb as LineEdit).text, _rules.reinforce_by_layer)
+	var mp: Control = _find_row_control("倍率池", "LineEdit")
+	if mp != null:
+		_rules.reward_mult_pool = _parse_float_array((mp as LineEdit).text, _rules.reward_mult_pool)
+	var c1 := _find_check_by_text(self, "问号保底")
+	if c1 != null:
+		_rules.question_guarantee = c1.button_pressed
+	var c2 := _find_check_by_text(self, "每层非战斗保底")
+	if c2 != null:
+		_rules.noncombat_per_layer = c2.button_pressed
+	var c3 := _find_check_by_text(self, "精英不相邻")
+	if c3 != null:
+		_rules.elite_no_adjacent = c3.button_pressed
+	var c4 := _find_check_by_text(self, "倍率 >1 必须带强度")
+	if c4 != null:
+		_rules.reward_mult_requires_intensity = c4.button_pressed
+	var c5 := _find_check_by_text(self, "问号按流派标签加权")
+	if c5 != null:
+		_rules.tag_bias_enabled = c5.button_pressed
 
 
 func _find_node_by_label_text(node: Node, wanted: String) -> Node:
@@ -550,31 +869,8 @@ func _find_check_by_text(node: Node, wanted: String) -> CheckBox:
 func _on_save_rules(save_as: String = "") -> void:
 	if _rules == null:
 		return
-	var new_max: Dictionary = {}
-	var new_min: Dictionary = {}
-	for entry in TYPE_ENTRIES:
-		var id: int = int(entry["id"])
-		new_max[id] = int((_max_spins[id] as SpinBox).value)
-		new_min[id] = int((_min_spins[id] as SpinBox).value)
-	_rules.max_per_type = new_max
-	_rules.min_per_type = new_min
-	_rules.elite_min_layer = int((_find_row_control("精英最早层", "SpinBox") as SpinBox).value)
-	_rules.min_noncombat_per_day = int((_find_row_control("全天非战斗下限", "SpinBox") as SpinBox).value)
-	_rules.intensity_jitter = int((_find_row_control("强度抖动", "SpinBox") as SpinBox).value)
-	_rules.intensity_by_layer = _parse_int_array(
-		(_find_row_control("强度曲线(按层)", "LineEdit") as LineEdit).text, _rules.intensity_by_layer)
-	_rules.wave_by_layer = _parse_int_array(
-		(_find_row_control("波次曲线(按层)", "LineEdit") as LineEdit).text, _rules.wave_by_layer)
-	_rules.reinforce_by_layer = _parse_int_array(
-		(_find_row_control("增援曲线(按层)", "LineEdit") as LineEdit).text, _rules.reinforce_by_layer)
-	_rules.reward_mult_pool = _parse_float_array(
-		(_find_row_control("倍率池", "LineEdit") as LineEdit).text, _rules.reward_mult_pool)
-	_rules.question_guarantee = _find_check_by_text(self, "问号保底").button_pressed
-	_rules.noncombat_per_layer = _find_check_by_text(self, "每层非战斗保底").button_pressed
-	_rules.elite_no_adjacent = _find_check_by_text(self, "精英不相邻").button_pressed
-	_rules.reward_mult_requires_intensity = _find_check_by_text(self, "倍率 >1 必须带强度").button_pressed
-	_rules.tag_bias_enabled = _find_check_by_text(self, "问号按流派标签加权").button_pressed
-
+	# 编辑已实时写回内存对象；这里只做一次兜底同步再落盘。
+	_sync_rules_from_ui()
 	var target: MapGenRules = _rules
 	var path: String = _rules_path
 	if save_as != "":
@@ -608,15 +904,22 @@ func _build_weights_tab(parent: Control) -> Control:
 	for entry in TYPE_ENTRIES:
 		var id: int = int(entry["id"])
 		var spin := _mk_float_spin(float(existing.get(id, 1.0)), 0.0, 20.0, 0.5)
+		spin.value_changed.connect(_on_weight_ctrl_changed)
 		_mk_row(box, "%d %s 权重" % [id, entry["name"]], spin)
 		_weight_spins[id] = spin
-	var save_btn := _mk_btn("保存权重到配置", func(): _on_save_weights())
-	save_btn.custom_minimum_size = Vector2(0, 18)
-	box.add_child(save_btn)
 	return box
 
 
-func _on_save_weights() -> void:
+## 权重控件改动 → 立即写回内存里的 weight_provider（不落盘）。
+func _on_weight_ctrl_changed(_v: float = 0.0) -> void:
+	if _config == null or _refreshing:
+		return
+	_sync_weights_from_ui()
+
+
+func _sync_weights_from_ui() -> void:
+	if _config == null:
+		return
 	var provider: MapStaticWeightProvider = _config.weight_provider as MapStaticWeightProvider
 	if provider == null:
 		provider = MapStaticWeightProvider.new()
@@ -624,6 +927,8 @@ func _on_save_weights() -> void:
 	var entries: Array[MapWeightEntry] = []
 	for entry in TYPE_ENTRIES:
 		var id: int = int(entry["id"])
+		if not _weight_spins.has(id):
+			continue
 		var w: float = float((_weight_spins[id] as SpinBox).value)
 		if w <= 0.0:
 			continue
@@ -632,6 +937,10 @@ func _on_save_weights() -> void:
 		we.weight = w
 		entries.append(we)
 	provider.entries = entries
+
+
+func _on_save_weights() -> void:
+	_sync_weights_from_ui()
 	if _save_resource(_config, _config_path, "配置"):
 		_set_status("权重已保存")
 
@@ -641,49 +950,80 @@ func _on_save_weights() -> void:
 # ============================================================
 func _build_slots_tab(parent: Control) -> Control:
 	var box := _make_scroll_tab(parent)
+	box.add_child(_mk_label("规则预设 = 一套可复用的「类型配额 + 强度/波次曲线 + 保底开关」。切换它只换规则表，不动拓扑与关卡。"))
 	_preset_opt = OptionButton.new()
 	for p in ["默认线", "高压线", "探索线"]:
 		_preset_opt.add_item(p)
 	_mk_row(box, "规则预设", _preset_opt)
+	var load_btn := _mk_btn("载入该预设到规则页", func(): _on_load_preset())
+	load_btn.custom_minimum_size = Vector2(0, 18)
+	box.add_child(load_btn)
 
 	_cfg_name_edit = _mk_line(_config.config_name)
+	_cfg_name_edit.text_changed.connect(_on_slots_ctrl_changed)
 	_mk_row(box, "配置名", _cfg_name_edit)
 	_salt_spin = _mk_int_spin(
 		_config.seed_provider.salt if _config.seed_provider != null else 0, -99999, 99999)
+	_salt_spin.value_changed.connect(_on_slots_ctrl_changed)
 	_mk_row(box, "种子 salt", _salt_spin)
 
 	_resolver_opt = OptionButton.new()
 	_resolver_opt.add_item("MapQuotaResolver（规则配额）")
 	_resolver_opt.add_item("MapDedupResolver（整天去重）")
 	_resolver_opt.selected = 0 if _config.node_resolver is MapQuotaResolver else 1
+	_resolver_opt.item_selected.connect(_on_slots_ctrl_changed)
 	_mk_row(box, "节点逻辑", _resolver_opt)
 
-	var load_btn := _mk_btn("载入预设", func(): _on_load_preset())
-	load_btn.custom_minimum_size = Vector2(0, 18)
-	box.add_child(load_btn)
-	var save_btn := _mk_btn("保存配置", func(): _on_save_slots())
-	save_btn.custom_minimum_size = Vector2(0, 18)
-	box.add_child(save_btn)
+	box.add_child(_mk_label("── 阵营与关卡表（UnitLevelMap.tres）──"))
+	box.add_child(_mk_label("当前生成配置：" + _config_path))
 
-	box.add_child(_mk_label("── 阵营挂载 ──"))
-	box.add_child(_mk_label("当前配置：" + _config_path))
 	_faction_opt = OptionButton.new()
 	if _faction_entries.is_empty():
 		_faction_opt.add_item("（无阵营数据）")
 	else:
 		for f in _faction_entries:
 			_faction_opt.add_item(str(f["name"]))
-		# 若当前配置已挂到某个阵营，默认选中它，方便确认
+		# 默认选中挂了当前配置的阵营，方便确认
 		for i in range(_faction_entries.size()):
 			var e: UnitLevelMapEntry = _faction_entries[i]["entry"] as UnitLevelMapEntry
 			if e != null and e.gen_config != null and e.gen_config.resource_path == _config_path:
 				_faction_opt.selected = i
 				break
-	_mk_row(box, "挂载阵营", _faction_opt)
-	var attach_btn := _mk_btn("把当前配置挂到该阵营", func(): _on_attach_faction())
+	_faction_opt.item_selected.connect(_on_faction_selected)
+	_mk_row(box, "编辑阵营", _faction_opt)
+
+	_faction_name_edit = _mk_line("")
+	_faction_name_edit.text_changed.connect(_on_faction_ctrl_changed)
+	_mk_row(box, "阵营名字", _faction_name_edit)
+
+	# 三天的关卡列表下拉
+	_day_list_opts.clear()
+	for day in range(1, 4):
+		var opt := OptionButton.new()
+		opt.add_item("（无）")
+		for p in _level_list_paths:
+			opt.add_item(str(p).get_file())
+		opt.item_selected.connect(_on_faction_ctrl_changed)
+		_day_list_opts.append(opt)
+		_mk_row(box, "Day%d 关卡列表" % day, opt)
+
+	var attach_btn := _mk_btn("把当前生成配置挂到该阵营", func(): _on_attach_faction())
 	attach_btn.custom_minimum_size = Vector2(0, 18)
 	box.add_child(attach_btn)
-	box.add_child(_mk_label("不同阵营挂不同配置即可拥有独立的权重/规则/拓扑/种子逻辑。"))
+
+	var add_row := HBoxContainer.new()
+	add_row.add_theme_constant_override("separation", 4)
+	var new_fac_edit := _mk_line("")
+	new_fac_edit.placeholder_text = "新阵营名"
+	new_fac_edit.custom_minimum_size = Vector2(100, 0)
+	add_row.add_child(new_fac_edit)
+	add_row.add_child(_mk_btn("新增阵营", func(): _on_add_faction(new_fac_edit.text)))
+	add_row.add_child(_mk_btn("删除选中阵营", func(): _on_delete_faction()))
+	box.add_child(add_row)
+	box.add_child(_mk_label("关卡列表来自 content/scenes/levels/levellists/；保存后运行期按阵营装配对应战场。"))
+
+	# 初始化字段为当前选中阵营的值
+	_on_faction_selected(_faction_opt.selected)
 	return box
 
 
@@ -701,35 +1041,41 @@ func _on_load_preset() -> void:
 	_rules_path = path
 	_config.rules = loaded
 	_set_status("已载入预设：" + loaded.rules_name)
-	var idx: int = TAB_RULES
-	var old: Node = _tab_panels[idx]
-	# 结构为 body > ScrollContainer > VBox。先存 body 引用，再删掉整个
-	# ScrollContainer —— 只删 VBox 会留下空的滚动容器挡住鼠标。
-	var sc: Node = old.get_parent() as Node
-	var body: Node = sc.get_parent() if sc != null else null
-	if sc != null:
-		sc.free()
-	_tab_panels[idx] = _build_rules_tab(body)
-	# 重建后隐藏新页的 ScrollContainer，再切回插槽页。
-	var new_sc: Node = _tab_panels[idx].get_parent()
-	if new_sc != null:
-		new_sc.visible = false
-	_switch_tab(TAB_SLOTS)
+	# ★ 不要在这里手动 free ScrollContainer：旧代码 free 后没更新 _tab_roots[]，
+	#   切页时访问已释放节点 → "Trying to assign invalid previously freed instance"。
+	#   统一走 deferred 整窗重建，保证 _tab_roots / _tab_panels 与真实节点一致。
+	call_deferred("_rebuild_ui")
+	call_deferred("_switch_tab", TAB_RULES)
 
 
-func _on_save_slots() -> void:
+## 插槽页控件改动 → 立即写回内存里的 _config（不落盘）。
+func _on_slots_ctrl_changed(_v: Variant = null) -> void:
+	if _refreshing:
+		return
+	_sync_slots_from_ui()
+
+
+func _sync_slots_from_ui() -> void:
+	if _config == null or _cfg_name_edit == null:
+		return
 	_config.config_name = _cfg_name_edit.text
 	if _config.seed_provider == null:
 		_config.seed_provider = MapSeedProvider.new()
-	_config.seed_provider.salt = int(_salt_spin.value)
-	if _resolver_opt.selected == 0:
-		if not (_config.node_resolver is MapQuotaResolver):
-			_config.node_resolver = MapQuotaResolver.new()
-	else:
-		if not (_config.node_resolver is MapDedupResolver):
-			_config.node_resolver = MapDedupResolver.new()
+	if _salt_spin != null:
+		_config.seed_provider.salt = int(_salt_spin.value)
+	if _resolver_opt != null:
+		if _resolver_opt.selected == 0:
+			if not (_config.node_resolver is MapQuotaResolver):
+				_config.node_resolver = MapQuotaResolver.new()
+		else:
+			if not (_config.node_resolver is MapDedupResolver):
+				_config.node_resolver = MapDedupResolver.new()
 	_config.rules = _rules
 	_config.topology_policy = _policy
+
+
+func _on_save_slots() -> void:
+	_sync_slots_from_ui()
 	if _save_resource(_config, _config_path, "配置"):
 		_set_status("配置已保存：" + _config_path)
 
@@ -761,11 +1107,11 @@ func _topo_values(day: int) -> Dictionary:
 	var width_idx: int = _topo_sel(day, "width", 1)
 	var weave_idx: int = _topo_sel(day, "weave", 0)
 	var boss_idx: int = _topo_sel(day, "boss", 0)
-	var min_l: int = 3
-	var max_l: int = 3
+	var min_l: int = 4
+	var max_l: int = 5
 	match len_idx:
-		0: min_l = 3; max_l = 3
-		1: min_l = 4; max_l = 5
+		0: min_l = 4; max_l = 5   # 短：4~5 层（比原来的固定 3 层多一层且带波动）
+		1: min_l = 5; max_l = 6
 		2: min_l = 6; max_l = 7
 		3: min_l = 1; max_l = 1
 	var nmin: int = 1
@@ -776,13 +1122,14 @@ func _topo_values(day: int) -> Dictionary:
 		2: nmin = 2; nmax = 3
 	var branch: int = 1
 	var link_mode: int = 0
+	var vary: bool = false
 	match weave_idx:
-		0: branch = 1; link_mode = 0
-		1: branch = 2; link_mode = 0
-		2: branch = 2; link_mode = 1
+		0: branch = 1; link_mode = 0; vary = false
+		1: branch = 2; link_mode = 0; vary = true   # 适中=随机分叉，每次不同
+		2: branch = 2; link_mode = 1; vary = false  # 宽覆盖固定全连
 	# 终局日强制单层单 BOSS，宽度/交织不生效
 	if len_idx == 3:
-		nmin = 1; nmax = 1; branch = 1; link_mode = 0
+		nmin = 1; nmax = 1; branch = 1; link_mode = 0; vary = false
 	var pool: Array[MapNode.NodeType] = []
 	var pool_cbs: Dictionary = d.get("pool", {})
 	for id in pool_cbs:
@@ -798,7 +1145,7 @@ func _topo_values(day: int) -> Dictionary:
 	return {
 		"min_layers": min_l, "max_layers": max_l,
 		"nmin": nmin, "nmax": nmax,
-		"branch": branch, "link_mode": link_mode,
+		"branch": branch, "link_mode": link_mode, "vary_links": vary,
 		"bonus": boss_idx, "pool": pool, "relics": relics,
 	}
 
@@ -825,15 +1172,41 @@ func _on_topo_simple_changed(day: int, _key: String, _value: int) -> void:
 	var lbl: Label = _topo_simple[day].get("summary") as Label
 	if lbl != null:
 		lbl.text = _topo_summary(day)
+	_sync_topology_from_ui()
+
+
+## 拓扑语义控件改动 → 立即写回内存里的 _policy（不落盘）。
+func _sync_topology_from_ui() -> void:
+	if _policy == null or _refreshing:
+		return
+	for day in range(1, 4):
+		var rule: MapTopologyDayRule = _policy.get_rule(day)
+		if rule == null:
+			continue
+		var v: Dictionary = _topo_values(day)
+		rule.min_layers = int(v["min_layers"])
+		rule.max_layers = int(v["max_layers"])
+		rule.middle_nodes_min = int(v["nmin"])
+		rule.middle_nodes_max = int(v["nmax"])
+		rule.branch_count = int(v["branch"])
+		rule.link_mode = int(v["link_mode"])
+		rule.vary_links = bool(v["vary_links"])
+		rule.boss_intensity_bonus = int(v["bonus"])
+		rule.middle_pool = v["pool"]
+		rule.boss_unlock_relics = v["relics"]
 
 
 func _apply_topo_preset(idx: int) -> void:
 	# 四套预设 = 三天的语义组合，比逐个填数字直观得多
 	var presets: Array = [
-		[{"len":0,"width":0,"weave":0,"boss":0},{"len":0,"width":1,"weave":0,"boss":0},{"len":3,"width":0,"weave":0,"boss":1}],
-		[{"len":0,"width":1,"weave":0,"boss":0},{"len":1,"width":1,"weave":1,"boss":0},{"len":3,"width":0,"weave":0,"boss":2}],
-		[{"len":1,"width":2,"weave":1,"boss":1},{"len":2,"width":2,"weave":2,"boss":1},{"len":3,"width":0,"weave":0,"boss":3}],
-		[{"len":0,"width":2,"weave":0,"boss":0},{"len":2,"width":1,"weave":2,"boss":1},{"len":3,"width":0,"weave":0,"boss":1}],
+		# 新手友好：Day1 4~5层双线随机分叉，Day2 短直连，Day3 终局
+		[{"len":0,"width":1,"weave":1,"boss":0},{"len":0,"width":1,"weave":0,"boss":0},{"len":3,"width":0,"weave":0,"boss":1}],
+		# 标准节奏：Day1 随机分叉，Day2 中双线随机，Day3 终局+2
+		[{"len":0,"width":1,"weave":1,"boss":0},{"len":1,"width":1,"weave":1,"boss":0},{"len":3,"width":0,"weave":0,"boss":2}],
+		# 高压硬核
+		[{"len":1,"width":2,"weave":2,"boss":1},{"len":2,"width":2,"weave":2,"boss":1},{"len":3,"width":0,"weave":0,"boss":3}],
+		# 探索多变
+		[{"len":0,"width":2,"weave":1,"boss":0},{"len":2,"width":1,"weave":2,"boss":1},{"len":3,"width":0,"weave":0,"boss":1}],
 	]
 	if idx < 0 or idx >= presets.size():
 		return
@@ -854,7 +1227,6 @@ func _apply_topo_preset(idx: int) -> void:
 
 func _build_topology_tab(parent: Control) -> Control:
 	var box := _make_scroll_tab(parent)
-	_new_policy_edit = null
 	_topo_simple.clear()
 	box.add_child(_mk_label("选一种风格一键套用，再按天微调。保存后到「测试预览」验证。"))
 
@@ -877,10 +1249,10 @@ func _build_topology_tab(parent: Control) -> Control:
 				3: _policy.day3_rule = rule
 
 		# 由底层数字反推语义选项的初始选中项
-		var len_idx: int = 1
+		var len_idx: int = 0
 		if rule.min_layers == 1 and rule.max_layers == 1: len_idx = 3
-		elif rule.min_layers <= 3 and rule.max_layers <= 3: len_idx = 0
 		elif rule.min_layers >= 6: len_idx = 2
+		elif rule.min_layers >= 5: len_idx = 1
 		var width_idx: int = 1
 		if rule.middle_nodes_max <= 1: width_idx = 0
 		elif rule.middle_nodes_max >= 3: width_idx = 2
@@ -939,17 +1311,6 @@ func _build_topology_tab(parent: Control) -> Control:
 		box.add_child(summary)
 		summary.text = _topo_summary(day)
 
-	var save_btn := _mk_btn("保存拓扑策略到 " + _policy_path, func(): _on_save_topology())
-	save_btn.custom_minimum_size = Vector2(0, 18)
-	box.add_child(save_btn)
-
-	_new_policy_edit = _mk_line("")
-	_new_policy_edit.placeholder_text = "新策略名"
-	_mk_row(box, "另存策略名", _new_policy_edit)
-	var as_btn := _mk_btn("另存为新拓扑策略", func():
-		_on_save_topology(_new_policy_edit.text.strip_edges()))
-	as_btn.custom_minimum_size = Vector2(0, 18)
-	box.add_child(as_btn)
 	return box
 
 
@@ -957,29 +1318,17 @@ func _on_topo_pool_toggled(day: int, _id: int, _on: bool) -> void:
 	var lbl: Label = _topo_simple.get(day, {}).get("summary") as Label
 	if lbl != null:
 		lbl.text = _topo_summary(day)
+	_sync_topology_from_ui()
 
 
 func _on_topo_relic_toggled(_day: int, _rid: String, _on: bool) -> void:
-	pass
+	_sync_topology_from_ui()
 
 
 func _on_save_topology(save_as: String = "") -> void:
 	if _policy == null:
 		return
-	for day in range(1, 4):
-		var rule: MapTopologyDayRule = _policy.get_rule(day)
-		if rule == null:
-			continue
-		var v: Dictionary = _topo_values(day)
-		rule.min_layers = int(v["min_layers"])
-		rule.max_layers = int(v["max_layers"])
-		rule.middle_nodes_min = int(v["nmin"])
-		rule.middle_nodes_max = int(v["nmax"])
-		rule.branch_count = int(v["branch"])
-		rule.link_mode = int(v["link_mode"])
-		rule.boss_intensity_bonus = int(v["bonus"])
-		rule.middle_pool = v["pool"]
-		rule.boss_unlock_relics = v["relics"]
+	_sync_topology_from_ui()
 	var target: MapTopologyPolicy = _policy
 	var path: String = _policy_path
 	if save_as != "":

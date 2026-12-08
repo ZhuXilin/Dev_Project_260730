@@ -5,8 +5,13 @@
 
 [sub_resource type="Resource" id="Rule_day1"]
 script = ExtResource("2_rule")
-rule_name = "Day1 短分支"
-branch_count = 1
+rule_name = "Day1 铺构筑"
+min_layers = 4
+max_layers = 5
+middle_nodes_min = 2
+middle_nodes_max = 3
+branch_count = 2
+vary_links = true
 middle_pool = Array[int]([1, 2, 3, 5, 7])
 boss_unlock_relics = Array[String](["relic_attack", "relic_defense", "relic_health"])
 

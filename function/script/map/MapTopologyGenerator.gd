@@ -73,11 +73,16 @@ func generate_for_day(day: int, rule: MapTopologyDayRule, rng: RandomNumberGener
 			nodes.append(ln)
 
 	day_layout.nodes = nodes
-	_connect_layers(day_layout, counts, rule)
+	_connect_layers(day_layout, counts, rule, rng)
 	return day_layout
 
 
-func _connect_layers(day_layout: MapLayoutDay, counts: Array[int], rule: MapTopologyDayRule) -> void:
+func _connect_layers(
+	day_layout: MapLayoutDay,
+	counts: Array[int],
+	rule: MapTopologyDayRule,
+	rng: RandomNumberGenerator
+) -> void:
 	if counts.size() < 2:
 		return
 	var nodes: Array[MapLayoutNode] = day_layout.nodes
@@ -87,16 +92,30 @@ func _connect_layers(day_layout: MapLayoutDay, counts: Array[int], rule: MapTopo
 		var next_count: int = counts[layer + 1]
 		var next_start: int = offset + cur_count
 		var branch: int = clampi(rule.branch_count, 1, 4)
+
+		var seg_size: int = maxi(1, int(ceil(float(next_count) / float(cur_count))))
 		for i in range(cur_count):
 			var from_node: MapLayoutNode = nodes[offset + i]
 			var center: int = _map_index(i, cur_count, next_count)
 			var targets: Array[int] = []
+			# ★ 用「相对位置比例」分配父节点的出边，保证同层各节点的出边
+			#   按横向顺序排列、不交叉：第 i 个父节点负责下一层的一段连续区间。
 			if rule.link_mode == 1 or branch > 1:
-				for k in range(branch):
-					var span: int = k - floori(float(branch) / 2.0)
-					var idx: int = clampi(center + span, 0, next_count - 1)
-					if not targets.has(idx):
-						targets.append(idx)
+				# 单个父节点要覆盖整层时（如起点 1→3），直接均分到所有下层节点，
+				# 不留缺口，否则补边会产生跨层斜线。
+				if cur_count == 1:
+					for t in range(next_count):
+						targets.append(t)
+				else:
+					var seg_start: int = clampi(int(float(i) / float(cur_count) * next_count), 0, next_count - 1)
+					# ★ vary_links：区间长度按 seed 在 [1, branch] 间波动，
+					#   同一批节点不同 seed 会得到不同分叉组合；补边逻辑保证全覆盖。
+					var extend: int = branch
+					if rule.vary_links and branch > 1:
+						extend = 1 + rng.randi() % branch
+					var seg_end: int = mini(seg_start + maxi(seg_size, extend) - 1, next_count - 1)
+					for t in range(seg_start, seg_end + 1):
+						targets.append(t)
 			else:
 				targets.append(center)
 			for t in targets:

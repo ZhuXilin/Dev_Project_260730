@@ -18,6 +18,10 @@ class_name MapTopologyDayRule
 ## 连线模式：0=相邻映射，1=宽覆盖
 @export_range(0, 1, 1) var link_mode: int = 0
 
+## ★ 连线变化：开启后连线数按 seed 在 [1, branch_count] 间波动，
+##   同一批节点不同 seed 会得到不同的分叉组合（骨架 / 可达性仍不变）。
+@export var vary_links: bool = false
+
 ## 中间层候选类型池。留空表示用 rules 的类型池。
 @export var middle_pool: Array[MapNode.NodeType] = []
 

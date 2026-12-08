@@ -5,7 +5,7 @@
 [ext_resource type="Script" uid="uid://dsgik083wcmgw" path="res://function/script/map/MapSeedProvider.gd" id="3_sp"]
 [ext_resource type="Script" uid="uid://ba4itsxg85cf4" path="res://function/script/map/MapQuotaResolver.gd" id="4_nr"]
 [ext_resource type="Script" uid="uid://es3o4hjkspxo" path="res://function/script/map/MapWeightEntry.gd" id="5_3y7sk"]
-[ext_resource type="Resource" path="res://content/data/config/rules/MapGenRules_Default.tres" id="5_rules"]
+[ext_resource type="Resource" path="res://content/scenes/levels/rules/MapGenRules_Default.tres" id="5_rules"]
 [ext_resource type="Resource" uid="uid://dielfbrvyc568" path="res://content/data/config/MapTopologyPolicyDefault.tres" id="6_policy"]
 
 [sub_resource type="Resource" id="Resource_nr"]
