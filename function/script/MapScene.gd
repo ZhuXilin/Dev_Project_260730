@@ -1089,6 +1089,8 @@ func _compute_node_positions() -> Dictionary:
 		for i in range(cnt):
 			var n : MapNode = arr[i]
 			var px : float = MapConst.compute_layer_node_x(i, cnt, canvas_width, MapConst.MAP_NODE_SIZE.x)
+			# ★ 长斜线修正：叠加生成器算出的横向微调，把长线两端往中间聚拢（预览/局内同一来源）
+			px += n.display_offset_x
 			var py : float = MapConst.compute_layer_node_y(n.layer, max_layer, top_offset, layer_height)
 			pos_map[n] = Vector2(px, py)
 	return pos_map

@@ -8,6 +8,9 @@ class_name MapLayoutNode
 @export var position: Vector2 = Vector2.ZERO
 @export var layer: int = 0
 @export var connects_to: Array[int] = []
+## 显示用的横向微调（像素）：仅当该节点连出/连入长斜线时由生成器计算，
+## 场景与预览在 compute_layer_node_x 基础上叠加它，把长线两端的节点往中间聚拢。
+@export var display_offset_x: float = 0.0
 
 @export var unlock_relics: Array[String] = []
 @export var unlock_units: Array[String] = []

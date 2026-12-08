@@ -17,6 +17,9 @@ static var _node_counter : int = 0
 @export var node_type: MapNode.NodeType = MapNode.NodeType.NORMAL
 @export var hidden_node_type: int = -1 # ★ 新增：如果是 QUESTION，这里记录真实类型
 @export var position: Vector2
+## 显示用横向微调（像素）：由 MapLayoutNode.display_offset_x 传入，
+## 场景 / 预览定位时在 compute_layer_node_x 基础上叠加，缩短长斜线。
+@export var display_offset_x: float = 0.0
 @export var map_data: MapData
 @export var node_id: String = ""
 @export var is_visited: bool = false

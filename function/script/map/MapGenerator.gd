@@ -76,10 +76,14 @@ static func _generate_from_layout(
 
 	# ★ v5.18 问号保底：布局把 QUESTION 放进 random_pool 后，"同层不重复"会挤压问号，
 	# 部分轮次一个问号都不出。只要布局里有问号候选，本轮就强制保留至少一个。
-	_ensure_question_spawn(day_layout, resolved_types, rng, rules)
+	# 配方模式下类型已由用户指定，跳过随机保底（否则会凭空多出问号破坏配方）。
+	var use_recipe: bool = day_rule != null and day_rule.has_recipe()
+	if not use_recipe:
+		_ensure_question_spawn(day_layout, resolved_types, rng, rules)
 
 	# ★ 问号不相邻：当天若有两个问号被连线直接相连，改写其中一个为普通类型。
 	#   保底仍留至少一个问号；改写优先从该节点候选池的非问号类型里按权重抽。
+	#   配方模式同样生效（这是用户明确要求的结构约束，与数量配方不冲突）。
 	_resolve_adjacent_questions(day_layout, resolved_types, rng, rules, weight_provider)
 
 	# ---- 创建节点 ----
@@ -92,6 +96,7 @@ static func _generate_from_layout(
 		var ln : MapLayoutNode = day_layout.nodes[i]
 		var actual_type : int = resolved_types[i]
 		var n : MapNode = _create_node(actual_type as MapNode.NodeType, ln.position, ln.layer)
+		n.display_offset_x = ln.display_offset_x
 		n.unlock_relics = ln.unlock_relics.duplicate()
 		n.unlock_units = ln.unlock_units.duplicate()
 
@@ -124,9 +129,12 @@ static func _generate_from_layout(
 	if root == null and not nodes.is_empty():
 		root = nodes[0]
 
-	# ★ 问号保底：每层至少一个非战斗结果
-	_apply_question_guarantee(nodes, rng, rules)
-	_ensure_min_noncombat(nodes, rng, rules)
+	# ★ 问号保底：每层至少一个非战斗结果。
+	#   配方模式下用户已明确指定各类型数量，跳过这两个会改写 node_type 的保底，
+	#   否则 NORMAL 会被偷偷改成 TREASURE，配方数量就对不上了。
+	if not use_recipe:
+		_apply_question_guarantee(nodes, rng, rules)
+		_ensure_min_noncombat(nodes, rng, rules)
 
 	_assign_map_data_to_all_nodes(nodes, rng)
 
@@ -486,6 +494,10 @@ static func _apply_wave_from_layout(nodes: Array, day_layout: MapLayoutDay, rng:
 			map_node.map_data.intensity = clampi(layout_node.intensity, 0, 3)
 		elif rules != null:
 			map_node.map_data.intensity = rules.roll_intensity(map_node.layer, rng)
+
+		# ★ 全天强度偏移（Day2 等高压日拉高整体难度）
+		if day_rule != null and day_rule.intensity_bonus != 0:
+			map_node.map_data.intensity = clampi(map_node.map_data.intensity + day_rule.intensity_bonus, 0, 3)
 
 		# ★ L3：BOSS 当天强度偏移（终局日拉高）
 		if map_node.node_type == MapNode.NodeType.BOSS and day_rule != null and day_rule.boss_intensity_bonus != 0:

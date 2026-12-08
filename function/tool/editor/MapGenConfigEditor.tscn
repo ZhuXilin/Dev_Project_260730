@@ -1,6 +1,15 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://cccr6c4y75jqq"]
 
-[ext_resource type="Script" path="res://function/tool/editor/MapGenConfigEditor.gd" id="1_script"]
+[ext_resource type="Script" uid="uid://cvjmnq0ctajr1" path="res://function/tool/editor/MapGenConfigEditor.gd" id="1_script"]
+
+[sub_resource type="Theme" id="Theme_fbo72"]
+Button/font_sizes/font_size = 7
+CheckBox/font_sizes/font_size = 7
+Label/font_sizes/font_size = 7
+LineEdit/font_sizes/font_size = 7
+OptionButton/font_sizes/font_size = 7
+RichTextLabel/font_sizes/font_size = 7
+SpinBox/font_sizes/font_size = 7
 
 [node name="MapGenConfigEditor" type="Control" unique_id=1745202607]
 layout_mode = 3
@@ -9,4 +18,5 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+theme = SubResource("Theme_fbo72")
 script = ExtResource("1_script")

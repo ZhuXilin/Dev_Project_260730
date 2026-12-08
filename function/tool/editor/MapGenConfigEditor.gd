@@ -27,11 +27,22 @@ const TYPE_ENTRIES : Array = [
 ]
 
 ## 拓扑语义控件 → 底层数字的映射表（用户不必再填 1,2,3,5,7 这类 ID 串）
-const TOPO_LEN_LABELS: Array = ["短（4~5层）", "中（5~6层）", "长（6~7层）", "终局（仅BOSS）"]
+const TOPO_LEN_LABELS: Array = ["短（4~5层）", "中（5~6层）", "长（6~7层）", "决战（2层·魂栈→BOSS）"]
 const TOPO_WIDTH_LABELS: Array = ["单线（1点）", "双线（2点）", "三线（2~3点）"]
 const TOPO_WEAVE_LABELS: Array = ["简单（直连）", "适中（随机分叉）", "复杂（宽覆盖）"]
 const TOPO_BOSS_LABELS: Array = ["普通", "偏难 +1", "决战 +2", "终局 +3"]
 const TOPO_PRESET_NAMES: Array = ["新手友好", "标准节奏", "高压硬核", "探索多变"]
+const TOPO_POS_LABELS: Array = ["靠前", "中段", "靠后", "任意"]
+## 路线骨架模式：[显示名, route_pattern 整数]。
+const ROUTE_PATTERN_OPTIONS: Array = [
+	["随机抽（推荐）", 0], ["三岔汇合", 1], ["瓶颈二选一", 2], ["风险双线", 3],
+]
+
+## 起点类型下拉：[显示名, NodeType 整数]，排除 START(废弃) 与 BOSS(末层专用)。
+const START_TYPE_OPTIONS: Array = [
+	["普通", 1], ["精英", 2], ["宝箱", 3],
+	["魂栈", 5], ["英灵殿", 6], ["未知", 7],
+]
 const RELIC_LABELS: Dictionary = {
 	"relic_attack": "攻击", "relic_defense": "防御", "relic_health": "生命",
 	"relic_strength": "力量", "relic_faith": "信念", "relic_phoenix": "不死鸟",
@@ -78,7 +89,7 @@ var _cfg_name_edit: LineEdit = null
 var _salt_spin: SpinBox = null
 var _resolver_opt: OptionButton = null
 
-## 语义控件：day -> {"len":OptionButton,"width":...,"weave":...,"boss":...,"pool":{id:CheckBox},"relics":{name:CheckBox},"summary":Label}
+## 语义控件：day -> {"len":OptionButton,"width":...,"weave":...,"boss":...,"recipe":{id:{min,max}},"relics":{name:CheckBox},"summary":Label}
 var _topo_simple: Dictionary = {}
 
 ## 页签索引（测试页放第一位，打开即用）
@@ -1092,6 +1103,21 @@ func _mk_opt(items: Array, selected: int) -> OptionButton:
 	return o
 
 
+## 起点类型整数 → 下拉索引；找不到时回退到"普通"(索引0)。
+func _start_type_index(t: int) -> int:
+	for i in range(START_TYPE_OPTIONS.size()):
+		if int(START_TYPE_OPTIONS[i][1]) == t:
+			return i
+	return 0
+
+
+## 起点类型下拉索引 → NodeType 整数。
+func _start_type_value(idx: int) -> int:
+	if idx < 0 or idx >= START_TYPE_OPTIONS.size():
+		return 1
+	return int(START_TYPE_OPTIONS[idx][1])
+
+
 ## 把一天的语义选项翻译成底层 rule 数字。
 func _topo_sel(day: int, key: String, fallback: int) -> int:
 	var d: Dictionary = _topo_simple.get(day, {})
@@ -1110,16 +1136,16 @@ func _topo_values(day: int) -> Dictionary:
 	var min_l: int = 4
 	var max_l: int = 5
 	match len_idx:
-		0: min_l = 4; max_l = 5   # 短：4~5 层（比原来的固定 3 层多一层且带波动）
-		1: min_l = 5; max_l = 6
+		0: min_l = 4; max_l = 5   # Day1：起点+2~3中间+BOSS = 走 4~5 个节点
+		1: min_l = 5; max_l = 6   # Day2：走 5~6 个节点
 		2: min_l = 6; max_l = 7
-		3: min_l = 1; max_l = 1
-	var nmin: int = 1
-	var nmax: int = 2
+		3: min_l = 2; max_l = 2   # Day3：魂栈起点→BOSS = 走 2 个节点
+	var nmin: int = 3
+	var nmax: int = 3
 	match width_idx:
-		0: nmin = 1; nmax = 1
-		1: nmin = 2; nmax = 2
-		2: nmin = 2; nmax = 3
+		0: nmin = 2; nmax = 2
+		1: nmin = 3; nmax = 3
+		2: nmin = 4; nmax = 4   # 宽档=4（更挤，谨慎用）；标准=3 最易读
 	var branch: int = 1
 	var link_mode: int = 0
 	var vary: bool = false
@@ -1127,15 +1153,18 @@ func _topo_values(day: int) -> Dictionary:
 		0: branch = 1; link_mode = 0; vary = false
 		1: branch = 2; link_mode = 0; vary = true   # 适中=随机分叉，每次不同
 		2: branch = 2; link_mode = 1; vary = false  # 宽覆盖固定全连
-	# 终局日强制单层单 BOSS，宽度/交织不生效
+	# 决战日（len_idx==3）：2 层，魂栈起点直连 BOSS，无中间层
 	if len_idx == 3:
 		nmin = 1; nmax = 1; branch = 1; link_mode = 0; vary = false
-	var pool: Array[MapNode.NodeType] = []
-	var pool_cbs: Dictionary = d.get("pool", {})
-	for id in pool_cbs:
-		var cb: CheckBox = pool_cbs[id]
-		if cb != null and cb.button_pressed:
-			pool.append(id as MapNode.NodeType)
+	var recipe: Dictionary = {}
+	var recipe_spins: Dictionary = d.get("recipe", {})
+	var recipe_pos: Dictionary = {}
+	for id in recipe_spins:
+		var pair: Dictionary = recipe_spins[id]
+		var mn: int = int((pair["min"] as SpinBox).value)
+		var mx: int = int((pair["max"] as SpinBox).value)
+		recipe[int(id)] = Vector2i(mn, maxi(mx, mn))
+		recipe_pos[int(id)] = int((pair["pos"] as OptionButton).selected)
 	var relics: Array[String] = []
 	var relic_cbs: Dictionary = d.get("relics", {})
 	for relic_name in relic_cbs:
@@ -1146,7 +1175,10 @@ func _topo_values(day: int) -> Dictionary:
 		"min_layers": min_l, "max_layers": max_l,
 		"nmin": nmin, "nmax": nmax,
 		"branch": branch, "link_mode": link_mode, "vary_links": vary,
-		"bonus": boss_idx, "pool": pool, "relics": relics,
+		"bonus": boss_idx, "intensity": _topo_sel(day, "intensity", 0),
+		"pattern": _topo_sel(day, "pattern", 0),
+		"start": _start_type_value(_topo_sel(day, "start", 0)),
+		"recipe": recipe, "recipe_pos": recipe_pos, "relics": relics,
 	}
 
 
@@ -1156,11 +1188,25 @@ func _topo_summary(day: int) -> String:
 	var weave_idx: int = _topo_sel(day, "weave", 0)
 	var parts: Array = []
 	if len_idx == 3:
-		parts.append("单层决战")
+		parts.append("决战2层 魂栈→BOSS")
 	else:
 		parts.append("L%d~%d" % [v["min_layers"], v["max_layers"]])
 		parts.append("每层%d~%d点" % [v["nmin"], v["nmax"]])
 		parts.append(str(TOPO_WEAVE_LABELS[weave_idx]))
+		var recipe: Dictionary = v["recipe"]
+		var bits: Array = []
+		for id in recipe:
+			var q: Vector2i = recipe[id]
+			if q.y <= 0:
+				continue
+			var nm: String = ""
+			for entry in TYPE_ENTRIES:
+				if int(entry["id"]) == int(id):
+					nm = str(entry["name"])
+					break
+			bits.append("%s%d~%d" % [nm, q.x, q.y])
+		if not bits.is_empty():
+			parts.append("配方 " + " ".join(bits))
 	parts.append(str(TOPO_BOSS_LABELS[int(v["bonus"])]))
 	return "  →  " + " · ".join(parts)
 
@@ -1192,21 +1238,54 @@ func _sync_topology_from_ui() -> void:
 		rule.link_mode = int(v["link_mode"])
 		rule.vary_links = bool(v["vary_links"])
 		rule.boss_intensity_bonus = int(v["bonus"])
-		rule.middle_pool = v["pool"]
+		rule.intensity_bonus = int(v["intensity"])
+		rule.route_pattern = int(v["pattern"])
+		rule.start_node_type = int(v["start"]) as MapNode.NodeType
+		var recipe: Dictionary = v["recipe"]
+		rule.quota_normal = recipe.get(MapNode.NodeType.NORMAL, Vector2i.ZERO)
+		rule.quota_elite = recipe.get(MapNode.NodeType.ELITE, Vector2i.ZERO)
+		rule.quota_treasure = recipe.get(MapNode.NodeType.TREASURE, Vector2i.ZERO)
+		rule.quota_forge = recipe.get(MapNode.NodeType.FORGE, Vector2i.ZERO)
+		rule.quota_chapel = recipe.get(MapNode.NodeType.CHAPEL, Vector2i.ZERO)
+		rule.quota_question = recipe.get(MapNode.NodeType.QUESTION, Vector2i.ZERO)
+		var rpos: Dictionary = v["recipe_pos"]
+		rule.pos_normal = rpos.get(MapNode.NodeType.NORMAL, 0)
+		rule.pos_elite = rpos.get(MapNode.NodeType.ELITE, 2)
+		rule.pos_treasure = rpos.get(MapNode.NodeType.TREASURE, 1)
+		rule.pos_forge = rpos.get(MapNode.NodeType.FORGE, 1)
+		rule.pos_chapel = rpos.get(MapNode.NodeType.CHAPEL, 1)
+		rule.pos_question = rpos.get(MapNode.NodeType.QUESTION, 3)
 		rule.boss_unlock_relics = v["relics"]
 
 
 func _apply_topo_preset(idx: int) -> void:
-	# 四套预设 = 三天的语义组合，比逐个填数字直观得多
+	# 四套预设 = 三天的「骨架档位 + 节点配方」，比逐个填数字直观得多。
+	# 配方 key 是类型 ID（1普通 2精英 3宝箱 5魂栈 6英灵殿 7未知），value=[最少,最多]。
 	var presets: Array = [
-		# 新手友好：Day1 4~5层双线随机分叉，Day2 短直连，Day3 终局
-		[{"len":0,"width":1,"weave":1,"boss":0},{"len":0,"width":1,"weave":0,"boss":0},{"len":3,"width":0,"weave":0,"boss":1}],
-		# 标准节奏：Day1 随机分叉，Day2 中双线随机，Day3 终局+2
-		[{"len":0,"width":1,"weave":1,"boss":0},{"len":1,"width":1,"weave":1,"boss":0},{"len":3,"width":0,"weave":0,"boss":2}],
-		# 高压硬核
-		[{"len":1,"width":2,"weave":2,"boss":1},{"len":2,"width":2,"weave":2,"boss":1},{"len":3,"width":0,"weave":0,"boss":3}],
-		# 探索多变
-		[{"len":0,"width":2,"weave":1,"boss":0},{"len":2,"width":1,"weave":2,"boss":1},{"len":3,"width":0,"weave":0,"boss":1}],
+		# 新手友好：节点少、精英少、宝箱和未知多
+		[
+			{"len":0,"width":1,"weave":1,"boss":0,"recipe":{1:[2,3],2:[0,1],3:[1,2],7:[1,1]}},
+			{"len":0,"width":1,"weave":0,"boss":0,"recipe":{1:[2,3],2:[1,1],3:[1,2],7:[1,1]}},
+			{"len":3,"width":0,"weave":0,"boss":1,"start":5,"recipe":{}},
+		],
+		# 标准节奏：精英稳定 1~2 个，问号点缀
+		[
+			{"len":0,"width":1,"weave":1,"boss":0,"recipe":{1:[2,3],2:[1,1],3:[1,1],7:[1,2]}},
+			{"len":1,"width":1,"weave":1,"boss":0,"recipe":{1:[2,3],2:[1,2],3:[1,1],5:[0,1],7:[1,1]}},
+			{"len":3,"width":0,"weave":0,"boss":2,"start":5,"recipe":{}},
+		],
+		# 高压硬核：精英多、未知多、非战斗少
+		[
+			{"len":1,"width":1,"weave":2,"boss":1,"recipe":{1:[2,3],2:[2,3],3:[0,1],7:[1,2]}},
+			{"len":2,"width":1,"weave":2,"boss":1,"recipe":{1:[2,4],2:[2,3],5:[1,1],7:[1,2]}},
+			{"len":3,"width":0,"weave":0,"boss":3,"start":5,"recipe":{}},
+		],
+		# 探索多变：魂栈 / 英灵殿 / 宝箱多，战斗少
+		[
+			{"len":0,"width":1,"weave":1,"boss":0,"recipe":{1:[1,2],3:[2,2],5:[1,1],6:[1,1],7:[1,2]}},
+			{"len":2,"width":1,"weave":2,"boss":1,"recipe":{1:[1,2],3:[1,2],5:[1,2],6:[1,1],7:[2,2]}},
+			{"len":3,"width":0,"weave":0,"boss":1,"start":5,"recipe":{}},
+		],
 	]
 	if idx < 0 or idx >= presets.size():
 		return
@@ -1219,9 +1298,33 @@ func _apply_topo_preset(idx: int) -> void:
 			var opt: OptionButton = _topo_simple[day].get(k) as OptionButton
 			if opt != null:
 				opt.selected = int(cfg[k])
+		# 路线模式：预设没写时回退 0（随机抽）
+		var pat_opt: OptionButton = (_topo_simple[day] as Dictionary).get("pattern") as OptionButton
+		if pat_opt != null:
+			pat_opt.selected = clampi(int(cfg.get("pattern", 0)), 0, 3)
+		# 起点类型：预设没写时回退普通(1)
+		var start_opt: OptionButton = (_topo_simple[day] as Dictionary).get("start") as OptionButton
+		if start_opt != null:
+			start_opt.selected = _start_type_index(int(cfg.get("start", 1)))
+		var recipe_spins: Dictionary = (_topo_simple[day] as Dictionary).get("recipe", {})
+		var cfg_recipe: Dictionary = cfg.get("recipe", {})
+		# 默认位置倾向：普通靠前、精英靠后、补给中段、未知任意
+		var default_pos: Dictionary = {
+			MapNode.NodeType.NORMAL: 0, MapNode.NodeType.ELITE: 2,
+			MapNode.NodeType.TREASURE: 1, MapNode.NodeType.FORGE: 1,
+			MapNode.NodeType.CHAPEL: 1, MapNode.NodeType.QUESTION: 3,
+		}
+		for id in recipe_spins:
+			var pair: Dictionary = recipe_spins[id]
+			var q: Array = cfg_recipe.get(int(id), [0, 0])
+			(pair["min"] as SpinBox).value = int(q[0])
+			(pair["max"] as SpinBox).value = int(q[1])
+			var pos_opt: OptionButton = pair["pos"] as OptionButton
+			pos_opt.selected = int(q[2]) if q.size() > 2 else int(default_pos.get(int(id), 3))
 		var lbl: Label = _topo_simple[day].get("summary") as Label
 		if lbl != null:
 			lbl.text = _topo_summary(day)
+	_sync_topology_from_ui()
 	_set_status("已套用风格：" + TOPO_PRESET_NAMES[idx] + "（记得点保存拓扑策略）")
 
 
@@ -1250,7 +1353,7 @@ func _build_topology_tab(parent: Control) -> Control:
 
 		# 由底层数字反推语义选项的初始选中项
 		var len_idx: int = 0
-		if rule.min_layers == 1 and rule.max_layers == 1: len_idx = 3
+		if rule.min_layers == 2 and rule.max_layers == 2: len_idx = 3
 		elif rule.min_layers >= 6: len_idx = 2
 		elif rule.min_layers >= 5: len_idx = 1
 		var width_idx: int = 1
@@ -1263,6 +1366,24 @@ func _build_topology_tab(parent: Control) -> Control:
 
 		var d: Dictionary = {"len": len_idx, "width": width_idx, "weave": weave_idx, "boss": boss_idx}
 		_topo_simple[day] = d
+
+		# 路线骨架模式
+		var pat_labels: Array = []
+		for opt_pair in ROUTE_PATTERN_OPTIONS:
+			pat_labels.append(str(opt_pair[0]))
+		var pat_idx: int = clampi(rule.route_pattern, 0, 3)
+		var pat_opt := _mk_opt(pat_labels, pat_idx)
+		pat_opt.item_selected.connect(_on_topo_simple_changed.bind(day, "pattern"))
+		_mk_row(box, "路线模式", pat_opt)
+		d["pattern"] = pat_opt
+
+		var start_labels: Array = []
+		for opt_pair in START_TYPE_OPTIONS:
+			start_labels.append(str(opt_pair[0]))
+		var start_opt := _mk_opt(start_labels, _start_type_index(int(rule.start_node_type)))
+		start_opt.item_selected.connect(_on_topo_simple_changed.bind(day, "start"))
+		_mk_row(box, "起点类型", start_opt)
+		d["start"] = start_opt
 
 		var len_opt := _mk_opt(TOPO_LEN_LABELS, len_idx)
 		len_opt.item_selected.connect(_on_topo_simple_changed.bind(day, "len"))
@@ -1280,20 +1401,46 @@ func _build_topology_tab(parent: Control) -> Control:
 		boss_opt.item_selected.connect(_on_topo_simple_changed.bind(day, "boss"))
 		_mk_row(box, "守关难度", boss_opt)
 		d["boss"] = boss_opt
+		var intensity_opt := _mk_opt(["正常", "全天 +1", "全天 +2"], clampi(rule.intensity_bonus, 0, 2))
+		intensity_opt.item_selected.connect(_on_topo_simple_changed.bind(day, "intensity"))
+		_mk_row(box, "全场强度", intensity_opt)
+		d["intensity"] = intensity_opt
 
-		# 节点类型：中文复选，替代 "1, 2, 3, 5, 7"
-		var pool_row := HBoxContainer.new()
-		var pool_cbs: Dictionary = {}
-		for entry in TYPE_ENTRIES:
-			var tid: int = int(entry["id"])
-			if tid == 4:  # BOSS 固定，不进随机池
-				continue
-			var cb := _mk_check(str(entry["name"]), rule.middle_pool.has(tid as MapNode.NodeType))
-			cb.toggled.connect(_on_topo_pool_toggled.bind(day, tid))
-			pool_row.add_child(cb)
-			pool_cbs[tid] = cb
-		_mk_row(box, "可能出现的节点", pool_row)
-		d["pool"] = pool_cbs
+		# ★ 节点配方：每种类型直接填 (最少, 最多)，seed 决定实际数量、位置洗牌。
+		#   取代旧的 middle_pool + rules 配额 + 权重那套间接链路。
+		box.add_child(_mk_label("── 节点配方（填 0~0 表示不要这种节点）──"))
+		var recipe_spins: Dictionary = {}
+		var recipe_specs: Array = [
+			[MapNode.NodeType.NORMAL, "普通", rule.quota_normal, rule.pos_normal],
+			[MapNode.NodeType.ELITE, "精英", rule.quota_elite, rule.pos_elite],
+			[MapNode.NodeType.TREASURE, "宝箱", rule.quota_treasure, rule.pos_treasure],
+			[MapNode.NodeType.FORGE, "魂栈", rule.quota_forge, rule.pos_forge],
+			[MapNode.NodeType.CHAPEL, "英灵殿", rule.quota_chapel, rule.pos_chapel],
+			[MapNode.NodeType.QUESTION, "未知", rule.quota_question, rule.pos_question],
+		]
+		for spec in recipe_specs:
+			var tid: int = int(spec[0])
+			var tname: String = str(spec[1])
+			var q: Vector2i = spec[2]
+			var pos_idx: int = int(spec[3])
+			var min_spin := _mk_int_spin(q.x, 0, 12)
+			min_spin.custom_minimum_size = Vector2(46, 0)
+			min_spin.value_changed.connect(_on_topo_recipe_changed.bind(day))
+			var max_spin := _mk_int_spin(q.y, 0, 12)
+			max_spin.custom_minimum_size = Vector2(46, 0)
+			max_spin.value_changed.connect(_on_topo_recipe_changed.bind(day))
+			var pos_opt := _mk_opt(TOPO_POS_LABELS, pos_idx)
+			pos_opt.item_selected.connect(_on_topo_recipe_changed.bind(day))
+			var rr := HBoxContainer.new()
+			rr.add_child(_mk_label("  %s" % tname))
+			rr.add_child(min_spin)
+			rr.add_child(_mk_label("~"))
+			rr.add_child(max_spin)
+			rr.add_child(pos_opt)
+			box.add_child(rr)
+			recipe_spins[tid] = {"min": min_spin, "max": max_spin, "pos": pos_opt}
+		d["recipe"] = recipe_spins
+		box.add_child(_mk_label("数量 最少~最多；位置：靠前=开局、中段=补给、靠后=精英。种子决定段内落点。"))
 
 		# BOSS 遗物：中文复选，替代 relic_attack 这类字符串
 		var relic_row := HBoxContainer.new()
@@ -1314,7 +1461,7 @@ func _build_topology_tab(parent: Control) -> Control:
 	return box
 
 
-func _on_topo_pool_toggled(day: int, _id: int, _on: bool) -> void:
+func _on_topo_recipe_changed(day: int, _value: float = 0.0) -> void:
 	var lbl: Label = _topo_simple.get(day, {}).get("summary") as Label
 	if lbl != null:
 		lbl.text = _topo_summary(day)
@@ -1378,9 +1525,12 @@ func _build_preview_tab(parent: Control) -> Control:
 	_preview_seed_spin.custom_minimum_size = Vector2(90, 0)
 	header.add_child(_preview_seed_spin)
 	header.add_child(_mk_btn("生成", func(): _on_preview()))
-	header.add_child(_mk_btn("换seed", func():
-		_preview_seed_spin.value = int(Time.get_ticks_msec()) % 2000000000
-		_on_preview()))
+	# ★ 读入存档 seed：填成游戏存档的 run_seed 后，预览拓扑/类型与实机 1:1 一致。
+	var seed_slot := _mk_int_spin(1, 1, 8)
+	seed_slot.custom_minimum_size = Vector2(46, 0)
+	seed_slot.tooltip_text = "要读取的存档槽位"
+	header.add_child(seed_slot)
+	header.add_child(_mk_btn("复现存档地图", func(): _on_load_save_seed(int(seed_slot.value))))
 	_preview_source_label = _mk_label("")
 	_preview_source_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(_preview_source_label)
@@ -1468,6 +1618,23 @@ func _on_preview_faction_changed(idx: int) -> void:
 	_on_preview()
 
 
+## 从 user://saves/slot_N.tres 读入 run_seed，让预览与实机地图 1:1 对齐。
+func _on_load_save_seed(slot: int) -> void:
+	var path: String = "user://saves/slot_%d.tres" % slot
+	if not ResourceLoader.exists(path):
+		_set_status("存档不存在：" + path)
+		return
+	var save_res: Resource = load(path)
+	if save_res == null or not ("run_seed" in save_res):
+		_set_status("存档无 run_seed 字段：" + path)
+		return
+	var seed_val: int = int(save_res.get("run_seed"))
+	if _preview_seed_spin != null:
+		_preview_seed_spin.value = seed_val
+	_on_preview()
+	_set_status("已读入存档 slot %d 的 run_seed=%d，预览与实机一致" % [slot, seed_val])
+
+
 func _on_preview() -> void:
 	# 优先用阵营挂的配置；没挂就回退到顶部当前编辑的配置
 	var cfg: MapGenConfig = _preview_config if _preview_config != null else _config
@@ -1543,6 +1710,8 @@ func _draw_preview(data: MapLevelData, day: int) -> void:
 			var n: MapNode = arr[i]
 			var px: float = MapConst.compute_layer_node_x(
 				i, arr.size(), canvas_width - 80.0, MapConst.MAP_NODE_SIZE.x)
+			# ★ 长斜线修正：与局内 MapScene 同源叠加横向微调
+			px += n.display_offset_x
 			var py: float = MapConst.compute_layer_node_y(
 				n.layer, max_layer, top_offset, layer_height)
 			pos_map[n] = Vector2(px, py)
