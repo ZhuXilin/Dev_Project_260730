@@ -260,7 +260,9 @@ static func _roll_question_node_type(rng: RandomNumberGenerator, rules: MapGenRu
 	# ★ 问号揭示避重：exclude 里是本天已经出现的类型，优先不重复（v7.70）
 	# ★ v6.75：单位不再带流派标签，改从队伍防具统计
 	var tag_weights : Dictionary = {}
-	if rules == null or rules.tag_bias_enabled:
+	# ★ autoload 在编辑器（@tool 预览）里未实例化，调用会报 placeholder instance。
+	#   编辑器上下文跳过流派加权，仅影响工具预览；运行时（非编辑器）行为不变。
+	if not Engine.is_editor_hint() and (rules == null or rules.tag_bias_enabled):
 		tag_weights = SetBonusManager.get_team_armor_tag_counts()
 
 	var top_tags : Array = []
@@ -572,9 +574,13 @@ static func _assign_map_data_to_all_nodes(nodes: Array, rng: RandomNumberGenerat
 
 	for node_type in combat_nodes_by_type:
 		var group : Array = combat_nodes_by_type[node_type]
-		var maps : Array = LevelManager.get_random_maps_for_node_type(
-			node_type, group.size(), GameState.main_unit_name, rng
-		)
+		# ★ 编辑器（@tool 预览）里 autoload 未实例化，LevelManager/GameState 不可调用。
+		#   直接给占位 MapData，预览只看拓扑/类型/强度；运行时行为不变。
+		var maps : Array = []
+		if not Engine.is_editor_hint():
+			maps = LevelManager.get_random_maps_for_node_type(
+				node_type, group.size(), GameState.main_unit_name, rng
+			)
 		for i in range(group.size()):
 			if i < maps.size():
 				group[i].map_data = maps[i]

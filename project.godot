@@ -71,6 +71,10 @@ window/size/window_width_override=800
 window/size/window_height_override=480
 window/stretch/mode="canvas_items"
 
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/godot-mcp/plugin.cfg")
+
 [gui]
 
 theme/custom_font="uid://d3ka60uto3wcg"

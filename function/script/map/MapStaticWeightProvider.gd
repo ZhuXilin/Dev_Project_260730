@@ -1,3 +1,4 @@
+@tool
 extends MapWeightProvider
 class_name MapStaticWeightProvider
 
