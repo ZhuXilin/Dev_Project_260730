@@ -417,16 +417,16 @@ func get_weapon_stats() -> Dictionary:
 		return default_stats
 
 	var s = unit_stats
-	var quality_mult : float = CombatManager.QUALITY_MULT.get(s.weapon_quality, 1.0)
+	var attack_base : float = CombatManager.get_current_attack_base(self)
 
 	var stats := default_stats.duplicate()
-	stats["attack"] = int(s.attack * quality_mult)
+	stats["attack"] = int(attack_base)
 	stats["attack_range"] = s.attack_range + bonus_attack_range
 	stats["min_attack_range"] = s.min_attack_range
 	stats["attack_style"] = s.attack_style
 
 	if s.magic_attack.get("ignore_defense", false):
-		stats["magic_attack"] = int(s.attack * quality_mult)
+		stats["magic_attack"] = int(attack_base)
 		if not s.heal_effect.is_empty():
 			if s.heal_effect.get("base_heal_percent", 0.0) > 0.0:
 				var pct : float = float(s.heal_effect["base_heal_percent"])
@@ -444,21 +444,33 @@ func can_use_weapon(_item_id: String) -> bool: return true
 
 func get_armor_slots() -> Array[ItemInstance]: return armor_slots
 
+## ★ v7.78：Unit.armor_slots 与 unit_stats.armor_slots 保持同步，
+##   否则战斗内换装后 compute_attack() 读到的还是旧防具属性，攻防来源会漏算。
+func _sync_armor_slots_to_stats() -> void:
+	if unit_stats == null: return
+	unit_stats.armor_slots.clear()
+	for s in armor_slots:
+		unit_stats.armor_slots.append(s)
+	unit_stats.max_armor_slots = max_armor_slots
+
 func equip_armor(index: int, item: ItemInstance) -> ItemInstance:
 	if index < 0 or index >= armor_slots.size(): return null
 	var old = armor_slots[index]
 	armor_slots[index] = item
+	_sync_armor_slots_to_stats()
 	return old
 
 func unequip_armor(index: int) -> ItemInstance:
 	if index < 0 or index >= armor_slots.size(): return null
 	var old = armor_slots[index]
 	armor_slots[index] = null
+	_sync_armor_slots_to_stats()
 	return old
 
 func add_armor_slot():
 	armor_slots.append(null)
 	max_armor_slots += 1
+	_sync_armor_slots_to_stats()
 
 func count_used_armor_slots() -> int: return unit_stats.count_used_armor_slots()
 func can_equip_armor(item_id: String, exclude_slot_idx: int = -1) -> bool:
@@ -508,13 +520,13 @@ func get_total_stats() -> Dictionary:
 
 	var s = unit_stats
 	if s.weapon_name != "":
-		var quality_mult : float = CombatManager.QUALITY_MULT.get(s.weapon_quality, 1.0)
-		total["attack"] = int(s.attack * quality_mult)
+		var attack_base : float = CombatManager.get_current_attack_base(self)
+		total["attack"] = int(attack_base)
 		total["attack_range"] = s.attack_range + bonus_attack_range
 		total["min_attack_range"] = s.min_attack_range
 		total["attack_style"] = s.attack_style
 		if s.magic_attack.get("ignore_defense", false):
-			total["magic_attack"] = int(s.attack * quality_mult)
+			total["magic_attack"] = int(attack_base)
 		if not s.heal_effect.is_empty():
 			total["heal_amount"] = s.heal_effect.get("base_heal", 0)
 
@@ -525,6 +537,9 @@ func get_total_stats() -> Dictionary:
 
 	var relic_bonus = GameState.get_global_relic_stats()
 	for key in relic_bonus:
+		# ★ v7.79：attack/magic_attack 已由 get_current_attack_base 计入（含 buff_attack_flat），
+		#   这里再加一次会把遗物固定攻击双算。
+		if key == "attack" or key == "magic_attack": continue
 		if key in total:
 			total[key] += relic_bonus[key]
 

@@ -39,7 +39,7 @@ static func _world_of(cell: Vector2i) -> Vector2:
 
 static func _attacker_attack(attacker: Unit) -> int:
 	if is_instance_valid(attacker) and attacker.unit_stats != null:
-		return maxi(0, int(attacker.unit_stats.attack))
+		return maxi(0, int(CombatManager.get_current_attack_base(attacker)))
 	return 0
 
 

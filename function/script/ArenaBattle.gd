@@ -6,7 +6,7 @@ signal closed(result: Dictionary)
 # ★ v7.17：裸暴击常量已删——与正式战场统一，暴击率只来自词条/天赋/遗物。
 var CRIT_DAMAGE_MULT : float = 1.5
 var CRIT_DAMAGE_CAP : float = 2.0  # ★ v5.10 对齐正式战场：暴伤倍率上限
-var QUALITY_MULT : Dictionary = {"common":1.0,"rare":1.25,"epic":1.5,"legendary":1.8}
+## ★ v7.80：QUALITY_MULT 删除，原品质倍率已并入 unit_data.json 的 modifier。
 var STRENGTH_DEF_FACTOR : float = 0.3
 var REDUCTION_CAP : float = 0.75
 var MIN_DAMAGE_FLOOR : float = 0.10
@@ -92,7 +92,6 @@ func _apply_config():
 	# ★ v5.10 对齐正式战场：竞技场配置段若无该键，回退到 combat_config 顶层值
 	CRIT_DAMAGE_CAP = float(cfg.get("crit_damage_cap",
 		GameConfigManager.get_value("combat_config.json", "crit_damage_cap", CRIT_DAMAGE_CAP)))
-	QUALITY_MULT = cfg.get("quality_mult", QUALITY_MULT).duplicate()
 	STRENGTH_DEF_FACTOR = float(cfg.get("strength_def_factor", STRENGTH_DEF_FACTOR))
 	REDUCTION_CAP = float(cfg.get("reduction_cap", REDUCTION_CAP))
 	MIN_DAMAGE_FLOOR = float(cfg.get("min_damage_floor", MIN_DAMAGE_FLOOR))
@@ -700,14 +699,12 @@ func _calc_damage(attacker: UnitData, defender: UnitData) -> int:
 		or attacker.magic_attack.get("ignore_defense", false)
 
 	# ---- 1. 攻击力 ----
-	var quality_mult : float = QUALITY_MULT.get(attacker.weapon_quality, 1.0)
-	var base_attack : float = attacker.attack * quality_mult
-
-	var atk_bonus : float = 0.0
-	for attr in attacker.modifier:
-		atk_bonus += attacker.get_effective_attr(attr) * attacker.modifier[attr]
-
-	var total_attack : float = base_attack + atk_bonus + attacker.buff_attack_flat
+	# ★ v7.80：品质倍率已并入 modifier，这里直接用 compute_attack()；
+	#   attack 快照也是「属性 × modifier」派生值，不能再按 modifier 二次加成。
+	var total_attack : float = attacker.compute_attack()
+	for slot in attacker.armor_slots:
+		if slot: total_attack += float(slot.get_affix_value("attack_flat"))
+	total_attack += attacker.buff_attack_flat
 	if is_magic:
 		total_attack += attacker.buff_magic_attack_flat
 	total_attack *= (1.0 + attacker.buff_attack_percent)
@@ -739,12 +736,6 @@ func _calc_damage(attacker: UnitData, defender: UnitData) -> int:
 	var damage_raw : float = total_attack * (1.0 - effective_reduction)
 	var floor_raw : float = total_attack * MIN_DAMAGE_FLOOR
 	var damage : int = max(1, int(max(damage_raw, floor_raw)))
-
-	# ★ v5.10 对齐正式战场：攻击方 attack_flat 词条（此前竞技场漏算）
-	var atk_affix_bonus : int = 0
-	for slot in attacker.armor_slots:
-		if slot: atk_affix_bonus += slot.get_affix_value("attack_flat")
-	damage += atk_affix_bonus
 
 	return max(1, damage)
 

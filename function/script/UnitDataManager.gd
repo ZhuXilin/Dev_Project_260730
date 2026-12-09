@@ -105,7 +105,6 @@ static func get_default_stats(unit_name: String) -> UnitData:
 	# ★ v4.8：武器数值直接内联（无 arcane 字段）
 	data.weapon_name = str(dict.get("weapon_name", ""))
 	data.attack = 0.0  # ★ v7.67：基础值已移除，加载末尾由 compute_attack() 派生填入
-	data.weapon_quality = str(dict.get("weapon_quality", "common"))
 	data.attack_style = str(dict.get("attack_style", "standard"))
 	data.attack_range = int(dict.get("attack_range", 1))
 	data.min_attack_range = int(dict.get("min_attack_range", 1))

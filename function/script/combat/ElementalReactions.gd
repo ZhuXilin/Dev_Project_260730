@@ -43,7 +43,7 @@ static func on_burn_applied(attacker: Unit, defender: Unit) -> void:
 	if AbnormalManager.get_turns(defender, AbnormalManager.TYPE_FROST) <= 0:
 		return
 
-	var atk : float = float(attacker.unit_stats.attack) + float(attacker.buff_attack_flat)
+	var atk : float = CombatManager.get_current_attack_base(attacker)
 	# 蒸汽伤害 = 攻击 × 固定满层系数 × 灼烧强度系数（灼烧聚合值÷10，多件叠加）
 	var steam : int = maxi(1, int(atk * float(AbnormalManager.FULL_SCALE) * maxf(burn_power / 10.0, 0.1)))
 
@@ -140,7 +140,7 @@ static func on_burn_detonate_frost(attacker: Unit, defender: Unit, bonus_percent
 		return
 	if AbnormalManager.get_turns(defender, AbnormalManager.TYPE_FROST) <= 0:
 		return
-	var atk : float = float(attacker.unit_stats.attack) + float(attacker.buff_attack_flat)
+	var atk : float = CombatManager.get_current_attack_base(attacker)
 	var extra : int = maxi(1, int(atk * float(AbnormalManager.FULL_SCALE) * maxf(bonus_percent, 0.1)))
 	SignalBus.request_damage_popup.emit(defender.global_position, extra, false, false, false)
 	if defender.apply_damage(extra):

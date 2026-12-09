@@ -21,9 +21,8 @@ class_name UnitData
 # ============================================================
 #  ★ v4.8 武器彻底内联为单位固有属性
 # ============================================================
-@export var weapon_name: String = ""
+@export var weapon_name: String = ""  # ★ v7.80：仅作攻击门闩/面板文字，非可装备武器
 @export var attack: float = 0.0
-@export var weapon_quality: String = "common"
 @export var attack_style: String = "standard"
 @export var attack_range: int = 1
 @export var min_attack_range: int = 1
@@ -325,7 +324,7 @@ func to_dict() -> Dictionary:
 		"boss_mechanic_params": boss_mechanic_params.duplicate(true),
 		"boss_dialogue_hooks": boss_dialogue_hooks.duplicate(true), "phases": normalize_phases(phases),
 
-		"weapon_name": weapon_name, "attack": attack, "weapon_quality": weapon_quality,
+		"weapon_name": weapon_name, "attack": attack,
 		"attack_style": attack_style, "attack_range": attack_range, "min_attack_range": min_attack_range,
 		"weapon_category": weapon_category, "modifier": modifier.duplicate(true),
 		"heavy_attack": heavy_attack.duplicate(true), "magic_attack": magic_attack.duplicate(true),
@@ -418,7 +417,6 @@ static func from_dict(d: Dictionary) -> UnitData:
 	# ★ 读取纯战斗属性（无 arcane）
 	data.weapon_name = str(d.get("weapon_name", ""))
 	data.attack = 0.0  # ★ v7.67：基础值已移除，加载末尾由 compute_attack() 派生填入
-	data.weapon_quality = str(d.get("weapon_quality", "common"))
 	data.attack_style = str(d.get("attack_style", "standard"))
 	data.attack_range = int(d.get("attack_range", 1))
 	data.min_attack_range = int(d.get("min_attack_range", 1))

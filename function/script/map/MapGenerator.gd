@@ -97,6 +97,7 @@ static func _generate_from_layout(
 		var actual_type : int = resolved_types[i]
 		var n : MapNode = _create_node(actual_type as MapNode.NodeType, ln.position, ln.layer)
 		n.display_offset_x = ln.display_offset_x
+		n.display_jitter = ln.display_jitter
 		n.unlock_relics = ln.unlock_relics.duplicate()
 		n.unlock_units = ln.unlock_units.duplicate()
 

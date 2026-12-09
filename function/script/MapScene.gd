@@ -302,24 +302,37 @@ func _draw_connections():
 		child.queue_free()
 	if not map_data: return
 	var pos_map : Dictionary = _compute_node_positions()
+	var layout_w: float = _get_node_layout_width()
 	for node in map_data.nodes:
 		var from_pos : Vector2 = pos_map.get(node, node.position)
 		for conn in node.connected_nodes:
 			var to_pos : Vector2 = pos_map.get(conn, conn.position)
-			_create_directed_line(from_pos, to_pos)
+			# ★ 两端节点都访问过 = 玩家走过的边 → 灰色；其余（含当前可选）→ 白色
+			var passed: bool = node.is_visited and conn.is_visited
+			var color: Color = MapConst.MAP_LINE_PASSED_COLOR if passed else MapConst.MAP_LINE_COLOR
+			var line: MapDashedLine = _create_directed_line(from_pos, to_pos, color, layout_w)
+			# 记录这条边对应的两个节点，供访问状态变化后只刷新颜色（不重建曲线）
+			if line != null:
+				line.set_meta("edge_nodes", [node, conn])
 
-func _create_directed_line(from_pos: Vector2, to_pos: Vector2):
-	var line := Line2D.new()
-	line.width = MapConst.MAP_LINE_WIDTH
-	line.default_color = MapConst.MAP_LINE_COLOR
-	line.joint_mode = Line2D.LINE_JOINT_ROUND
-	line.begin_cap_mode = Line2D.LINE_CAP_ROUND
-	line.end_cap_mode = Line2D.LINE_CAP_ROUND
-	
-	# ★ v6.56：节点连线改为直线（原 S 形贝塞尔曲线去掉），与编辑器测试模式统一
-	line.add_point(from_pos)
-	line.add_point(to_pos)
+func _create_directed_line(from_pos: Vector2, to_pos: Vector2, color: Color = Color.WHITE, layout_width: float = 320.0) -> MapDashedLine:
+	# ★ 端点从节点中心内缩到图标边缘，虚线不插进图标里
+	var dir: Vector2 = (to_pos - from_pos).normalized()
+	var half_size: float = MapConst.MAP_NODE_SIZE.x * 0.5
+	var gap: float = _exit_gap_distance(dir, half_size, half_size) + 2.0
+	var start: Vector2 = from_pos + dir * gap
+	var end: Vector2 = to_pos - dir * gap
+	if start.distance_to(end) <= 1.0:
+		return null
+	# ★ 杀戮尖塔式柔和虚线曲线（自绘节点，Godot 4.7 的 Line2D 无内置 dashed）
+	var line := MapDashedLine.new()
+	line.setup(start, end, color, MapConst.MAP_LINE_WIDTH)
+	line.dash_on = MapConst.MAP_LINE_DASH_ON
+	line.dash_off = MapConst.MAP_LINE_DASH_OFF
+	# ★ 弧度按水平位置取符号：左侧线向左外凸、右侧线向右外凸，整组呈圆拱扇形
+	line.curve = MapConst.compute_line_curve(start, end, layout_width)
 	line_container.add_child(line)
+	return line
 
 func _exit_gap_distance(dir: Vector2, hw: float, hh: float) -> float:
 	var ax : float = abs(dir.x)
@@ -504,6 +517,25 @@ func _update_availability(_start_node: MapNode):
 			rn.is_available = true
 
 	_update_buttons()
+	_refresh_connection_colors()
+
+
+## ★ 访问状态变化后，只刷新连线颜色（不重建曲线）：两端都 visited → 灰，其余 → 白。
+func _refresh_connection_colors() -> void:
+	for child in line_container.get_children():
+		if not (child is MapDashedLine) or not child.has_meta("edge_nodes"):
+			continue
+		var edge: Array = child.get_meta("edge_nodes")
+		if edge.size() < 2:
+			continue
+		var from_node: MapNode = edge[0] as MapNode
+		var to_node: MapNode = edge[1] as MapNode
+		if from_node == null or to_node == null:
+			continue
+		var passed: bool = from_node.is_visited and to_node.is_visited
+		(child as MapDashedLine).set_color(
+			MapConst.MAP_LINE_PASSED_COLOR if passed else MapConst.MAP_LINE_COLOR
+		)
 
 
 func _update_buttons():
@@ -1092,7 +1124,8 @@ func _compute_node_positions() -> Dictionary:
 			# ★ 长斜线修正：叠加生成器算出的横向微调，把长线两端往中间聚拢（预览/局内同一来源）
 			px += n.display_offset_x
 			var py : float = MapConst.compute_layer_node_y(n.layer, max_layer, top_offset, layer_height)
-			pos_map[n] = Vector2(px, py)
+			# ★ 个体随机抖动：打破机械对称，让节点位置更自然（幅度远小于间距，不影响可读性）
+			pos_map[n] = Vector2(px, py) + n.display_jitter
 	return pos_map
 
 

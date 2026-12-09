@@ -20,6 +20,8 @@ static var _node_counter : int = 0
 ## 显示用横向微调（像素）：由 MapLayoutNode.display_offset_x 传入，
 ## 场景 / 预览定位时在 compute_layer_node_x 基础上叠加，缩短长斜线。
 @export var display_offset_x: float = 0.0
+## 显示用个体随机抖动（像素）：按 seed 派生，打破机械对称（起点/BOSS 不抖）。
+@export var display_jitter: Vector2 = Vector2.ZERO
 @export var map_data: MapData
 @export var node_id: String = ""
 @export var is_visited: bool = false

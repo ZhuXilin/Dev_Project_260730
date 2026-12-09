@@ -102,7 +102,6 @@ const FIELD_TRANSLATIONS : Dictionary = {
 	"modifier": "属性系数",
 	"enable_direction": "启用方向",
 	"no_sell": "不可出售",
-	"weapon_quality": "武器品质（旧字段）",
 	"max_hp": "生命上限",
 	"vitality": "体质",
 	"strength": "力量",

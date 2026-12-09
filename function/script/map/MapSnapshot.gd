@@ -20,6 +20,8 @@ static func serialize(map_data: MapLevelData) -> Dictionary:
 			"position_x": node.position.x,
 			"position_y": node.position.y,
 			"display_offset_x": node.display_offset_x,
+			"display_jitter_x": node.display_jitter.x,
+			"display_jitter_y": node.display_jitter.y,
 			"layer": node.layer,
 			"custom_label": node.custom_label,
 			"reward": node.reward,
@@ -149,6 +151,10 @@ static func deserialize(snapshot: Dictionary) -> MapLevelData:
 		)
 		node.layer = node_dict.get("layer", 0)
 		node.display_offset_x = float(node_dict.get("display_offset_x", 0.0))
+		node.display_jitter = Vector2(
+			float(node_dict.get("display_jitter_x", 0.0)),
+			float(node_dict.get("display_jitter_y", 0.0))
+		)
 		node.custom_label = node_dict.get("custom_label", "")
 		node.reward = node_dict.get("reward", {})
 

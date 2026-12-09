@@ -27,8 +27,30 @@ const HIGHLIGHT_OBJECTIVE : Color = Color(1.0, 0.78, 0.2, 0.6)
 # ============================================================
 #  地图节点 / 连线颜色
 # ============================================================
-const MAP_LINE_COLOR : Color = Color("db872bff")
+## ★ 连线配色（杀戮尖塔式）：未经过=白色、经过(两端都 visited)=灰色。
+const MAP_LINE_COLOR : Color = Color.WHITE          # 未经过：白色
+const MAP_LINE_PASSED_COLOR : Color = Color("8a8a8aff")  # 经过：灰色
 const MAP_LINE_WIDTH : float = 2
+## ★ 连线样式：柔和虚线（划线 3px / 间隔 5px）+ 略微弧度（二次贝塞尔控制点偏移）。
+const MAP_LINE_DASH_ON : float = 3.0
+const MAP_LINE_DASH_OFF : float = 5.0
+## ★ 弧度：控制点相对中点的垂直偏移（像素），作为「单侧最大弧度」。
+##   方向由线的水平位置决定：左侧外凸取负、右侧外凸取正、中线接近 0 —— 整组路线呈圆拱扇形，
+##   而不是所有线朝同一侧弯。二次贝塞尔中点实际偏移≈curve/2。
+const MAP_LINE_CURVE : float = 3.0
+
+## 按线的水平位置算有符号弧度：以 layout_width 中线为轴，左侧向左凸、右侧向右凸。
+## 返回值的符号对应 MapDashedLine 的 perp 方向（对从下往上的线，正=向右、负=向左）。
+static func compute_line_curve(from_pos: Vector2, to_pos: Vector2, layout_width: float) -> float:
+	if layout_width <= 0.0:
+		return 0.0
+	var center_x: float = layout_width * 0.5
+	var half: float = maxf(layout_width * 0.5, 1.0)
+	var mid_x: float = (from_pos.x + to_pos.x) * 0.5
+	# 归一化后乘放大系数：地图列集中在中线附近（最边缘线中点距中线≈48~72px，
+	# offset 仅 0.3~0.45），直接乘会太弱看不出圆拱，×2.2 让典型边缘线接近满幅。
+	var offset: float = clampf((mid_x - center_x) / half, -1.0, 1.0) * 2.2
+	return MAP_LINE_CURVE * clampf(offset, -1.0, 1.0)
 const MAP_NODE_VISITED : Color = Color(0.75, 0.75, 0.75)
 const MAP_NODE_UNAVAILABLE : Color = Color(0.85, 0.85, 0.85)
 const MAP_NODE_AVAILABLE : Color = Color.WHITE
@@ -148,23 +170,19 @@ static func get_faction_cn(f: int) -> String:
 #  节点排列（局内 MapScene 的菱形对称布局）
 # ============================================================
 
-## ★ v6.56：某层内第 index 个节点的横向 x 坐标（菱形对称布局）。
-##   节点越多该层铺得越开：n=1 居中、n=2 中等、n=3 最宽、n>=4 更宽；
-##   层内以中心为轴左右对称（t 从 -1 到 +1）。canvas_width 由调用方给
-##   （局内=视口宽-80，编辑器=画布宽），BakeWidth 也走同一入口，杜绝两边不一致。
+## ★ 固定列网格（参考杀戮尖塔）：所有层共用同一组横向列，不再"节点越多铺得越开"。
+##   旧版 spread 随节点数变（2层 0.30 / 3层 0.62）→ 3 节点层最左被甩到 x=61，
+##   而它上下层最左在 x=112，形成菱形/纺锤。现在层内 t 仍按 -1..+1 均分，
+##   只要 spread 统一，2 节点的 (±1) 与 3 节点的端点 (±1) 就落在完全相同的两列，
+##   于是最左/最右列天然贯穿全图，只剩中间层多一个中列。配合个体抖动即可"几乎对齐"。
+const MAP_LAYER_SPREAD_RATIO : float = 0.30   # half = canvas * 0.15（默认 canvas=320 → half=48，三列 112/160/208）
+
 static func compute_layer_node_x(index: int, count: int, canvas_width: float, node_width: float) -> float:
 	var center_x : float = canvas_width * 0.5
 	if count <= 1:
 		return center_x
-	var spread_ratio : float = 0.0
-	if count == 2:
-		spread_ratio = 0.30
-	elif count == 3:
-		spread_ratio = 0.62
-	else:
-		spread_ratio = 0.84
 	var side_guard : float = node_width * 2.0
-	var half : float = minf(canvas_width * spread_ratio * 0.5, canvas_width * 0.5 - side_guard)
+	var half : float = minf(canvas_width * MAP_LAYER_SPREAD_RATIO * 0.5, canvas_width * 0.5 - side_guard)
 	var t : float = float(index) / float(count - 1) * 2.0 - 1.0  # -1..+1
 	return center_x + t * half
 

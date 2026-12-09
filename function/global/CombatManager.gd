@@ -1,6 +1,6 @@
 extends Node
 
-var QUALITY_MULT : Dictionary = {"common":1.0,"rare":1.25,"epic":1.5,"legendary":1.8}
+## ★ v7.80：武器品质/QUALITY_MULT 整套删除，原倍率已并入 unit_data.json 的 modifier。
 ## ★ v7.31：升级层级倍率（与稀有度解耦，只乘防御基础值，不改效果身份）。0=普通 1=金 2=钻
 var UPGRADE_TIER_MULT : Dictionary = {"0":1.0,"1":1.5,"2":2.0}
 # ★ v7.17：裸暴击常量已删——暴击率只来自遗物/防具词条 crit_chance + crit天赋 + 首攻必暴击。
@@ -62,7 +62,6 @@ func _on_ash_tile_kill(killer, victim) -> void:
 
 func reload_config():
 	var cfg := GameConfigManager.get_file("combat_config.json")
-	QUALITY_MULT = cfg.get("quality_mult", QUALITY_MULT).duplicate()
 	UPGRADE_TIER_MULT = cfg.get("upgrade_tier_mult", UPGRADE_TIER_MULT).duplicate()
 	CRIT_DAMAGE_MULT = float(cfg.get("crit_damage_mult", CRIT_DAMAGE_MULT))
 	CRIT_DAMAGE_CAP = float(cfg.get("crit_damage_cap", CRIT_DAMAGE_CAP))
@@ -311,12 +310,8 @@ func calculate_damage(attacker: Unit, defender: Unit, is_normal_attack: bool = t
 	if s.weapon_name == "": return 0
 
 	var is_magic : bool = _is_magic_attack(s)
-	var quality_mult : float = QUALITY_MULT.get(s.weapon_quality, 1.0)
-	# ★ v7.67：攻击力由「属性×modifier」实时派生（compute_attack），不再有配置基础值，
-	#   也不再重复加 atk_bonus——属性加成已含在派生值里。实时计算保证转职/升级/爆发态加成生效。
-	var total_attack : float = s.compute_attack() * quality_mult
-	for slot in attacker.armor_slots:
-		if slot: total_attack += float(slot.get_affix_value("attack_flat"))
+	# ★ v7.79：统一走 get_current_attack_base，攻击来源（属性/防具/魂火/遗物/buff）只维护一份。
+	var total_attack : float = get_current_attack_base(attacker)
 	# ★ v7.31：爆发态单位专属伤害倍率（斧手 ×1.25）——严格只作用于普攻。
 	#   is_normal_attack 由调用方传入：execute_attack 传 not has_skill，技能传 false，
 	#   技能伤害只吃技能自身 damage_mult，不再叠加身份爆发倍率。
@@ -364,15 +359,32 @@ func _calculate_damage_ignore_defense(attacker: Unit, defender: Unit, _apply_hea
 	var s = attacker.unit_stats
 	if s.weapon_name == "": return 1
 
-	var _is_magic : bool = _is_magic_attack(s)
-	var quality_mult : float = QUALITY_MULT.get(s.weapon_quality, 1.0)
-	# ★ v7.67：s.attack 已由属性派生，这里实时重算，不再重复加 atk_bonus
-	var total_attack : float = s.compute_attack() * quality_mult
-	for slot in attacker.armor_slots:
-		if slot: total_attack += float(slot.get_affix_value("attack_flat"))
+	# ★ v7.79：无视防御路径同样走统一攻击基数，避免漏掉 buff/遗物加成。
+	var total_attack : float = get_current_attack_base(attacker)
 	# ★ v7.59：易伤独立状态——无视防御路径同样吃 ×1.5
 	var vuln_mult : float = StatusManager.VULNERABLE_MULT if StatusManager.has(defender, StatusManager.VULNERABLE) else 1.0
 	return max(1, int(total_attack * vuln_mult))
+
+
+## ★ v7.80：所有攻击伤害的统一攻击基数（主战场/竞技场/模拟器/面板/反应共用）。
+##   口径：派生攻击(基础属性+防具属性+魂火爆发属性+遗物四维，品质已并入 modifier)
+##         + 防具 attack_flat + buff_attack_flat (+ 魔攻时 buff_magic_attack_flat)
+##         × (1 + buff_attack_percent)
+##         × (1 + 有效力量 × relic_strength_scale_damage)
+##   不含魂火 damage_mult（该倍率只加普攻，由调用方在技能倍率之外单独处理）。
+func get_current_attack_base(attacker: Unit) -> float:
+	if attacker == null or attacker.unit_stats == null: return 0.0
+	var s = attacker.unit_stats
+	var total : float = s.compute_attack()
+	for slot in attacker.armor_slots:
+		if slot: total += float(slot.get_affix_value("attack_flat"))
+	total += float(attacker.buff_attack_flat)
+	if _is_magic_attack(s):
+		total += float(attacker.buff_magic_attack_flat)
+	total *= (1.0 + attacker.buff_attack_percent)
+	if attacker.relic_strength_scale_damage > 0.0:
+		total *= (1.0 + float(s.get_effective_attr("strength")) * attacker.relic_strength_scale_damage)
+	return total
 
 
 ## ★ v7.17：暴击率只来自【遗物/防具词条 crit_chance】——
@@ -1715,7 +1727,7 @@ func drop_ash_land_tile(unit: Unit) -> void:
 	var origin : Vector2i = unit.previous_grid_cell
 	if origin == unit.grid_cell or origin == Vector2i(-1, -1): return
 	# 移动触发没有"本次伤害"，用面板攻击力作为统一 base
-	var atk : int = maxi(1, int(unit.unit_stats.attack * QUALITY_MULT.get(unit.unit_stats.weapon_quality, 1.0)))
+	var atk : int = maxi(1, int(get_current_attack_base(unit)))
 	_place_passive_ash_tile(unit, origin, "pass_ash_land", atk)
 
 
@@ -1931,15 +1943,14 @@ func get_unit_attack_stats(unit: Unit) -> Dictionary:
 		return {"attack": 0, "magic_attack": 0, "heal_amount": 0,
 			"attack_range": 0, "min_attack_range": 0, "attack_style": "standard"}
 
-	var quality_mult : float = QUALITY_MULT.get(s.weapon_quality, 1.0)
 	var stats = {
-		"attack": int(s.attack * quality_mult),
+		"attack": int(get_current_attack_base(unit)),
 		"attack_range": s.attack_range + unit.bonus_attack_range + get_burst_range_bonus(unit),
 		"min_attack_range": s.min_attack_range,
 		"attack_style": s.attack_style,
 	}
 	if s.magic_attack.get("ignore_defense", false):
-		stats["magic_attack"] = int(s.attack * quality_mult)
+		stats["magic_attack"] = int(get_current_attack_base(unit))
 	if not s.heal_effect.is_empty():
 		stats["heal_amount"] = s.heal_effect.get("base_heal", 0)
 	return stats

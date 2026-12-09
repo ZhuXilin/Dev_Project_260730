@@ -11,6 +11,9 @@ class_name MapLayoutNode
 ## 显示用的横向微调（像素）：仅当该节点连出/连入长斜线时由生成器计算，
 ## 场景与预览在 compute_layer_node_x 基础上叠加它，把长线两端的节点往中间聚拢。
 @export var display_offset_x: float = 0.0
+## 显示用的个体随机抖动（像素）：每个节点独立、按 seed 派生，打破机械对称。
+## 幅度远小于层内间距，不会造成连线交叉或节点重叠；起点/BOSS 不抖。
+@export var display_jitter: Vector2 = Vector2.ZERO
 
 @export var unlock_relics: Array[String] = []
 @export var unlock_units: Array[String] = []

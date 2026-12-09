@@ -96,7 +96,7 @@ func _get_cell_danger_score(cell: Vector2i, unit: Unit) -> int:
 		var min_range : int = enemy.get_effective_min_attack_range()
 		var dist = abs(cell.x - enemy.grid_cell.x) + abs(cell.y - enemy.grid_cell.y)
 		if dist >= min_range and dist <= max_range:
-			danger += int(enemy.unit_stats.attack * 8)
+			danger += int(CombatManager.get_current_attack_base(enemy) * 8.0)
 	return danger
 
 # ============================================================
@@ -121,8 +121,8 @@ func _get_heal_priority(u: Unit) -> float:
 	var priority := 1.0
 	var s = u.unit_stats
 	if s:
-		var qm : float = CombatManager.QUALITY_MULT.get(s.weapon_quality, 1.0)
-		priority += s.attack * qm * 0.08
+		# ★ v7.80：品质倍率已并入 modifier，直接用实时派生攻击。
+		priority += s.compute_attack() * 0.08
 	if u.get_weapon_type() == "staff":
 		priority += 1.5
 	if u.unit_stats.max_hp >= 40:

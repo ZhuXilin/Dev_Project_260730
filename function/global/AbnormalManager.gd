@@ -156,7 +156,7 @@ static func apply_from_attack(attacker: Unit, defender: Unit) -> void:
 		# legendary 灼热之刃：触发时立即跳一次易伤（即时小额伤害）
 		if t == TYPE_BURN and str(e.get("apply_quality", "common")) == "legendary" \
 				and defender.hit_points > 0:
-			var pop : int = maxi(1, int(float(attacker.unit_stats.attack) * 0.15))
+			var pop : int = maxi(1, int(CombatManager.get_current_attack_base(attacker) * 0.15))
 			SignalBus.request_damage_popup.emit(defender.global_position, pop, false, false, false)
 			if defender.apply_damage(pop):
 				CombatManager._on_kill(attacker, defender)
@@ -337,7 +337,7 @@ static func consume_on_attack(attacker: Unit, defender: Unit) -> int:
 		if t == TYPE_BURN or t == TYPE_FROST or t == TYPE_POISON:
 			var base_ratio : float = float(CONSUME_RATIO.get(t, 0.30)) + float(lvl) * CONSUME_LEVEL_STEP
 			var quality_bonus : float = float(consume_value) / 100.0
-			var atk : float = float(attacker.unit_stats.attack) + float(attacker.buff_attack_flat)
+			var atk : float = CombatManager.get_current_attack_base(attacker)
 			var dmg : int = maxi(1, int(atk * base_ratio * (1.0 + quality_bonus)))
 			# 用专用反应跳字（白色带机制名），暴击红字只留给真正的暴击。
 			var rx_label : String = "引爆" if t == TYPE_BURN else ("融化" if t == TYPE_FROST else "降解")

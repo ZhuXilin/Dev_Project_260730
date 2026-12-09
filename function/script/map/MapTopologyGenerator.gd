@@ -131,8 +131,13 @@ func generate_for_day(day: int, rule: MapTopologyDayRule, rng: RandomNumberGener
 	if rule.has_recipe():
 		_apply_recipe(day_layout, rule, rng, styles)
 
+	# ★ 房间锚点 + 同类不连续（参考杀戮尖塔：首层战斗 / 中段宝箱 / Boss前补给）
+	_apply_room_anchors(day_layout, counts, rng)
+
 	# ★ 长斜线修正：把连出/连入长边的节点往对端中点挪，缩短视觉连线。
 	_apply_display_offsets(day_layout, counts)
+	# ★ 个体随机抖动：每个节点独立错落，打破机械对称（参考杀戮尖塔的 placement randomness）。
+	_apply_display_jitter(day_layout, counts, rng)
 	return day_layout
 
 
@@ -213,18 +218,10 @@ static func _connect_sparse(
 			if not (parents_of[j] as Array[int]).has(i):
 				(parents_of[j] as Array[int]).append(i)
 
-	# 记录每个父的基础目标区间，供单调性检查
-	var min_dst: Array[int] = []
-	var max_dst: Array[int] = []
-	for i in range(cur_count):
-		min_dst.append(next_count)
-		max_dst.append(-1)
-	for j in range(next_count):
-		for p in (parents_of[j] as Array[int]):
-			min_dst[p] = mini(min_dst[p], j)
-			max_dst[p] = maxi(max_dst[p], j)
-
-	# C. 稀疏换道边。风险双线(3)主干更垂直，换道概率更低。
+	# C. 稀疏换道边。参考 guladam 的 _would_cross_existing_path：
+	#    不再用"基础目标区间"的静态上下界（过严），而是直接检查候选边是否与
+	#    【已分配的实际边】交叉——两条边 (i→d) 与 (p→j) 交叉 ⇔ (i<p 且 d>j) 或 (i>p 且 d<j)。
+	#    这样基础分配有重叠区间时也能灵活换道，且从数学上保证零交叉。
 	var extra_prob: float = 0.50
 	if pattern == 3:
 		extra_prob = 0.28
@@ -238,6 +235,8 @@ static func _connect_sparse(
 			continue
 		var base: int = _map_index(i, cur_count, next_count)
 		var candidates: Array[int] = []
+		# ★ 固定列网格下只允许相邻列换道（base±1）：跨整列会产生长斜线，
+		#   又会触发下面的"对齐父节点"补丁把节点拽离自己的列。相邻列 + 显式防交叉足够自然。
 		if base > 0:
 			candidates.append(base - 1)
 		if base < next_count - 1:
@@ -246,18 +245,12 @@ static func _connect_sparse(
 			var pick: int = rng.randi() % candidates.size()
 			var d: int = candidates[pick]
 			candidates.remove_at(pick)
-			# 单调性：前面的父最大目标 ≤ d ≤ 后面的父最小目标
-			var lo: int = 0
-			for k in range(i):
-				lo = maxi(lo, max_dst[k])
-			var hi: int = next_count - 1
-			for k in range(i + 1, cur_count):
-				hi = mini(hi, min_dst[k])
-			if d >= lo and d <= hi and d != min_dst[i] and d != max_dst[i]:
-				(parents_of[d] as Array[int]).append(i)
-				min_dst[i] = mini(min_dst[i], d)
-				max_dst[i] = maxi(max_dst[i], d)
-				break
+			if (parents_of[d] as Array[int]).has(i):
+				continue
+			if _would_cross_edge(parents_of, i, d):
+				continue
+			(parents_of[d] as Array[int]).append(i)
+			break
 
 	# 写入 connects_to
 	for j in range(next_count):
@@ -276,22 +269,27 @@ static func _map_index(index: int, from_count: int, to_count: int) -> int:
 	return clampi(int(round(float(index) / float(from_count - 1) * float(to_count - 1))), 0, to_count - 1)
 
 
+## 显式防交叉检查（参考 guladam 的 _would_cross_existing_path）：
+## parents_of[子列] = 父列数组。候选边 (parent_col → child_col) 若与任意已分配边
+## (p → j) 满足 (parent_col < p 且 child_col > j) 或 (parent_col > p 且 child_col < j) 则交叉。
+static func _would_cross_edge(parents_of: Array[Array], parent_col: int, child_col: int) -> bool:
+	for j in range(parents_of.size()):
+		for p in (parents_of[j] as Array[int]):
+			if p == parent_col and j == child_col:
+				continue
+			if (parent_col < p and child_col > j) or (parent_col > p and child_col < j):
+				return true
+	return false
+
+
 # ============================================================
-#  1b. 长斜线视觉修正
+#  1b. 显示位置修正（连线平衡 + 防重叠）
 # ============================================================
 
-## 层内归一化横向位置 t（-1..1），与 MapConst.compute_layer_node_x 的 t 定义一致。
-static func _norm_t(index: int, count: int) -> float:
-	if count <= 1:
-		return 0.0
-	return float(index) / float(count - 1) * 2.0 - 1.0
-
-
-## 检测长斜线并给节点加 display_offset_x：
-##   对每个下层父节点，取它所有连入上层子节点中 t 偏离自己最远的那个；
-##   若 |Δt| ≥ LONG_T（跨半层以上），说明这条线太长 → 把父节点往"最远子节点"方向挪，
-##   挪到缩短长线的位置（最多吸附到子节点 t）。只对触发的节点偏移，其余保持对称。
-##   ★ 用归一化 t 而非像素，局内 canvas 与编辑器预览共用同一结果。
+## v7.73 起所有层共用固定三列（左/中/右），起点与中列天然同 x，边缘节点天然贯穿全图。
+## ★ v7.74 连线平衡：某父连向的下层子节点横向跨度 ≥ 1.5 个列距（一长一短）时，
+##   把该父横移到左右子节点的中点，让两条下行线长度接近相等（其余节点保持固定列）。
+##   居中后做同层防重叠（最小间距）避免撞在一起。局内与编辑器预览共用同一 base_x 公式。
 static func _apply_display_offsets(day_layout: MapLayoutDay, counts: Array[int]) -> void:
 	var nodes: Array[MapLayoutNode] = day_layout.nodes
 	if counts.size() < 2:
@@ -302,18 +300,11 @@ static func _apply_display_offsets(day_layout: MapLayoutDay, counts: Array[int])
 		offsets.append(acc)
 		acc += c
 
-	# 层节点的行内序号 → 归一化 t
-	var t_of: Array[float] = []
-	t_of.resize(nodes.size())
-	for i in range(nodes.size()):
-		var layer: int = nodes[i].layer
-		var idx: int = i - offsets[layer]
-		t_of[i] = _norm_t(idx, counts[layer])
-
-	# ★ 阈值取 1.9：只有「跨整个层宽」的边才算长斜线。
-	#   2节点层 col0↔col1 的 Δt=2.0（要挪）；3节点层相邻身位 Δt=1.0（正常菱形，不动）。
-	const LONG_T: float = 1.9   # 只抓「跨整个层宽」的边：2节点层 col0↔col1 的 Δt=2.0；3节点层相邻身位 Δt=1.0 不动
-	const MIN_GAP: float = 24.0 * 1.5
+	# 防重叠间距 = 节点宽 + 抖动幅度×2 = 24 + 12×2 = 48px，正好等于固定列间距：
+	# 这样固定列不会被推开，而居中后的节点拉开 48px，叠加 ±12px 抖动后仍 ≥ 节点宽、不重叠。
+	const MIN_GAP: float = MapConst.MAP_NODE_SIZE.x + 24.0
+	# 三列相邻列距（48px），运行时算（函数调用不能做 const）
+	var long_span: float = MapConst.compute_layer_node_x(1, 3, CANVAS_W_BASE, MapConst.MAP_NODE_SIZE.x) - MapConst.compute_layer_node_x(0, 3, CANVAS_W_BASE, MapConst.MAP_NODE_SIZE.x)
 
 	# 每层自己的 base_x（与 MapConst.compute_layer_node_x 同公式），用于间距/边界检查
 	var base_x_of: Array[float] = []
@@ -322,42 +313,31 @@ static func _apply_display_offsets(day_layout: MapLayoutDay, counts: Array[int])
 		var count: int = counts[nodes[i].layer]
 		base_x_of[i] = _layer_base_x(i - offsets[nodes[i].layer], count)
 
-	# 反向索引：每个节点的父节点（下层连向它的那个节点）
-	var parent_of: Array[int] = []
-	parent_of.resize(nodes.size())
-	for i in range(nodes.size()):
-		parent_of[i] = -1
-	for i in range(nodes.size()):
-		for target in nodes[i].connects_to:
-			if target >= 0 and target < nodes.size() and parent_of[target] == -1:
-				parent_of[target] = i
-
-	# 按层从低到高处理：父节点的偏移先算好，子节点才能对齐到父节点的最终 x
+	# ★ 连线平衡（v7.74）：若某父节点连向的下层子节点横向跨度 ≥ 两列（一长一短），
+	#   把它横移到左右子节点的水平中点，让两条下行线长度接近相等。
+	#   例：3节点层右列父(x=208)连向 2节点层左(x=112)+右(x=208) → 中点 160，父移到中列。
+	#   其余节点保持固定列不动，兼顾"边缘对齐"与"连线平衡"。
 	for layer in range(1, counts.size() - 1):
 		for i in range(offsets[layer], offsets[layer] + counts[layer]):
 			var node: MapLayoutNode = nodes[i]
 			if node.connects_to.is_empty():
 				continue
-			var min_child_t: float = 2.0
-			var max_child_t: float = -2.0
-			for target in node.connects_to:
-				if target < 0 or target >= nodes.size():
+			var min_cx: float = 1e9
+			var max_cx: float = -1e9
+			for t in node.connects_to:
+				if t < 0 or t >= nodes.size():
 					continue
-				min_child_t = minf(min_child_t, t_of[target])
-				max_child_t = maxf(max_child_t, t_of[target])
-			var span: float = max_child_t - min_child_t
-			# 只在「连向横跨整层的两个节点」这种长斜线情况下挪
-			if span < LONG_T:
+				var child_layer: int = nodes[t].layer
+				var _d: int = t - offsets[child_layer]
+				var cx: float = base_x_of[t]
+				min_cx = minf(min_cx, cx)
+				max_cx = maxf(max_cx, cx)
+			if max_cx - min_cx < long_span * 1.5:
 				continue
-			var parent: int = parent_of[i]
-			if parent < 0:
-				continue
-			# ★ 对齐到父节点的最终 x（不是子节点中点）：让纵向主链成一条直线，
-			#   起点 → 中间战斗节点对齐，即使上层两节点不对称也正确。
-			var parent_x: float = base_x_of[parent] + nodes[parent].display_offset_x
-			node.display_offset_x = parent_x - base_x_of[i]
+			var mid_x: float = (min_cx + max_cx) * 0.5
+			node.display_offset_x = mid_x - base_x_of[i]
 
-	# ★ 同层防重叠：按最终 x 排序，左推右收保证间距 ≥ MIN_GAP，且不越界。
+	# ★ 同层防重叠：居中后同层可能有节点被拉到同一列，左推右收保证间距 ≥ MIN_GAP。
 	for layer in range(counts.size()):
 		var items: Array = []
 		for i in range(nodes.size()):
@@ -380,6 +360,24 @@ static func _apply_display_offsets(day_layout: MapLayoutDay, counts: Array[int])
 				items[k][0] = float(items[k][0]) - push
 
 
+## ★ 个体随机抖动（参考杀戮尖塔每个房间的 placement randomness）：
+##   中间层每个节点独立在基准位置上小幅错落，打破"整列对齐"的机械感。
+##   幅度远小于层内间距(96px)与层高(≥40px)，所以不会重叠、不会出界；
+##   起点层与 BOSS 层不抖，保持入口/终点的端正。按主 rng 派生 → 同 seed 完全复现。
+static func _apply_display_jitter(day_layout: MapLayoutDay, counts: Array[int], rng: RandomNumberGenerator) -> void:
+	var nodes: Array[MapLayoutNode] = day_layout.nodes
+	const JITTER_X: float = 12.0
+	const JITTER_Y: float = 4.0
+	for i in range(nodes.size()):
+		var layer: int = nodes[i].layer
+		if layer <= 0 or layer >= counts.size() - 1:
+			continue  # 起点 / BOSS 不抖
+		nodes[i].display_jitter = Vector2(
+			(rng.randf() * 2.0 - 1.0) * JITTER_X,
+			(rng.randf() * 2.0 - 1.0) * JITTER_Y
+		)
+
+
 ## 某层节点的基准 x（与 MapConst.compute_layer_node_x 完全同公式）
 static func _layer_base_x(index: int, count: int) -> float:
 	if count <= 1:
@@ -389,12 +387,14 @@ static func _layer_base_x(index: int, count: int) -> float:
 
 const CANVAS_W_BASE: float = 320.0
 
-## 某层的半宽（与 MapConst.compute_layer_node_x 的 half 同公式）
+## 某层的半宽（与 MapConst.compute_layer_node_x 的 half 同公式，共用同一 spread 常量）
 static func _layer_half(count: int) -> float:
 	if count <= 1:
 		return 0.0
-	var spread_ratio: float = 0.30 if count == 2 else (0.62 if count == 3 else 0.84)
-	return minf(CANVAS_W_BASE * spread_ratio * 0.5, CANVAS_W_BASE * 0.5 - 24.0 * 2.0)
+	return minf(
+		CANVAS_W_BASE * MapConst.MAP_LAYER_SPREAD_RATIO * 0.5,
+		CANVAS_W_BASE * 0.5 - MapConst.MAP_NODE_SIZE.x * 2.0
+	)
 
 
 # ============================================================
@@ -639,3 +639,194 @@ static func _apply_recipe(
 		var ln: MapLayoutNode = nodes[middle_indices[k]]
 		ln.node_type = assigned[k] as MapNode.NodeType
 		ln.random_pool = []
+
+
+# ============================================================
+#  4. 房间锚点 + 同类不连续（参考杀戮尖塔的楼层锚点规则）
+# ============================================================
+
+## 三类"不宜连续出现"的类型组：补给（魂栈/英灵殿）、宝箱、精英。
+## 问号不相邻由 MapGenerator._resolve_adjacent_questions 处理，这里不重复。
+static func _type_group(t: int) -> int:
+	if t == MapNode.NodeType.FORGE or t == MapNode.NodeType.CHAPEL:
+		return 1
+	if t == MapNode.NodeType.TREASURE:
+		return 2
+	if t == MapNode.NodeType.ELITE:
+		return 3
+	return 0
+
+
+## 楼层锚点（StS 口径）：
+##   - 首层（第一个中间层）全普通：新手保护，开局不许撞精英/补给；
+##   - 中段某层必有一个宝箱：确保当天有免费收益；
+##   - Boss 前一层必有一个补给（魂栈/英灵殿）：大战前能整备。
+## 通过"与同层其它节点交换类型"实现，尽量保持配方总数不变。
+static func _apply_room_anchors(day_layout: MapLayoutDay, counts: Array[int], rng: RandomNumberGenerator) -> void:
+	var nodes: Array[MapLayoutNode] = day_layout.nodes
+	if counts.size() < 3:
+		return  # 两层短图（Day3）没有中间层
+	var last_mid: int = counts.size() - 2
+	var offsets: Array[int] = []
+	var acc: int = 0
+	for c in counts:
+		offsets.append(acc)
+		acc += c
+
+	# 中间层节点索引（按层分组）
+	var by_layer: Dictionary = {}
+	for i in range(nodes.size()):
+		var layer: int = nodes[i].layer
+		if layer < 1 or layer > last_mid or nodes[i].node_type == MapNode.NodeType.BOSS:
+			continue
+		if not by_layer.has(layer):
+			by_layer[layer] = [] as Array[int]
+		(by_layer[layer] as Array[int]).append(i)
+	if by_layer.is_empty():
+		return
+
+	# --- 锚点1：首层全普通 ---
+	if by_layer.has(1):
+		for idx in (by_layer[1] as Array[int]):
+			if int(nodes[idx].node_type) != MapNode.NodeType.NORMAL:
+				_swap_type_with_layer(nodes, by_layer, 1, idx, [MapNode.NodeType.NORMAL], rng)
+
+	# --- 锚点2：中段必有一个宝箱 ---
+	# 记录已锁定的锚点槽位：后续锚点的 donor 不能动它们（避免 Boss 前层与中段重合时互相抢）。
+	var locked: Array[int] = []
+	var mid_layer: int = floori(float(1 + last_mid) / 2.0)
+	if mid_layer <= 1 and last_mid > 1:
+		mid_layer = 2
+	if by_layer.has(mid_layer):
+		var treasure_slot: int = -1
+		for idx in (by_layer[mid_layer] as Array[int]):
+			if int(nodes[idx].node_type) == MapNode.NodeType.TREASURE:
+				treasure_slot = idx
+				break
+		if treasure_slot < 0:
+			var slots: Array[int] = by_layer[mid_layer] as Array[int]
+			treasure_slot = slots[rng.randi() % slots.size()]
+			_swap_type_with_layer(nodes, by_layer, mid_layer, treasure_slot, [MapNode.NodeType.TREASURE], rng, locked)
+		if treasure_slot >= 0:
+			locked.append(treasure_slot)
+
+	# --- 锚点3：Boss 前一层必有一个补给 ---
+	if by_layer.has(last_mid):
+		var has_supply: bool = false
+		for idx in (by_layer[last_mid] as Array[int]):
+			if int(nodes[idx].node_type) == MapNode.NodeType.FORGE or int(nodes[idx].node_type) == MapNode.NodeType.CHAPEL:
+				has_supply = true
+				break
+		if not has_supply:
+			var slots: Array[int] = by_layer[last_mid] as Array[int]
+			# 优先挑一个未被锁定的槽位（中段=Boss前时，别把宝箱换走）
+			var free_slots: Array[int] = []
+			for s in slots:
+				if not locked.has(s):
+					free_slots.append(s)
+			if free_slots.is_empty():
+				free_slots = slots
+			var pick: int = free_slots[rng.randi() % free_slots.size()]
+			_swap_type_with_layer(nodes, by_layer, last_mid, pick, [MapNode.NodeType.FORGE, MapNode.NodeType.CHAPEL], rng, locked)
+
+	# --- 同类不连续：同一条路径上父子层不能是同类组 ---
+	_apply_no_consecutive_types(nodes, counts, by_layer, rng)
+
+
+## 把 target 节点的类型换成 wanted 之一：优先从其它层找同类型节点交换（保总数），
+## 找不到就直接改（锚点优先于配方数量）。
+static func _swap_type_with_layer(
+	nodes: Array[MapLayoutNode],
+	by_layer: Dictionary,
+	target_layer: int,
+	target: int,
+	wanted: Array[int],
+	rng: RandomNumberGenerator,
+	locked: Array[int] = []
+) -> void:
+	var old: int = int(nodes[target].node_type)
+	var donors: Array[int] = []
+	for layer_key in by_layer.keys():
+		if int(layer_key) == target_layer:
+			continue
+		for idx in (by_layer[layer_key] as Array[int]):
+			if locked.has(idx):
+				continue
+			for w in wanted:
+				if int(nodes[idx].node_type) == int(w):
+					donors.append(idx)
+					break
+	if donors.is_empty():
+		nodes[target].node_type = wanted[rng.randi() % wanted.size()] as MapNode.NodeType
+		nodes[target].random_pool = []
+		return
+	var donor: int = donors[rng.randi() % donors.size()]
+	nodes[target].node_type = nodes[donor].node_type
+	nodes[donor].node_type = old as MapNode.NodeType
+	nodes[target].random_pool = []
+	nodes[donor].random_pool = []
+
+
+## 同类不连续（StS 的 _room_has_parent_of_type）：
+## 若某节点的类型组与任一父节点相同，就跟同层节点交换类型；
+## 换不成（全层同类）才降级为 NORMAL。检查按层从低到高，父先定型。
+static func _apply_no_consecutive_types(
+	nodes: Array[MapLayoutNode],
+	_counts: Array[int],
+	by_layer: Dictionary,
+	rng: RandomNumberGenerator
+) -> void:
+	# 父索引：parent_of[子节点] = [父节点索引...]
+	var parent_of: Dictionary = {}
+	for i in range(nodes.size()):
+		for t in nodes[i].connects_to:
+			if t < 0 or t >= nodes.size():
+				continue
+			if not parent_of.has(t):
+				parent_of[t] = [] as Array[int]
+			(parent_of[t] as Array[int]).append(i)
+
+	var layer_keys: Array = by_layer.keys()
+	layer_keys.sort()
+	for lk in layer_keys:
+		var slots: Array[int] = by_layer[lk] as Array[int]
+		for idx in slots:
+			var grp: int = _type_group(int(nodes[idx].node_type))
+			if grp == 0:
+				continue
+			var parents: Array[int] = parent_of.get(idx, []) as Array[int]
+			var conflict: bool = _has_group_conflict(nodes, parents, grp)
+			if not conflict:
+				continue
+			# 找同层一个"换过来不冲突"的节点交换
+			var swapped: bool = false
+			var candidates: Array[int] = slots.duplicate()
+			for i in range(candidates.size() - 1, 0, -1):
+				var j: int = rng.randi() % (i + 1)
+				var tmp: int = candidates[i]
+				candidates[i] = candidates[j]
+				candidates[j] = tmp
+			for other in candidates:
+				if int(other) == int(idx):
+					continue
+				if _type_group(int(nodes[other].node_type)) == grp:
+					continue
+				# 交换后检查 other 与它的父是否冲突
+				var other_parents: Array[int] = parent_of.get(int(other), []) as Array[int]
+				if _has_group_conflict(nodes, other_parents, grp):
+					continue
+				var t: int = int(nodes[idx].node_type)
+				nodes[idx].node_type = nodes[other].node_type
+				nodes[other].node_type = t as MapNode.NodeType
+				swapped = true
+				break
+			if not swapped:
+				nodes[idx].node_type = MapNode.NodeType.NORMAL
+				nodes[idx].random_pool = []
+
+
+static func _has_group_conflict(nodes: Array[MapLayoutNode], parents: Array[int], grp: int) -> bool:
+	for p in parents:
+		if p >= 0 and p < nodes.size() and _type_group(int(nodes[p].node_type)) == grp:
+			return true
+	return false

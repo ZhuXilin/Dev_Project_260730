@@ -424,7 +424,7 @@ func _push_selected(dir: Vector2i) -> void:
 	_hint_label.text = "击退中…"
 	# ★ 测试台模拟一次主伤害（取攻击者攻击力），三分支位置后果按其 50% 结算
 	# 注意 attack 是 float，三元两支必须同类型，否则 INCOMPATIBLE_TERNARY
-	var sim_main_damage: int = int(attacker.unit_stats.attack) if attacker.unit_stats != null else 0
+	var sim_main_damage: int = int(CombatManager.get_current_attack_base(attacker)) if attacker != null and attacker.unit_stats != null else 0
 	# 表现层：先算落点并播位移动画，再把同一落点交给 push 只做逻辑结算
 	var kb_info: Dictionary = GridPushManager.resolve(attacker, _selected, _push_cells, dir)
 	GridPushManager.play_travel(_selected, dir, kb_info)
@@ -491,7 +491,7 @@ func _detonate_burn() -> void:
 	if n <= 0:
 		_hint_label.text = "无灼烧可引爆"
 		return
-	var dmg: int = maxi(1, int(_selected.unit_stats.attack * AbnormalManager.CONSUME_RATIO[AbnormalManager.TYPE_BURN]))
+	var dmg: int = maxi(1, int(CombatManager.get_current_attack_base(_selected) * AbnormalManager.CONSUME_RATIO[AbnormalManager.TYPE_BURN]))
 	AbnormalManager.clear_type(_selected, AbnormalManager.TYPE_BURN)
 	_selected.apply_damage(dmg)
 	_after_action("引爆（剩 %d 回合） → %d 伤害" % [n, dmg])

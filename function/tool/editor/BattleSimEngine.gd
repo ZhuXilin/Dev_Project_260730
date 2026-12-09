@@ -1,7 +1,7 @@
 class_name BattleSimEngine
 extends RefCounted
 
-const QUALITY_MULT : Dictionary = {"common":1.0,"rare":1.25,"epic":1.5,"legendary":1.8}
+## ★ v7.80：QUALITY_MULT 删除，原品质倍率已并入 unit_data.json 的 modifier。
 # ★ v7.17：裸暴击常量(CRIT_QUALITY_BONUS/CRIT_BASE_CHANCE/CRIT_PER_DEXTERITY)已删——暴击只来自 crit天赋/必暴技能。
 const CRIT_DAMAGE_MULT : float = 1.5
 # ★ v6.76：与 combat_config.json 对齐（减伤上限 / 保底比例），模拟器与实战同一口径
@@ -490,10 +490,9 @@ func _calc_penetration(atk : UnitData, is_magic : bool) -> float:
 
 
 func _calc_total_attack(atk : UnitData) -> float:
-	# ★ v7.68：与 CombatManager.calculate_damage 对齐。
+	# ★ v7.80：与 CombatManager.get_current_attack_base 对齐；品质倍率已并入 modifier。
 	#   attack 已是 compute_attack() 快照，不能再按 modifier 二次加成，否则属性被双算。
-	var qm : float = QUALITY_MULT.get(atk.weapon_quality, 1.0)
-	var total : float = atk.compute_attack() * qm
+	var total : float = atk.compute_attack()
 	# 词条裸加攻击与正式战斗一致
 	for slot in atk.armor_slots:
 		if slot:

@@ -1714,21 +1714,27 @@ func _draw_preview(data: MapLevelData, day: int) -> void:
 			px += n.display_offset_x
 			var py: float = MapConst.compute_layer_node_y(
 				n.layer, max_layer, top_offset, layer_height)
-			pos_map[n] = Vector2(px, py)
+			# ★ 个体随机抖动：与局内同源，保证预览和实机一致
+			pos_map[n] = Vector2(px, py) + n.display_jitter
 
 	for n in data.nodes:
 		var from_pos: Vector2 = pos_map.get(n, n.position)
 		for conn in n.connected_nodes:
 			var to_pos: Vector2 = pos_map.get(conn, conn.position)
-			var line := Line2D.new()
-			line.width = MapConst.MAP_LINE_WIDTH
-			line.default_color = MapConst.MAP_LINE_COLOR
-			line.joint_mode = Line2D.LINE_JOINT_ROUND
-			line.begin_cap_mode = Line2D.LINE_CAP_ROUND
-			line.end_cap_mode = Line2D.LINE_CAP_ROUND
-			line.add_point(from_pos)
-			line.add_point(to_pos)
-			_preview_line_layer.add_child(line)
+			# 端点内缩到节点边缘，虚线不插进图标
+			var dir: Vector2 = (to_pos - from_pos).normalized()
+			var gap: float = MapConst.MAP_NODE_SIZE.x * 0.5 + 2.0
+			var start: Vector2 = from_pos + dir * gap
+			var end: Vector2 = to_pos - dir * gap
+			if start.distance_to(end) > 1.0:
+				# ★ 与局内同源的柔和虚线曲线（自绘节点）。预览全是未经过节点 → 统一白色
+				var line := MapDashedLine.new()
+				line.setup(start, end, MapConst.MAP_LINE_COLOR, MapConst.MAP_LINE_WIDTH)
+				line.dash_on = MapConst.MAP_LINE_DASH_ON
+				line.dash_off = MapConst.MAP_LINE_DASH_OFF
+				# ★ 与局内同源：弧度按水平位置左右对称外凸
+				line.curve = MapConst.compute_line_curve(start, end, canvas_width - 80.0)
+				_preview_line_layer.add_child(line)
 
 	for n in data.nodes:
 		n.is_available = true

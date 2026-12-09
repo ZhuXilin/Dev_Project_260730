@@ -65,7 +65,7 @@ func build_params(container: VBoxContainer, on_ready: Callable):
 	container.add_child(party_row)
 
 	# 说明
-	var hint_text : String = "启动后清空快照并重新生成地图，可反复刷问号节点。\n"
+	var hint_text : String = "每次启动重掷 run_seed + 清快照，节点链路全新随机（可反复刷）。\n"
 	hint_text += "进入后按 1 键可再次调出本面板换天数。"
 	var hint := _make_label(hint_text, 6)
 	hint.modulate = Color(0.75, 0.75, 0.75)
@@ -153,5 +153,8 @@ func launch():
 	Globals.reset_all_game_state()
 
 	randomize()
-	print("[MapSceneTestPlugin] 进入第 %d 天地图节点链路（清快照重生成）" % _day)
+	# ★ 关键：重掷 run_seed。地图由 GameState.run_seed 经 MapSeedProvider 派生 day seed，
+	#   只在 start_new_cycle() 里重掷——GM 直切场景不走新局流程，不清它每次都是同一张图。
+	GameState.run_seed = (int(Time.get_unix_time_from_system()) ^ (randi() & 0x7FFFFFFF)) & 0x7FFFFFFF
+	print("[MapSceneTestPlugin] 进入第 %d 天地图（新 run_seed=%d，清快照重生成）" % [_day, GameState.run_seed])
 	_change_scene(Config.PATHS.MAP_SCENE)
