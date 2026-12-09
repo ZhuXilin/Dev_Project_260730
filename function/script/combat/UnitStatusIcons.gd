@@ -13,7 +13,9 @@ extends Node2D
 const ICON_SIZE : float = 6.0          # 每图标边长（与 status_soulfire_icon 一致 6×6）
 const ICON_GAP : float = 1.0           # 图标间距
 const ICON_TOP : float = 3.0           # 图标纵向偏移
-const ICON_RIGHT_ANCHOR : float = 3.0  # 最右侧图标（魂火）的左边缘 x
+## 图标组中心的局部 x：配合 Unit.tscn 里 AbnormalIcons.position.x = -6，
+## 组中心落在全局 x=0，即单位图片的中线（竖向居中）。
+const ICON_GROUP_CENTER_X : float = 6.0
 const NUMBER_OFFSET_X : float = 6.0    # 倒数相对魂火图标左边缘的 x 偏移
 
 # ---- 配置驱动（v7.62）----
@@ -222,10 +224,14 @@ func refresh(unit: Node2D, global_visible: bool = true) -> void:
 			visible_ids.append(id)
 	# 按 order 从小到大排（魂火 order=99 恒最右）
 	visible_ids.sort_custom(func(a, b): return int(ICON_SPECS[a].get("order", 0)) < int(ICON_SPECS[b].get("order", 0)))
-	for i in range(visible_ids.size()):
+	# ★ 整体按当前可见图标数量居中：整组中心固定在 ICON_GROUP_CENTER_X（对齐单位中线），
+	#   左右各按半个组宽展开，不再让状态图标一律堆在魂火闪电左侧。
+	var cnt : int = visible_ids.size()
+	var group_w : float = float(cnt) * ICON_SIZE + float(maxi(0, cnt - 1)) * ICON_GAP
+	var start_x : float = ICON_GROUP_CENTER_X - group_w * 0.5
+	for i in range(cnt):
 		var node : TextureRect = _nodes[visible_ids[i]] as TextureRect
-		# 从右往左：最右为 ICON_RIGHT_ANCHOR，往左每个 - (ICON_SIZE + GAP)
-		var x : float = ICON_RIGHT_ANCHOR - float(visible_ids.size() - 1 - i) * (ICON_SIZE + ICON_GAP)
+		var x : float = start_x + float(i) * (ICON_SIZE + ICON_GAP)
 		node.position = Vector2(x, ICON_TOP)
 
 	# ★ v7.49：不再显示魂火倒数数字（未就绪时连闪电一起隐藏）
