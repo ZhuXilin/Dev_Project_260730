@@ -317,6 +317,26 @@ func on_map_victory_continue() -> void:
 	print("current_node_key: ", GameState.current_node_key)
 	print("current_node_type: ", _bf.current_node_type)
 
+	# ★ 胜利后进入结算 / 防具 roll 前，确保本场战死单位已复活（v7.49 语义的最终兜底）。
+	#   正常路径在 on_request_show_victory 的 sync_units_from_battlefield 里已复活；
+	#   但某些边界（如 sync 时该单位恰好不在 player_units、或 is_dead 被战场层二次写入）
+	#   会让 GameState.party 残留 is_dead=true → roll 界面 avatar 置灰、看起来仍是死亡。
+	#   这里做幂等补齐：只改 is_dead / hit_points，不再回收装备（sync 已回收过，避免重复落袋）。
+	var revived: int = 0
+	for ud in GameState.party:
+		if ud == null or not ud.is_dead:
+			continue
+		# 只复活"本场参战且开战存活"的单位；开战即阵亡 / 献祭单位保持死亡（英灵殿职责）
+		var start_hp: int = int(_battle_start_hp.get(ud.unit_name, 0))
+		if start_hp <= 0:
+			continue
+		ud.is_dead = false
+		ud.hit_points = ud.max_hp
+		revived += 1
+	if revived > 0:
+		print("[VictoryHandler] roll 前兜底复活 %d 名战死单位" % revived)
+		SaveManager.auto_save()
+
 	# ★ v7.48：胜利确认后立刻把当前节点标记为已完成并落盘。
 	#   下方结算界面 / 防具抽取 / 遗物三选一 / 英灵殿里都有 auto_save，
 	#   若等到本函数末尾才标记 visited，中途关游戏会存下"节点未完成"的档，

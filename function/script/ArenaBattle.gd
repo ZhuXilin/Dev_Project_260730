@@ -334,11 +334,8 @@ func _do_attack(attacker: UnitData, defender: UnitData):
 
 	var damage = _calc_damage(attacker, defender)
 
-	# ★ v5.10 对齐正式战场：重击倍率。竞技场无 charge 叠层，用普通 damage_multiplier；
-	# 与主动技能倍率取 max（不叠加），与 CombatManager 第 438 行口径一致。
-	var heavy_mult : float = 1.0
-	if not attacker.heavy_attack.is_empty():
-		heavy_mult = float(attacker.heavy_attack.get("damage_multiplier", 1.0))
+	# ★ v7.85：删除重击倍率残留——正式战场早已零引用 heavy_attack.damage_multiplier
+	#   （斧手蓄力走 charge_multiplier 路径），竞技场不应再乘 ×1.2。
 
 	# ---- 主动技能 ----
 	var ready_skills : Array = TalentManager.get_ready_active_skills(attacker)
@@ -356,7 +353,7 @@ func _do_attack(attacker: UnitData, defender: UnitData):
 			var multi_atk : int = int(ep.get("multi_attack", 1))
 			if multi_atk > 1:
 				skill_mult *= float(multi_atk)
-			damage = int(damage * maxf(skill_mult, heavy_mult))
+			damage = int(damage * skill_mult)
 			if bool(ep.get("force_crit", false)):
 				force_crit_skill = true
 				print("[Arena] 主动技能 %s 触发：强制暴击" % skill_data.display_name)
@@ -369,9 +366,6 @@ func _do_attack(attacker: UnitData, defender: UnitData):
 				_player_soul = maxi(0, _player_soul - soul_cost)
 			else:
 				_enemy_soul = maxi(0, _enemy_soul - soul_cost)
-
-	if not has_active_skill and heavy_mult > 1.0:
-		damage = int(damage * heavy_mult)
 
 	# ---- 狂热 ----
 	var target_key = defender.unit_name
@@ -748,9 +742,12 @@ func _total_affix(data: UnitData, affix_type: String) -> float:
 	return BuildManager.get_scaled_affix_total(data, affix_type) / 100.0
 
 
-## ★ v7.17：暴击率只来自装备词条 crit_chance——裸暴击(基础5%+敏捷+品质)已移除，与正式战场统一。
+## ★ v7.85：对齐正式战场暴击率——词条 crit_chance + 斩杀被动 pass_execute(+25%)。
+##   裸暴击(基础5%+敏捷+品质)已移除。
 func _roll_crit(attacker: UnitData) -> bool:
 	var chance : float = _total_affix(attacker, "crit_chance")
+	if TalentManager.has_passive(attacker, "pass_execute"):
+		chance += float(TalentManager.get_passive_params(attacker, "pass_execute").get("crit_chance", 0.25))
 	return randf() < chance
 
 

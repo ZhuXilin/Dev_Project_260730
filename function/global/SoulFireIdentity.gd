@@ -55,7 +55,7 @@ static func get_advanced_override(advanced_class: String) -> Dictionary:
 	return d as Dictionary if d is Dictionary else {}
 
 
-## 合成单位最终身份：基础 + 转职覆盖（burst_label/hud_icon/name 等被覆盖）
+## 合成单位最终身份：基础 + 转职覆盖（burst_trait/name/zoc 等被覆盖）
 static func resolve(unit_name: String, advanced_class: String = "") -> Dictionary:
 	var base: Dictionary = get_unit_identity(unit_name).duplicate(true)
 	var ov: Dictionary = get_advanced_override(advanced_class)

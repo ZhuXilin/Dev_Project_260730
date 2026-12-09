@@ -9,11 +9,13 @@ enum TerrainType {
 	IMPASSABLE_ALL   # 新增：完全阻挡，任何单位不可通行
 }
 
+## ★ v7.81：地形减伤整体下调——建筑 25%/15%→15%/10%、森林 10%→5%、山 20%→10%。
+##   原数值让站建筑的物理单位直接砍 1/4 伤害，低攻单位（龙裔）击杀下数翻倍，节奏过慢。
 const TERRAIN_DATA = {
 	TerrainType.PLAIN:    { "move_cost": 1, "physical_reduction": 0.00, "magic_reduction": 0.00, "passable": true },
-	TerrainType.FOREST:   { "move_cost": 2, "physical_reduction": 0.10, "magic_reduction": 0.00, "passable": true },
-	TerrainType.MOUNTAIN: { "move_cost": 3, "physical_reduction": 0.20, "magic_reduction": 0.00, "passable": false },
-	TerrainType.BUILDING: { "move_cost": 1, "physical_reduction": 0.25, "magic_reduction": 0.15, "passable": true },
+	TerrainType.FOREST:   { "move_cost": 2, "physical_reduction": 0.05, "magic_reduction": 0.00, "passable": true },
+	TerrainType.MOUNTAIN: { "move_cost": 3, "physical_reduction": 0.10, "magic_reduction": 0.00, "passable": false },
+	TerrainType.BUILDING: { "move_cost": 1, "physical_reduction": 0.15, "magic_reduction": 0.10, "passable": true },
 	TerrainType.IMPASSABLE:{ "move_cost": 0, "physical_reduction": 0.00, "magic_reduction": 0.00, "passable": false },
 	TerrainType.IMPASSABLE_ALL:{ "move_cost": 0, "physical_reduction": 0.00, "magic_reduction": 0.00, "passable": false }
 }

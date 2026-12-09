@@ -8,7 +8,8 @@ var CRIT_DAMAGE_MULT : float = 1.5
 var CRIT_DAMAGE_CAP : float = 2.0
 var REDUCTION_CAP : float = 0.75
 var MIN_DAMAGE_FLOOR : float = 0.10
-var FOLLOW_UP_DEX_GAP : int = 4
+# ★ v7.84：追击阈值 4→2，配合 v7.84 敏捷梯队（玩家 2~10 / Boss 4~12）让高敏普遍追击低敏。
+var FOLLOW_UP_DEX_GAP : int = 2
 # ★ v7.11：FOLLOW_UP_DAMAGE_MULT(0.6) 已废弃——追加攻击伤害完全等同主攻击，不打折。
 
 ## ★ v7.16：技能范围格工具——十字5格 / 九宫格9格 / 直线3格（含目标格）。
@@ -397,12 +398,14 @@ func _roll_crit(attacker: Unit) -> bool:
 		chance += float(TalentManager.get_passive_params(attacker, "pass_execute").get("crit_chance", 0.25))
 	return randf() < chance
 
+
 func _can_follow_up(attacker: Unit, defender: Unit) -> bool:
 	if attacker == null or defender == null: return false
-	if defender.hit_points <= 0: return false
+	if not _is_alive(defender): return false
 	var atk_dex : int = attacker.unit_stats.get_effective_attr("dexterity")
 	var def_dex : int = defender.unit_stats.get_effective_attr("dexterity")
 	return atk_dex >= def_dex + FOLLOW_UP_DEX_GAP
+
 
 func _get_active_skill_cost(sdata) -> int:
 	if sdata == null: return SoulFireManager.COST_SKILL_MIN
@@ -739,7 +742,7 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 	# ★ v7.12：技能与普攻的次数口径分离——
 	#   · 魂火技能（has_skill）：默认单次释放，不吃敏捷追击/double_attack/爆发加成；
 	#     只有技能 effect_params.multi_hits 显式配置才追加（特殊多次释放技能）。
-	#   · 普攻：火纹追击(敏捷差≥4) +1、double_attack 天赋 +1、burst_trait.extra_hits +N。
+	#   · 普攻：火纹追击(敏捷差≥FOLLOW_UP_DEX_GAP) +1、double_attack 天赋 +1、burst_trait.extra_hits +N。
 	#   每次追加攻击伤害【完全等同主攻击 damage】，不打折。
 	var extra_hits : int = 0
 	if has_skill:
@@ -1313,9 +1316,10 @@ func _apply_skill_special_effects(attacker: Unit, target: Unit, base_damage: int
 	# ---- 物法双伤（陨石球）：物理主伤害已结算，这里追加一次魔法伤害 ----
 	if bool(sep.get("dual_damage", false)):
 		var mm : float = float(sep.get("magic_damage_mult", 1.5))
-		# 魔法伤害基于智力的独立攻击力，用 ignore_defense 走魔穿口径
-		var magic_atk : int = attacker.unit_stats.get_effective_attr("intelligence")
-		var magic_dmg : int = maxi(1, int(float(magic_atk) * mm))
+		# ★ v7.85：副伤改用统一攻击基数（含 modifier/防具/魂火/遗物/buff），
+		#   此前用裸智力导致不吃任何加成，与主伤害口径脱节。
+		var magic_atk : float = get_current_attack_base(attacker)
+		var magic_dmg : int = maxi(1, int(magic_atk * mm))
 		await get_tree().create_timer(EXTRA_HIT_DELAY, true, false, true).timeout
 		if _is_alive(attacker) and _is_alive(target):
 			var mdead = _apply_damage_with_effects(target, magic_dmg, attacker, false, false)
