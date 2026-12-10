@@ -266,28 +266,30 @@ static func tick_dot(unit: Unit) -> void:
 	if not is_instance_valid(unit) or unit.hit_points <= 0:
 		return
 	var events : Array = []
-	var total_dmg : int = 0
+	var raw_sum : float = 0.0
 	for t in ALL_TYPES:
 		var e : Dictionary = unit.abnormal_stacks.get(t, {})
 		if e.is_empty():
 			continue
-		var dmg : int = 0
-		# ★ v7.69：灼烧/中毒都按目标最大生命 3% 结算；毒爆加成后仍受合计上限约束。
+		var dmg : float = 0.0
+		# ★ v7.87：灼烧/中毒都按目标最大生命 3% 结算；毒爆加成后仍受合计上限约束。
+		#   先累加各 DOT 的原始比例值，不再逐项保底——否则小 HP 单位每种 DOT 都吃 1 点保底，
+		#   而 Boss 按比例扣几十点，出现"异常反而克 Boss"的反直觉结果。
 		if DOT_MAX_HP_RATIO.has(t):
 			var src : Unit = e.get("source", null) as Unit
 			var ratio : float = float(DOT_MAX_HP_RATIO[t])
 			if t == TYPE_POISON and is_instance_valid(src):
 				ratio *= (1.0 + src.get_scaled_affix_value_float("poison_damage"))
-			dmg = maxi(DOT_MIN, int(float(unit.unit_stats.max_hp) * ratio))
-			total_dmg += dmg
+			dmg = float(unit.unit_stats.max_hp) * ratio
+			raw_sum += dmg
 		events.append({"type": t, "entry": e, "damage": dmg, "source": e.get("source", null)})
 
 	if events.is_empty():
 		return
 
-	# 同一目标所有 DOT 合并结算，合计封顶 6% maxHP，避免叠异常秒人。
+	# 合计后统一保底 1 点 + 封顶 6% maxHP，避免叠异常秒人，也让小 HP 单位按真实比例受伤。
 	var cap : int = maxi(DOT_MIN, int(float(unit.unit_stats.max_hp) * DOT_TOTAL_CAP_RATIO))
-	var applied : int = mini(total_dmg, cap)
+	var applied : int = clampi(int(raw_sum), DOT_MIN, cap)
 	if applied > 0:
 		var killer : Unit = null
 		for ev in events:
