@@ -93,6 +93,9 @@ var _danger_indicators : Array[Node] = []
 var _cached_info_unit: Unit = null
 var _cached_info_cell: Vector2i = Vector2i(-999, -999)
 var _cached_info_has_orb: bool = false   ## 该格掉落物缓存，避免静止时 tooltip 不刷新
+## ★ v7.96：鼠标正悬停在遗物/光环图标上——CursorController 据此暂停每帧 hide，
+##   否则遗物信息面板"mouse_entered 显示 → 同帧 force_hide 隐藏"瞬间消失。
+var _relic_hovering: bool = false
 var _ash_tile_layer : Node2D = null      ## ★ v7.22：灰烬地块图标层（fire001.png 序列帧循环特效）
 var _ash_fx_nodes : Dictionary = {}      ## cell -> LoopingEffectSprite；差异更新用，避免每次同步重置动画
 var _looping_effect_scene : PackedScene = null
@@ -1364,6 +1367,17 @@ func _on_request_show_info(unit: Unit):
 	else: status_str = "【可行动】"
 	lines.append("状态: " + status_str)
 
+	# ★ v7.98：异常状态及剩余回合——头顶文字标记已关闭，改在信息面板集中显示。
+	#   口径与 UnitStatusIcons 头顶图标一致（灼烧/冻寒/中毒/眩晕/减速/禁疗/易伤）。
+	var active_statuses : Array = UnitStatusIcons.collect_active_statuses(unit)
+	if not active_statuses.is_empty():
+		var status_parts : Array = []
+		for st in active_statuses:
+			if st is Dictionary:
+				status_parts.append("%s%d" % [str(st.get("name", "")), int(st.get("turns", 0))])
+		if not status_parts.is_empty():
+			lines.append("异常: " + " ".join(status_parts))
+
 	# ★ v6.89：魂火是我方机制——敌方不吃魂火，相关加成/标签一律按未激活处理。
 	var is_player_team : bool = (us.team_id == 0)
 	# ★ v6.81：魂火特性变量（提前到状态下方，供物减/魂火/属性共用）。
@@ -1440,12 +1454,13 @@ func _on_request_show_info(unit: Unit):
 		range_line += " [color=%s]+%d[/color]" % [_INFO_COLOR_READY, burst_range]
 	lines.append(range_line)
 
-	# ★ 基础属性：每项独占一行，显示当前 LV 的最终结论值（含等级成长 + 防具词条加成）。
-	#   ★ v7.09：爆发态时在数值后用橙色 +N 标出爆发加成；非爆发态不显示。
-	lines.append(_attr_line_with_burst(us, "strength", "力量", us.get_effective_attr("strength"), bursting, burst_t))
-	lines.append(_attr_line_with_burst(us, "dexterity", "敏捷", us.get_effective_attr("dexterity"), bursting, burst_t))
-	lines.append(_attr_line_with_burst(us, "intelligence", "智力", us.get_effective_attr("intelligence"), bursting, burst_t))
-	lines.append(_attr_line_with_burst(us, "faith", "信仰", us.get_effective_attr("faith"), bursting, burst_t))
+	# ★ v7.93：加号前=单位自身总和（含升级/转职），+N=防具与遗物加成（get_total_stats - 持久属性），
+	#   与装备配置面板口径一致。爆发态再单独用橙色 +N 标出爆发加成。
+	var total_stats := unit.get_total_stats()
+	lines.append(_attr_line_with_burst(us, "strength", "力量", int(us.strength), int(total_stats["strength"]) - int(us.strength), bursting, burst_t))
+	lines.append(_attr_line_with_burst(us, "dexterity", "敏捷", int(us.dexterity), int(total_stats["dexterity"]) - int(us.dexterity), bursting, burst_t))
+	lines.append(_attr_line_with_burst(us, "intelligence", "智力", int(us.intelligence), int(total_stats["intelligence"]) - int(us.intelligence), bursting, burst_t))
+	lines.append(_attr_line_with_burst(us, "faith", "信仰", int(us.faith), int(total_stats["faith"]) - int(us.faith), bursting, burst_t))
 	# 移动：数值里已含爆发加成，这里单独用橙色标注
 	var move_line : String = "移动 " + str(unit.get_total_move_range())
 	if bursting:
@@ -2400,14 +2415,16 @@ func _burst_preview_tag(_unit: Unit) -> String:
 
 ## ★ v7.09：属性行文本——爆发态时在数值后用橙色标出该属性的爆发加成 +N。
 ##   非爆发态或该属性无爆发加成时，只返回纯数值文本。
-func _attr_line_with_burst(_us, attr_name: String, cn: String, value: int, bursting: bool, burst_t: Dictionary) -> String:
-	var line : String = cn + " " + str(value)
-	if not bursting:
-		return line
-	var key : String = attr_name + "_bonus"
-	var bonus : int = int(burst_t.get(key, 0))
-	if bonus > 0:
-		line += " [color=%s]+%d[/color]" % [_INFO_COLOR_READY, bonus]
+func _attr_line_with_burst(_us, attr_name: String, cn: String, base_value: int, gear_bonus: int, bursting: bool, burst_t: Dictionary) -> String:
+	# ★ v7.93：加号前=单位自身总和（含升级/转职），+N=防具与遗物加成，与装备面板口径一致。
+	var line : String = cn + " " + str(base_value)
+	if gear_bonus > 0:
+		line += "+%d" % gear_bonus
+	if bursting:
+		var key : String = attr_name + "_bonus"
+		var bonus : int = int(burst_t.get(key, 0))
+		if bonus > 0:
+			line += " [color=%s]+%d[/color]" % [_INFO_COLOR_READY, bonus]
 	return line
 
 

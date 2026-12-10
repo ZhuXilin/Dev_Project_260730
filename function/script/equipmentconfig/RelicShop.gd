@@ -220,42 +220,17 @@ func _on_buy(idx: int) -> void:
 	if panel != null and panel._drag != null and panel._drag.drag_moved:
 		return
 	if idx < 0 or idx >= _candidates.size(): return
-	var e : Dictionary = _candidates[idx]
-	var relic_id : String = str(e.get("relic_id", ""))
-	var price : int = int(e.get("price", 0))
-	var is_roll : bool = bool(e.get("slot_machine", false))
-	if panel._context.get_gold() < price:
-		panel._show_detail_in_zone("金币不足")
-		return
-	var inst := ItemInstance.new()
-	inst.item_id = relic_id
-	inst.count = 1
-	var ok : bool = false
-	if is_roll:
-		ok = GameState.add_roll_relic(inst)
-	else:
-		ok = GameState.add_relic_to_passive_slot(inst)
-	if not ok:
-		panel._show_detail_in_zone("对应遗物槽已满")
-		return
-	panel._context.subtract_gold(price)
-	panel._show_detail_in_zone("购买 %s，花费 %dG" % [
-		str(RelicManager.get_relic_data(relic_id).get("name", relic_id)), price])
-	SoundManager.play_select_sound()
-	_mark_candidate_sold(idx)
-	render(panel.shop_container)
-	# ★ v6.72s：点击购买后必须重建遗物槽 UI——数据已写入 GameState，
-	#   但此前只 render 商店格、没重建槽位，导致"商品消失但槽里没东西，
-	#   刷新商店/重开界面后才出现"的状态错乱。
-	panel._build_passive_slots()
-	panel._build_roll_relic_slots()
-	panel._update_gold_display()
+	var is_roll : bool = bool(_candidates[idx].get("slot_machine", false))
+	# ★ v7.94：点击购买与拖拽购买统一走 buy_to_slot（target_slot=-1 → 找第一个空槽），
+	#   消除两套重复落位逻辑分叉。槽位 UI 重建/金币刷新都在 buy_to_slot 内完成。
+	buy_to_slot(idx, is_roll)
 
 
-## ★ v6.62c：拖拽购买——把候选 idx 的遗物买下并自动装入对应类别的空槽
-## is_roll=true 放老虎机槽，否则放团队槽。成功返回 true。
-## 注：实际落位走 add 找空槽，不依赖目标槽索引。
-func buy_to_slot(idx: int, is_roll: bool) -> bool:
+## ★ v6.62c / v7.94：购买遗物并落位。
+## is_roll=true 放老虎机槽，否则放团队槽。
+## target_slot>=0：拖拽到具体槽位——空槽装入 / 占用槽替换；
+## target_slot<0 ：普通点击购买——找第一个空槽（槽满则拒绝）。
+func buy_to_slot(idx: int, is_roll: bool, target_slot: int = -1) -> bool:
 	if idx < 0 or idx >= _candidates.size(): return false
 	var e : Dictionary = _candidates[idx]
 	var relic_id : String = str(e.get("relic_id", ""))
@@ -267,10 +242,19 @@ func buy_to_slot(idx: int, is_roll: bool) -> bool:
 	inst.item_id = relic_id
 	inst.count = 1
 	var ok : bool = false
-	if is_roll:
-		ok = GameState.add_roll_relic(inst)
+	# ★ v7.94：拖拽到具体遗物槽 → 直接替换该槽（空槽装入 / 占用槽覆盖）。
+	#   未指定目标槽（普通点击购买）仍走"找第一个空槽"的旧逻辑。
+	if target_slot >= 0:
+		if is_roll:
+			GameState.set_roll_relic_at_slot(target_slot, inst)
+		else:
+			GameState.set_passive_at_slot(target_slot, inst)
+		ok = true
 	else:
-		ok = GameState.add_relic_to_passive_slot(inst)
+		if is_roll:
+			ok = GameState.add_roll_relic(inst)
+		else:
+			ok = GameState.add_relic_to_passive_slot(inst)
 	if not ok:
 		panel._show_detail_in_zone("对应遗物槽已满")
 		return false
@@ -280,6 +264,10 @@ func buy_to_slot(idx: int, is_roll: bool) -> bool:
 	SoundManager.play_select_sound()
 	_mark_candidate_sold(idx)
 	render(panel.shop_container, null)
+	# ★ v6.72s / v7.94：购买后必须重建槽位 UI——数据已写入 GameState，
+	#   但只 render 商店格会让"商品消失但槽里没东西"，刷新后才出现。
+	panel._build_passive_slots()
+	panel._build_roll_relic_slots()
 	panel._update_gold_display()
 	return true
 

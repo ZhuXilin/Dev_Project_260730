@@ -1,5 +1,6 @@
 {
-  "_说明": "头顶状态图标与颜色配置。GameDataEditor→数值编辑→状态图标 页可直接编辑，保存后运行时刷新。color 用 #RRGGBB 或 #RRGGBBAA；texture 为 res:// 路径。order 越小越靠左，soulfire 固定 99。",
+  "_说明": "头顶状态图标与颜色配置。GameDataEditor→数值编辑→状态图标 页可直接编辑，保存后运行时刷新。show_abnormal_texts=false 时隐藏异常剩余回合文字(焰N/伤N)，异常状态仍用图标表达。",
+  "show_abnormal_texts": false,
   "colors": {
     "soulfire_ready": "#e87d44",
     "soulfire_idle": "#ffffff",
@@ -16,21 +17,85 @@
     "abnormal_vulnerable": "#f24033"
   },
   "icons": {
-    "stockpile": {"texture": "res://content/images/ui/statusicon/status_stockpile_icon.png", "color": "pale", "order": 0, "hint": "蓄力斩"},
-    "hide": {"texture": "res://content/images/ui/statusicon/status_hide_icon.png", "color": "pale", "order": 1, "hint": "隐藏"},
-    "dizz": {"texture": "res://content/images/ui/statusicon/status_dizz_icon.png", "color": "pale", "order": 2, "hint": "眩晕"},
-    "shell": {"texture": "res://content/images/ui/statusicon/status_shell_icon.png", "color": "shell", "order": 3, "hint": "护甲"},
-    "slow": {"texture": "res://content/images/ui/statusicon/status_slow_icon.png", "color": "pale", "order": 4, "hint": "减速"},
-    "frost": {"texture": "res://content/images/ui/statusicon/status_frost_icon.png", "color": "frost_blue", "order": 5, "hint": "冻寒"},
-    "poison": {"texture": "res://content/images/ui/statusicon/status_poison_icon.png", "color": "poison", "order": 6, "hint": "中毒"},
-    "no_heal": {"texture": "res://content/images/ui/statusicon/status_unheal_icon.png", "color": "purple", "order": 7, "hint": "禁疗"},
-    "vulnerable": {"texture": "res://content/images/ui/statusicon/status_unshell_icon.png", "color": "pale", "order": 8, "hint": "易伤（受伤×1.5+减伤归零）"},
-    "burn": {"texture": "res://content/images/ui/statusicon/status_burn_icon.png", "color": "burn_red", "order": 9, "hint": "灼烧"},
-    "soulfire": {"texture": "res://content/images/ui/statusicon/status_soulfire_icon.png", "color": "soulfire_idle", "order": 99, "hint": "魂火技能"}
+    "stockpile": {
+      "texture": "res://content/images/ui/statusicon/status_stockpile_icon.png",
+      "color": "pale",
+      "order": 0,
+      "hint": "蓄力斩"
+    },
+    "hide": {
+      "texture": "res://content/images/ui/statusicon/status_hide_icon.png",
+      "color": "pale",
+      "order": 1,
+      "hint": "隐藏"
+    },
+    "dizz": {
+      "texture": "res://content/images/ui/statusicon/status_dizz_icon.png",
+      "color": "pale",
+      "order": 2,
+      "hint": "眩晕"
+    },
+    "shell": {
+      "texture": "res://content/images/ui/statusicon/status_shell_icon.png",
+      "color": "shell",
+      "order": 3,
+      "hint": "护甲"
+    },
+    "slow": {
+      "texture": "res://content/images/ui/statusicon/status_slow_icon.png",
+      "color": "pale",
+      "order": 4,
+      "hint": "减速"
+    },
+    "frost": {
+      "texture": "res://content/images/ui/statusicon/status_frost_icon.png",
+      "color": "frost_blue",
+      "order": 5,
+      "hint": "冻寒"
+    },
+    "poison": {
+      "texture": "res://content/images/ui/statusicon/status_poison_icon.png",
+      "color": "poison",
+      "order": 6,
+      "hint": "中毒"
+    },
+    "no_heal": {
+      "texture": "res://content/images/ui/statusicon/status_unheal_icon.png",
+      "color": "purple",
+      "order": 7,
+      "hint": "禁疗"
+    },
+    "vulnerable": {
+      "texture": "res://content/images/ui/statusicon/status_unshell_icon.png",
+      "color": "pale",
+      "order": 8,
+      "hint": "易伤（受伤×1.5+减伤归零）"
+    },
+    "burn": {
+      "texture": "res://content/images/ui/statusicon/status_burn_icon.png",
+      "color": "burn_red",
+      "order": 9,
+      "hint": "灼烧"
+    },
+    "soulfire": {
+      "texture": "res://content/images/ui/statusicon/status_soulfire_icon.png",
+      "color": "soulfire_idle",
+      "order": 99,
+      "hint": "魂火技能"
+    }
   },
   "abnormal_texts": {
-    "灼烧": {"text": "焰", "color": "abnormal_burn"},
-    "冻寒": {"text": "霜", "color": "abnormal_frost"},
-    "易伤": {"text": "伤", "color": "abnormal_vulnerable"}
+    "灼烧": {
+      "text": "焰",
+      "color": "abnormal_burn"
+    },
+    "冻寒": {
+      "text": "霜",
+      "color": "abnormal_frost"
+    },
+    "易伤": {
+      "text": "伤",
+      "color": "abnormal_vulnerable"
+    }
   }
 }

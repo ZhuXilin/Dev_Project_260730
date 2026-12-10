@@ -12,9 +12,9 @@ class_name ItemData
 @export var equipment_slot: String = ""
 ## ★ v7.68：部位化防具（头/胸/手/靴/饰品）
 @export var equipment_part: String = ""
-## ★ v7.68：主属性/副属性（如 {"intelligence":1} / {"max_hp":2}）
-@export var main_attr: Dictionary = {}
-@export var sub_attr: Dictionary = {}
+## ★ v7.90：防具属性统一为一个字典，可放任意数量属性（如 {"intelligence":1,"max_hp":2,"faith":1}）。
+##   旧版 main_attr/sub_attr/modifier 已合并到此；不再区分主/副。
+@export var attrs: Dictionary = {}
 
 @export var quality: String = "common"
 @export var attack_style: String = "standard"
@@ -70,8 +70,8 @@ const UPGRADE_TIER_MULT : Dictionary = {"0": 1.0, "1": 1.5, "2": 2.0}
 func get_defense_points(is_magic: bool) -> float:
 	var base : int = magic_defense if is_magic else physical_defense
 	var key : String = "magic_defense" if is_magic else "physical_defense"
-	# ★ v7.68：部位防具的主/副属性可再补防御点数（如胸甲副属性 物防+2）
-	base += int(main_attr.get(key, 0)) + int(sub_attr.get(key, 0))
+	# ★ v7.90：防具属性字典里的防御键（如物防+2）可再补防御点数
+	base += int(attrs.get(key, 0))
 	# ★ v7.86：升级层级倍率生效——0普通×1.0 / 1金×1.5 / 2钻×2.0。
 	#   此前该倍率只有定义与配置加载、零消费者，升金/钻对战斗无影响。
 	#   只乘防御点数，不改属性加成。

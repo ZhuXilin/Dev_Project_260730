@@ -1746,13 +1746,16 @@ func _on_relic_shop_reset() -> void:
 
 ## ★ v6.59：魂栈出售遗物（团队槽 / 老虎机槽）
 ## ★ v6.62c：魂栈商店格子拖到遗物槽——执行购买
-func _buy_relic_by_drag(data: Dictionary) -> void:
+func _buy_relic_by_drag(data: Dictionary, target = null) -> void:
 	if _relic_shop == null: return
 	var idx : int = int(data.get("shop_candidate_idx", -1))
 	var is_roll : bool = bool(data.get("is_roll_relic", false))
-	_relic_shop.buy_to_slot(idx, is_roll)
-	_build_passive_slots()
-	_build_roll_relic_slots()
+	# ★ v7.94：读取玩家拖拽落点的具体槽位——空槽装入 / 占用槽替换。
+	var target_slot : int = -1
+	if target != null and is_instance_valid(target) and target is Control:
+		target_slot = int(target.get_meta("roll_index" if is_roll else "passive_index", -1))
+	# ★ v7.94：槽位 UI 重建已统一收进 buy_to_slot，这里不再重复构建
+	_relic_shop.buy_to_slot(idx, is_roll, target_slot)
 
 
 func _sell_relic(data: Dictionary) -> void:
@@ -2506,9 +2509,9 @@ func _execute_drop(data: Dictionary, target) -> void:
 
 	# ★ v6.56：魂栈模式只放行"拖单位入献祭熔铸槽"，与 _is_valid_drop 口径一致
 	if (current_mode == Mode.FORGE or is_shop_rest_mode()):
-		# ★ v6.62c：商店格子拖到遗物槽 → 购买并装入
+		# ★ v6.62c / v7.94：商店格子拖到遗物槽 → 购买并装入/替换（传目标槽）
 		if current_mode == Mode.FORGE and source_type == "relic_shop_item":
-			_buy_relic_by_drag(data)
+			_buy_relic_by_drag(data, target)
 			return
 		# ★ v6.59：遗物拖到出售区 → 售出换金币
 		if current_mode == Mode.FORGE and target == discard_zone \

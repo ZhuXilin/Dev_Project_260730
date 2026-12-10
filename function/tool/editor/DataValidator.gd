@@ -370,23 +370,22 @@ func _validate_items():
 			for legacy in ["defense", "physical_reduction", "magic_reduction"]:
 				if dd.has(legacy):
 					_error(fname, "%s.%s" % [item_id, legacy], "旧防御字段已废弃，请改用 physical_defense/magic_defense（整数点）")
-			# ★ v7.68：6 流派 × 5 部位模板，部位与主副属性必须合法
+			# ★ v7.90：6 流派 × 5 部位模板，部位与 attrs（任意数量属性）必须合法
 			var part : String = str(dd.get("equipment_part", ""))
 			if part == "":
 				_warn(fname, "%s.equipment_part" % item_id, "防具缺少 equipment_part")
 			elif part not in VALID_ARMOR_PARTS:
 				_warn(fname, "%s.equipment_part" % item_id, "未知装备部位: %s" % part)
-			for attr_key in ["main_attr", "sub_attr"]:
-				var attr_v : Variant = dd.get(attr_key, {})
-				if not (attr_v is Dictionary):
-					_warn(fname, "%s.%s" % [item_id, attr_key], "主副属性必须是 Dictionary")
-					continue
+			var attr_v : Variant = dd.get("attrs", {})
+			if not (attr_v is Dictionary):
+				_warn(fname, "%s.attrs" % item_id, "防具属性必须是 Dictionary")
+			else:
 				for ak in (attr_v as Dictionary):
 					if str(ak) not in VALID_ARMOR_ATTR_KEYS:
-						_warn(fname, "%s.%s.%s" % [item_id, attr_key, ak], "未知主副属性 key: %s" % str(ak))
+						_warn(fname, "%s.attrs.%s" % [item_id, ak], "未知防具属性 key: %s" % str(ak))
 					var av : Variant = (attr_v as Dictionary)[ak]
 					if not (av is int) and not (av is float):
-						_warn(fname, "%s.%s.%s" % [item_id, attr_key, ak], "主副属性值必须是数字")
+						_warn(fname, "%s.attrs.%s" % [item_id, ak], "防具属性值必须是数字")
 
 		var tags : Array = dd.get("tags", [])
 		for i in range(tags.size()):

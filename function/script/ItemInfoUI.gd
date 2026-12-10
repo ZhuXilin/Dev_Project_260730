@@ -118,23 +118,26 @@ func _show_item_detail(data):
 	if data.tags: type_str += "[" + "/".join(data.tags) + "]"
 
 	var stats_arr : Array = []
+	var item_desc = data.description
 	if data.type == "armor":
+		# ★ v7.89：防具 description 是旧格式（含英文键名且重复物防/主副属性）——
+		#   与下方结构化 stats 完全重复，防具不再显示它。
+		item_desc = ""
 		var part_cn : String = str(PART_DISPLAY_NAMES.get(data.equipment_part, ""))
 		if part_cn != "": stats_arr.append("部位: %s" % part_cn)
 		var pdef : int = int(data.get_defense_points(false))
 		var mdef : int = int(data.get_defense_points(true))
 		if pdef > 0 or mdef > 0: stats_arr.append("物防 +%d | 魔防 +%d" % [pdef, mdef])
-		var main_text : String = _format_attr_map(data.main_attr)
-		if main_text != "": stats_arr.append("主属性: %s" % main_text)
-		var sub_text : String = _format_attr_map(data.sub_attr)
-		if sub_text != "": stats_arr.append("副属性: %s" % sub_text)
+		# ★ v7.90：不再区分主/副属性，统一为「属性」一行（attrs 可含任意数量属性）。
+		var attrs_text : String = _format_attr_map(data.attrs)
+		if attrs_text != "": stats_arr.append("属性: %s" % attrs_text)
 		stats_arr.append("三件套：同流派 3 件激活")
 
 	info_panel.show_info({
 		"name": data.name,
 		"name_color": UIConst.QUALITY_COLORS.get(data.quality, Color.WHITE),
 		"type_str": type_str,
-		"desc": data.description,
+		"desc": item_desc,
 		"stats": "\n".join(stats_arr),
 		"icon": data.icon
 	})

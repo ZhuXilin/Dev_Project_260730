@@ -66,22 +66,27 @@ func show_unit(unit : UnitData):
 	var desc = ""
 	if unit.is_dead: desc += "【已冻结】可通过英灵殿或复活圣油解冻\n"
 	
-	# 获取 1 级基础数据用于对比
-	var base_dict = UnitDataManager.get_unit_data(unit.unit_name)
-	var base_hp = int(base_dict.get("max_hp", 0))
-	var base_str = int(base_dict.get("strength", 0))
-	var base_dex = int(base_dict.get("dexterity", 0))
-	var base_int = int(base_dict.get("intelligence", 0))
-	var base_fai = int(base_dict.get("faith", 0))
-	var base_mov = int(base_dict.get("move_range", 0))
-
 	var stats : Array = []
-	
-	var fmt_attr = func(base_v, cur_v):
-		var diff = cur_v - base_v
-		if diff > 0:
-			return "%d(+%d)" % [cur_v, diff]
-		return str(cur_v)
+
+	# ★ v7.92：加号前面 = 单位自身数据总和（1级基础 + 升级成长 + 转职加成，均写在 unit 持久字段）；
+	#   加号后面 +N 只表示「防具加成」（get_effective_attr - unit持久值），与防具面板属性口径一致。
+	var fmt_growth := func(attr_key: String) -> String:
+		var persistent : int = int(unit.get(attr_key))          # 含升级 + 转职
+		var effective : int = unit.get_effective_attr(attr_key) # 再叠加防具
+		var gear_gain : int = effective - persistent
+		if gear_gain > 0:
+			return "%d+%d" % [persistent, gear_gain]
+		return str(persistent)
+
+	# ★ v7.91：汇总已穿防具的物防/魔防点数（与防具面板同一口径：get_defense_points）。
+	var pdef_total : float = 0.0
+	var mdef_total : float = 0.0
+	for slot_v in unit.armor_slots:
+		if slot_v == null: continue
+		var d : ItemData = ItemManager.get_item_data(str(slot_v.item_id))
+		if d == null: continue
+		pdef_total += d.get_defense_points(false)
+		mdef_total += d.get_defense_points(true)
 
 	# ★ v6.58：等级与经验进度（当前/最大 LV + 当前经验/所需经验）
 	if unit.level >= BuildManager.LEVEL_CAP:
@@ -91,17 +96,21 @@ func show_unit(unit : UnitData):
 			unit.level, BuildManager.LEVEL_CAP, unit.experience,
 			BuildManager.exp_to_next_level(unit.level)])
 
-	# 精简字段名，压缩宽度
-	stats.append("HP: %s" % fmt_attr.call(base_hp, unit.max_hp))
-	stats.append("力:%s  灵:%s" % [
-		fmt_attr.call(base_str, unit.strength), 
-		fmt_attr.call(base_dex, unit.dexterity)
-	])
-	stats.append("智:%s  信:%s" % [
-		fmt_attr.call(base_int, unit.intelligence), 
-		fmt_attr.call(base_fai, unit.faith)
-	])
-	stats.append("移动: %s" % fmt_attr.call(base_mov, unit.move_range))
+	# ★ v7.91：有效属性 + 增量来源拆解（升=升级成长 / 装=防具加成），与防具面板口径对齐。
+	stats.append("HP: %s" % fmt_growth.call("max_hp"))
+	stats.append("力量: %s" % fmt_growth.call("strength"))
+	stats.append("敏捷: %s" % fmt_growth.call("dexterity"))
+	stats.append("智力: %s" % fmt_growth.call("intelligence"))
+	stats.append("信仰: %s" % fmt_growth.call("faith"))
+	stats.append("移动: %s" % fmt_growth.call("move_range"))
+
+	# ★ v7.91：物防/魔防点数（与防具面板同口径），没有防具时不显示。
+	if pdef_total > 0 or mdef_total > 0:
+		stats.append("物防: +%d  魔防: +%d" % [int(pdef_total), int(mdef_total)])
+
+	# ★ v7.89：补全战场面板同款的关键战斗字段——派生攻击 / 攻击范围。
+	stats.append("派生攻击: %d" % int(unit.compute_attack()))
+	stats.append("攻击范围: %d-%d" % [unit.min_attack_range, unit.attack_range])
 
 	if unit.weapon_name != "":
 		stats.append("武器: %s" % unit.weapon_name)
@@ -131,7 +140,7 @@ func show_unit(unit : UnitData):
 # ============================================================
 #  show_item（v6.38：词条默认折叠，v5 连通组参数已移除）
 # ============================================================
-func show_item(item_id: String, affixes: Array = [], detailed: bool = false):
+func show_item(item_id: String, affixes: Array = [], _detailed: bool = false):
 	_hover_ref = {"kind": "item", "id": item_id}
 
 	var relic_data : Dictionary = RelicManager.get_relic_data(item_id)
@@ -158,6 +167,9 @@ func show_item(item_id: String, affixes: Array = [], detailed: bool = false):
 
 	var stats_arr : Array = []
 	if data.type == "armor":
+		# ★ v7.89：防具 description 是旧格式（"靴子，物防+4 魔防+3，dexterity+1, max_hp+2"），
+		#   与下方结构化 stats（物防/属性）完全重复且夹带英文键名——防具不再显示它。
+		desc = ""
 		# ★ v6.38（A1）：统一为 v6 口径——流派色 + 一句话机制，一眼看懂。
 		#   移除 v5 遗留的连通组/词条列表/套装说明（与 v6 机制视图口径打架）。
 		var schools : Array = []
@@ -177,24 +189,22 @@ func show_item(item_id: String, affixes: Array = [], detailed: bool = false):
 		var mdef : int = int(data.get_defense_points(true))
 		if pdef > 0 or mdef > 0:
 			stats_arr.append("物防 +%d | 魔防 +%d" % [pdef, mdef])
-		# ★ v7.68：部位 + 主副属性 + 三件套条件，不再展示旧「机制上限 Lv」
+		# ★ v7.68：部位 + 属性 + 三件套条件，不再展示旧「机制上限 Lv」
 		var part_cn : String = str(PART_DISPLAY_NAMES.get(data.equipment_part, ""))
 		if part_cn != "":
 			stats_arr.append("部位: %s" % part_cn)
-		var main_text : String = _format_attr_map(data.main_attr)
-		if main_text != "":
-			stats_arr.append("主属性: %s" % main_text)
-		var sub_text : String = _format_attr_map(data.sub_attr)
-		if sub_text != "":
-			stats_arr.append("副属性: %s" % sub_text)
+		# ★ v7.90：不再区分主/副属性，统一为「属性」一行（attrs 可含任意数量属性）。
+		var attrs_text : String = _format_attr_map(data.attrs)
+		if attrs_text != "":
+			stats_arr.append("属性: %s" % attrs_text)
 		stats_arr.append("三件套：同流派 3 件激活")
-		# ★ v6.38（A3）：词条默认折叠；详细视图才展开，且隐藏 tag（tag 只用于抽取池不参与共鸣）
-		if detailed and not affixes.is_empty():
-			stats_arr.append("—— 词条详情 ——")
+		# ★ v7.91：词条直接展开显示（不再折叠成「点击查看详细」）——
+		#   hover 时已装备防具会把实例词条传进来，玩家应能一眼看到实际数值。
+		#   _detailed 参数保留兼容旧调用（下划线前缀表未使用），但不再影响展示。
+		if not affixes.is_empty():
+			stats_arr.append("—— 词条 ——")
 			for a in affixes:
-				stats_arr.append("· " + AffixManager.format_description(a.get("id", ""), int(a.get("value", 0))))
-		elif not affixes.is_empty():
-			stats_arr.append("（含 %d 条词条，点击查看详细）" % affixes.size())
+				stats_arr.append("· " + AffixManager.format_description(str(a.get("id", "")), int(a.get("value", 0))))
 
 	_show_raw(data.name, type_str, desc, "", "\n".join(stats_arr), data.icon, name_color)
 

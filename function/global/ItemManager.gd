@@ -37,8 +37,18 @@ func load_items():
 		item.equipment_slot = dict.get("equipment_slot", "")
 		# ★ v7.68：部位化防具
 		item.equipment_part = str(dict.get("equipment_part", ""))
-		item.main_attr = dict.get("main_attr", {})
-		item.sub_attr = dict.get("sub_attr", {})
+		# ★ v7.90：防具属性统一为 attrs 字典（不再分主/副）。兼容旧 JSON 的三个历史字段。
+		var merged_attrs : Dictionary = {}
+		for field in ["main_attr", "sub_attr", "modifier"]:
+			var m = dict.get(field, {})
+			if m is Dictionary:
+				for ak in m:
+					merged_attrs[ak] = int(merged_attrs.get(ak, 0)) + int(m[ak])
+		var new_attrs = dict.get("attrs", {})
+		if new_attrs is Dictionary and not (new_attrs as Dictionary).is_empty():
+			for ak in new_attrs:
+				merged_attrs[ak] = int(merged_attrs.get(ak, 0)) + int(new_attrs[ak])
+		item.attrs = merged_attrs
 		item.price = dict.get("price", 0)
 		item.quality = dict.get("quality", "common")
 		item.attack_style = dict.get("attack_style", "standard")

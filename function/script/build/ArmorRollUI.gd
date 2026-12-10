@@ -708,8 +708,6 @@ func _on_place(ud: UnitData, slot_idx: int = -1) -> void:
 	var color : Color = BuildManager.get_school_color(school) if school != "" else Color.WHITE
 	var affix_text : String = _affix_summary(affixes)
 	var mechs : Array = BuildManager.get_unit_mechanisms(ud)
-	var used : int = mechs.size()
-	var slots : int = ud.max_armor_slots
 
 	# 点击槽位当前流派
 	var slot_school : String = ""
@@ -718,9 +716,12 @@ func _on_place(ud: UnitData, slot_idx: int = -1) -> void:
 		if slot_inst != null:
 			slot_school = BuildManager.get_school_of_instance(slot_inst)
 
-	# 空槽且流派未满 → 新流派直接落位，无取舍，不弹面板
-	if slot_school == "" and used < slots:
-		_do_apply_armor(ud, item_id, quality, affixes)
+	# 空槽 → 直接落位到该空槽，无取舍，不弹面板
+	# ★ v7.94：玩家明确点了空槽就一定可落位（同流派也在新槽生成独立实例，不并入旧槽）。
+	#   旧版用 `used < slots`（流派数<槽数）做门槛，导致重甲第2槽这种"流派已满但还有空槽"
+	#   的情况被误挡，进而走并入/覆盖面板——正是"第二槽放不进"的根因之一。
+	if slot_idx >= 0 and slot_idx < ud.armor_slots.size() and slot_school == "":
+		_do_apply_armor(ud, item_id, quality, affixes, slot_idx)
 		return
 
 	# ---- 选项A：并入同流派（累积同流派件数，词条随本次防具展示） ----
@@ -846,8 +847,9 @@ func _on_merge_cancelled() -> void:
 		_open_equipment_for_pick()
 
 
-func _do_apply_armor(ud: UnitData, item_id: String, quality: String, affixes: Array = []) -> void:
-	var result := BuildManager.apply_armor(ud, item_id, quality, "", affixes)
+func _do_apply_armor(ud: UnitData, item_id: String, quality: String, affixes: Array = [], slot_idx: int = -1) -> void:
+	# ★ v7.94：slot_idx>=0 表示玩家点了具体空槽——强制落到该槽，同流派不并入旧槽
+	var result := BuildManager.apply_armor(ud, item_id, quality, "", affixes, slot_idx)
 	match str(result.get("result", "")):
 		"awaken", "merge", "plain":
 			SoundManager.play_get_item_sound()

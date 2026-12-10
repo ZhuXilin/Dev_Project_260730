@@ -93,12 +93,11 @@ const FIELD_TRANSLATIONS : Dictionary = {
 	"school": "流派",
 	"attr": "挂靠属性",
 	"scale_by_attr": "按属性放大（值×属性÷10）",
-	# ★ v7.68：防具部位化 Build / 三件套 / 主副属性
+	# ★ v7.90：防具部位化 Build / 三件套 / 统一属性字典 attrs
 	"equipment_part": "装备部位",
 	"equipment_slot": "装备槽",
 	"use_type": "用途类型",
-	"main_attr": "主属性",
-	"sub_attr": "副属性",
+	"attrs": "属性",
 	"modifier": "属性系数",
 	"enable_direction": "启用方向",
 	"no_sell": "不可出售",

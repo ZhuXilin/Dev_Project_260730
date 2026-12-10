@@ -201,6 +201,10 @@ func _on_consumable_relic_clicked(item_id: String, slot_idx: int):
 # ============ PanelManager.gd ============
 
 func update_relic_icons() -> void:
+	# ★ v7.96：遗物图标重建时旧按钮被 queue_free，其 mouse_exited 可能不触发，
+	#   先清悬停标志，避免 CursorController 误以为仍在悬停而不隐藏面板。
+	if _bf:
+		_bf._relic_hovering = false
 	for child in _bf.relic_icon_container.get_children():
 		child.queue_free()
 
@@ -248,7 +252,11 @@ func update_relic_icons() -> void:
 			# ★ 修复：不使用 disabled，避免半透明。移除原生 tooltip
 			btn.tooltip_text = ""
 			var r_id = p.item_id
-			btn.mouse_entered.connect(func(): _show_relic_hover_info(r_id))
+			# ★ v7.96：进入遗物图设置悬停标志，供 CursorController 暂停每帧 hide，
+			#   否则信息面板"显示后同帧被隐藏"瞬间消失。
+			btn.mouse_entered.connect(func():
+				_bf._relic_hovering = true
+				_show_relic_hover_info(r_id))
 			btn.mouse_exited.connect(_hide_relic_hover_info)
 
 			# ★ v6.8：消耗型遗物（薪火相传/轮回流转）可点击释放，用完即毁
@@ -283,7 +291,9 @@ func update_relic_icons() -> void:
 				
 			btn.tooltip_text = ""
 			btn.pressed.connect(_on_aura_icon_clicked.bind(aid))
-			btn.mouse_entered.connect(func(): _show_aura_hover_info(aid))
+			btn.mouse_entered.connect(func():
+				_bf._relic_hovering = true
+				_show_aura_hover_info(aid))
 			btn.mouse_exited.connect(_hide_relic_hover_info)
 
 			# ★ 临时识别：在光环图标上叠加"释放"两字，与遗物区分
@@ -344,6 +354,7 @@ func _show_aura_hover_info(aid: String):
 
 func _hide_relic_hover_info():
 	if _bf:
+		_bf._relic_hovering = false
 		_bf._on_request_hide_info()
 
 

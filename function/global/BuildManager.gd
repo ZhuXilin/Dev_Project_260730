@@ -515,7 +515,14 @@ func _inject_affixes_to_school(unit: UnitData, school: String, affixes: Array) -
 	return added
 
 
-func apply_armor(unit: UnitData, item_id: String, quality: String, forced_school: String = "", affixes: Array = []) -> Dictionary:
+func apply_armor(unit: UnitData, item_id: String, quality: String, forced_school: String = "", affixes: Array = [], target_slot: int = -1) -> Dictionary:
+	# ★ v7.94：target_slot>=0 表示玩家明确点了某个【空槽】落位——此时必须把防具实例写进该槽，
+	#   即便同流派也生成独立实例，不能并入旧槽（否则玩家点了空槽却"没反应"）。
+	#   典型场景：重甲初始 1 槽（中毒已封顶），第二天 +1 空槽，roll 到中毒流派防具点第二槽，
+	#   旧逻辑走 merge 只并入第一槽且因封顶无提升，第二槽始终为空。
+	if target_slot >= 0 and unit != null:
+		return _apply_armor_to_slot(unit, item_id, quality, affixes, target_slot)
+
 	# ★ v6.53：流派由词条决定（词条即流派）；fallback 防具 tag 兼容熔铸专属等无词条件
 	var school := forced_school if forced_school != "" else get_school_of_affixes(affixes, item_id)
 	var cap := get_quality_cap(quality)
@@ -565,6 +572,47 @@ func apply_armor(unit: UnitData, item_id: String, quality: String, forced_school
 		# 写入失败则回滚机制，避免出现"机制已觉醒但没有防具"的口径脱节
 		mechs.erase(school)
 		return {"result": "full", "school": school, "level": 0, "cap": cap, "replaced": ""}
+	build_changed.emit(unit.unit_name)
+	SignalBus.build_awakened.emit(unit, school, 1, get_school_color(school))
+	return {"result": "awaken", "school": school, "level": 1, "cap": cap, "replaced": ""}
+
+
+## ★ v7.94：把防具实例强制写入玩家指定的【空槽】。
+##   与 apply_armor 默认路径不同：同流派不再并入旧槽，而是在该空槽生成独立实例，
+##   同步把该流派 count+1 / 等级按 cap 提升，保证"点哪个空槽就落到哪个空槽"。
+func _apply_armor_to_slot(unit: UnitData, item_id: String, quality: String, affixes: Array, target_slot: int) -> Dictionary:
+	var cap := get_quality_cap(quality)
+	# 目标槽必须存在且为空（非空槽应走覆盖/并入选项，不在这里处理）
+	if target_slot < 0 or target_slot >= unit.armor_slots.size():
+		return {"result": "full", "school": "", "level": 0, "cap": cap, "replaced": ""}
+	if unit.armor_slots[target_slot] != null:
+		return {"result": "full", "school": "", "level": 0, "cap": cap, "replaced": ""}
+
+	var inst := ItemInstance.new()
+	inst.item_id = item_id
+	inst.count = 1
+	if not affixes.is_empty():
+		inst.affixes = affixes.duplicate()
+	unit.armor_slots[target_slot] = inst
+
+	var school := get_school_of_affixes(affixes, item_id)
+	if school == "" or not is_school(school):
+		return {"result": "plain", "school": "", "level": 0, "cap": cap, "replaced": ""}
+
+	# 同步机制：同流派 count+1（等级不倒退、按 cap 封顶）；不同流派新增机制
+	var mechs: Dictionary = _ensure_mechanisms(unit)
+	if mechs.has(school):
+		var entry: Dictionary = mechs[school]
+		if not (entry is Dictionary): entry = {}
+		var old_cap := int(entry.get("cap", 1))
+		var new_cap := maxi(old_cap, cap)
+		var count := int(entry.get("count", 1)) + 1
+		entry["count"] = count
+		entry["cap"] = new_cap
+		entry["level"] = mini(count, new_cap)
+		mechs[school] = entry
+	else:
+		mechs[school] = {"level": 1, "cap": cap, "count": 1}
 	build_changed.emit(unit.unit_name)
 	SignalBus.build_awakened.emit(unit, school, 1, get_school_color(school))
 	return {"result": "awaken", "school": school, "level": 1, "cap": cap, "replaced": ""}

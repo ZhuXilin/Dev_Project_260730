@@ -27,6 +27,8 @@ static var _config_loaded : bool = false
 static var _colors : Dictionary = {}
 static var ICON_SPECS : Dictionary = {}
 static var ABNORMAL_TEXT_SPECS : Dictionary = {}
+## ★ v7.98：异常显示名（取自配置 abnormal_texts），与头顶文字开关无关，供信息面板使用
+static var _status_display_names : Dictionary = {}
 
 static var COLOR_SOULFIRE_READY : Color = Color(0.9098, 0.4902, 0.2667)
 static var COLOR_SOULFIRE_IDLE : Color = Color(1, 1, 1, 1)
@@ -82,17 +84,21 @@ static func ensure_config_loaded() -> void:
 		ICON_SPECS[str(id)] = spec
 	if ICON_SPECS.is_empty():
 		_fallback_specs()
-	# 异常文字标记
-	var texts_raw : Dictionary = cfg.get("abnormal_texts", {})
+	# ★ v7.97：异常剩余回合文字标记（焰N/伤N 等）——由配置开关控制。
+	#   默认关闭：玩家反馈这类文字（如 boss 头顶"灼1/伤1"）干扰视觉，异常状态已有图标表达。
+	#   需要恢复时在 status_icons.json 设 show_abnormal_texts=true 并填 abnormal_texts。
 	ABNORMAL_TEXT_SPECS.clear()
+	# ★ v7.98：显示名无条件读取（信息面板用），与头顶文字开关无关
+	var texts_raw : Dictionary = cfg.get("abnormal_texts", {})
+	_status_display_names.clear()
 	for t in texts_raw.keys():
 		var td : Dictionary = texts_raw[t] as Dictionary
-		ABNORMAL_TEXT_SPECS[str(t)] = [str(td.get("text", "")), _color_of(colors, str(td.get("color", "pale")), COLOR_PALE)]
-	if ABNORMAL_TEXT_SPECS.is_empty():
-		ABNORMAL_TEXT_SPECS = {
-			"灼烧": ["焰", COLOR_RED_BURN], "冻寒": ["霜", Color(0.45, 0.75, 0.95)],
-			"易伤": ["伤", COLOR_RED_BURN],
-		}
+		_status_display_names[str(t)] = str(td.get("text", ""))
+	var show_abnormal_texts : bool = bool(cfg.get("show_abnormal_texts", false))
+	if show_abnormal_texts:
+		for t in texts_raw.keys():
+			var td2 : Dictionary = texts_raw[t] as Dictionary
+			ABNORMAL_TEXT_SPECS[str(t)] = [str(td2.get("text", "")), _color_of(colors, str(td2.get("color", "pale")), COLOR_PALE)]
 
 
 static func _color_of(colors: Dictionary, key: String, fallback: Color) -> Color:
@@ -311,6 +317,51 @@ func _eval_condition(id: String, unit: Node2D) -> bool:
 					return int((bv as Dictionary).get("turns", 0)) > 0
 			return false
 	return false
+
+
+## ★ v7.98：收集单位当前所有【负面异常】及剩余回合，供单位信息面板显示。
+##   头顶文字标记已关闭（show_abnormal_texts=false），信息集中到面板。
+##   返回 [{name:String, turns:int}, ...]，按固定顺序、只含 turns>0。
+static func collect_active_statuses(unit: Node2D) -> Array:
+	var result : Array = []
+	if unit == null or not is_instance_valid(unit):
+		return result
+	# 显示名优先取配置的 abnormal_texts（如 灼烧→"焰"、易伤→"伤"），取不到用中文全称
+	ensure_config_loaded()
+	var names : Dictionary = _status_display_names.duplicate()
+	var default_names : Dictionary = {
+		"灼烧": "灼烧", "冻寒": "冻寒", "中毒": "中毒",
+		"眩晕": "眩晕", "减速": "减速", "禁疗": "禁疗", "易伤": "易伤",
+	}
+	for k in default_names.keys():
+		if not names.has(k) or str(names[k]) == "":
+			names[k] = str(default_names[k])
+
+	# 异常堆叠类（灼烧/冻寒/中毒）：turns 存 abnormal_stacks[type].turns
+	var stacks_v : Variant = unit.get("abnormal_stacks")
+	var stacks : Dictionary = stacks_v if stacks_v is Dictionary else {}
+	var stack_types : Array = [AbnormalManager.TYPE_BURN, AbnormalManager.TYPE_FROST, AbnormalManager.TYPE_POISON]
+	for t in stack_types:
+		var e : Variant = stacks.get(t, null)
+		if e is Dictionary:
+			var turns : int = int((e as Dictionary).get("turns", 0))
+			if turns > 0:
+				result.append({"name": str(names.get(t, t)), "turns": turns})
+
+	# StatusManager 类：眩晕/减速/禁疗/易伤（动态绑定源取最长）
+	var sm_pairs : Array = [
+		[StatusManager.STUN, "眩晕"],
+		[StatusManager.SLOW, "减速"],
+		[StatusManager.NO_HEAL, "禁疗"],
+		[StatusManager.VULNERABLE, "易伤"],
+	]
+	for pair in sm_pairs:
+		var sid : String = str(pair[0])
+		var cn : String = str(pair[1])
+		var turns : int = StatusManager.value(unit, sid)
+		if turns > 0:
+			result.append({"name": str(names.get(cn, cn)), "turns": turns})
+	return result
 
 
 func _is_alive(unit: Node2D) -> bool:
