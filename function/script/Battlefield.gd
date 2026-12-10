@@ -95,7 +95,8 @@ var _cached_info_cell: Vector2i = Vector2i(-999, -999)
 var _cached_info_has_orb: bool = false   ## 该格掉落物缓存，避免静止时 tooltip 不刷新
 ## ★ v7.96：鼠标正悬停在遗物/光环图标上——CursorController 据此暂停每帧 hide，
 ##   否则遗物信息面板"mouse_entered 显示 → 同帧 force_hide 隐藏"瞬间消失。
-var _relic_hovering: bool = false
+##   public：由 PanelManager / CursorController 跨组件读写。
+var relic_hovering: bool = false
 var _ash_tile_layer : Node2D = null      ## ★ v7.22：灰烬地块图标层（fire001.png 序列帧循环特效）
 var _ash_fx_nodes : Dictionary = {}      ## cell -> LoopingEffectSprite；差异更新用，避免每次同步重置动画
 var _looping_effect_scene : PackedScene = null

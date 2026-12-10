@@ -80,19 +80,18 @@ func _build_groups():
 	_groups_built = true
 
 	var explicit_map : Dictionary = {}
-	var max_wave_in_scene : int = 1
-	
 	for u in enemies:
 		var w : int = int(u.get_meta("wave", 1))
-		max_wave_in_scene = maxi(max_wave_in_scene, w)
 		if not explicit_map.has(w):
 			explicit_map[w] = []
 		explicit_map[w].append(u)
 
-	# ★ 核心：结合地图配置与场景实际波次
-	var target_total : int = max_wave_in_scene
+	# ★ 预埋波次（场景里摆的敌人组）只是可用上限；节点实际启用多少波由
+	#   MapGenerator 按难度决定并写入 map_data.max_waves。
+	#   不再用 max(场景波次, 配置波次) 去硬凑波次，也不再补空组刷随机增援。
+	var target_total : int = 1
 	if _map_data != null:
-		target_total = maxi(max_wave_in_scene, _map_data.max_waves)
+		target_total = maxi(1, _map_data.max_waves)
 
 	_build_groups_by_target(explicit_map, target_total)
 
@@ -110,28 +109,58 @@ func _build_groups_by_target(wave_map: Dictionary, target_total: int):
 	_next_wave_delay = 0
 	_warning_shown = false
 
-	_type_total_waves = maxi(1, target_total)
+	var preplaced_waves : int = groups.size()
+	_type_total_waves = maxi(1, mini(preplaced_waves, target_total))
 
-	# 如果只有 1 波，不开启波次隐藏
-	if _type_total_waves <= 1:
-		wave_advanced.emit(1, 1)
-		return
+	# ★ 场景敌人全挤在 wave1（没配 wave_idx）但节点启用了多波时，
+	#   把已有敌人轮流均摊到启用波次；不再造空组、也不随机增援。
+	if preplaced_waves == 1 and target_total > 1:
+		var all_units : Array = (groups[0] as Array).duplicate()
+		if all_units.size() >= target_total:
+			var split : Array = []
+			for wi in range(target_total):
+				split.append([])
+			# ★ Boss 固定锁定第 1 波：均摊前先挑出来，避免 Boss 被甩到后续波次
+			#   导致开场只剩杂兵（"Boss 对话后消失"）。
+			var rest : Array = []
+			for u in all_units:
+				if _is_boss_unit(u):
+					(split[0] as Array).append(u)
+					u.set_meta("wave", 1)
+				else:
+					rest.append(u)
+			# 第 1 波已被 Boss 占用，其余敌人从第 2 波开始均摊，避免末尾空组刷随机增援
+			var rest_waves : int = maxi(1, target_total - 1)
+			for i in range(rest.size()):
+				var gi : int = 1 + (i % rest_waves)
+				(split[gi] as Array).append(rest[i])
+			groups = split
+			var counts : Array = []
+			for g in split: counts.append((g as Array).size())
+			print("[Wave] 场景敌人未分波，按启用波次均摊到 %d 波：各波 %s 个" % [
+				target_total, str(counts)])
 
-	# 隐藏第 2 波及以后的所有单位
-	for gi in range(1, groups.size()):
+	_type_total_waves = mini(groups.size(), target_total)
+
+	# ★ 兜底：场景本身预埋了多波、Boss 却摆在第 2 波以后时，把它抽回第 1 组。
+	#   与上面的均摊锁定幂等——均摊阶段已锁第 1 波时这里不做任何事。
+	_lock_boss_to_first_group(groups)
+
+	# 隐藏第 2 波及以后的所有待激活单位（只收录启用波次内的组）
+	for gi in range(1, _type_total_waves):
 		var g : Array = groups[gi]
 		for u in g:
 			if not is_instance_valid(u): continue
 			_hide_unit(u)
 		_pending_groups.append(g)
 
-	# ★ 如果地图要求的总波次 > 场景里实际摆的波次，补空组（触发动态增援）
-	var missing_waves : int = _type_total_waves - groups.size()
-	for i in range(missing_waves):
-		_pending_groups.append([]) # 空组，在激活时会调用 _spawn_reinforcements
+	# ★ 预埋波次多于启用波次：多余组永久禁用，不进入待命队列、不计入胜负统计。
+	for gi in range(_type_total_waves, groups.size()):
+		_disable_group(groups[gi])
 
-	print("[Wave] 场景摆放最高 %d 波，地图要求 %d 波，实际生成 %d 个待命组" % [
-		groups.size(), _type_total_waves, _pending_groups.size()])
+	print("[Wave] 预埋 %d 波，节点启用 %d 波，待命 %d 组，禁用 %d 组" % [
+		preplaced_waves, _type_total_waves, _pending_groups.size(),
+		maxi(0, groups.size() - _type_total_waves)])
 	wave_advanced.emit(1, _type_total_waves)
 
 
@@ -143,6 +172,39 @@ func _hide_unit(u: Unit):
 	u.hit_points = u.unit_stats.max_hp
 	if u is CollisionObject2D:
 		(u as CollisionObject2D).set_collision_layer_value(1, false)
+
+
+## 预埋但本节点未启用的波次：隐藏并打标，胜负统计与格子占用都不再考虑它们。
+func _disable_group(g: Array) -> void:
+	for u in g:
+		if not is_instance_valid(u): continue
+		u.set_meta("wave_disabled", true)
+		_hide_unit(u)
+
+
+func _is_boss_unit(u) -> bool:
+	if not is_instance_valid(u) or u.unit_stats == null:
+		return false
+	return bool(u.unit_stats.is_boss)
+
+
+## 把所有 Boss 从第 2 波及以后抽回第 1 组，保证开场就能看到 Boss。
+## 从后往前删，避免 remove_at 造成索引错位。
+func _lock_boss_to_first_group(groups: Array) -> void:
+	if groups.is_empty():
+		return
+	var first : Array = groups[0]
+	for gi in range(1, groups.size()):
+		var g : Array = groups[gi]
+		for i in range(g.size() - 1, -1, -1):
+			var u = g[i]
+			if not _is_boss_unit(u):
+				continue
+			(g as Array).remove_at(i)
+			first.append(u)
+			u.set_meta("wave", 1)
+			# 原本在第 2 波以后的 Boss 已被生成器隐藏，抽回第 1 波要恢复出场
+			_show_unit(u)
 
 
 func _show_unit(u: Unit):

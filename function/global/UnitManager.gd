@@ -219,9 +219,11 @@ func is_attack_target_of(attacker : Unit, occupant : Unit) -> bool:
 
 ## 不管 visible，只要 hit_points > 0 且在该格就算占用。
 ## 用于波次出场 / 玩家出生前检测"隐藏的波次敌人占坑"。
+## 预埋但本节点未启用的波次（wave_disabled）不占坑，等同不存在。
 func get_unit_at_cell_including_hidden(cell: Vector2i) -> Unit:
 	for unit in unit_list:
 		if not is_instance_valid(unit): continue
+		if unit.get_meta("wave_disabled", false): continue
 		if unit.grid_cell == cell and unit.hit_points > 0:
 			return unit
 	return null

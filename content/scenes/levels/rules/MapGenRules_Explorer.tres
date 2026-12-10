@@ -15,6 +15,7 @@ min_noncombat_per_day = 2
 intensity_by_layer = Array[int]([0, 0, 1, 1, 2])
 intensity_jitter = 0
 wave_by_layer = Array[int]([1, 1, 2, 2, 2])
+wave_by_intensity = Array[int]([1, 2, 2, 3])
 reinforce_by_layer = Array[int]([0, 0, 0, 1, 1])
 reward_mult_requires_intensity = true
 reward_mult_pool = Array[float]([1.0, 1.5])

@@ -128,9 +128,9 @@ func update_cursor_and_mouse() -> void:
 		# ★ v7.96：鼠标在遗物/光环图标上时，PanelManager 已显示对应信息面板，
 		#   这里不能再每帧 emit hide——否则面板"显示后同帧被隐藏"瞬间消失。
 		#   移出图标由 mouse_exited → _hide_relic_hover_info 负责隐藏并清标志。
-		if _bf._relic_hovering:
+		if _bf.relic_hovering:
 			return
-		_bf._relic_hovering = false
+		_bf.relic_hovering = false
 		SignalBus.request_hide_info.emit()
 		return
 

@@ -1751,11 +1751,11 @@ func _buy_relic_by_drag(data: Dictionary, target = null) -> void:
 	var idx : int = int(data.get("shop_candidate_idx", -1))
 	var is_roll : bool = bool(data.get("is_roll_relic", false))
 	# ★ v7.94：读取玩家拖拽落点的具体槽位——空槽装入 / 占用槽替换。
-	var target_slot : int = -1
+	var drop_slot : int = -1
 	if target != null and is_instance_valid(target) and target is Control:
-		target_slot = int(target.get_meta("roll_index" if is_roll else "passive_index", -1))
+		drop_slot = int(target.get_meta("roll_index" if is_roll else "passive_index", -1))
 	# ★ v7.94：槽位 UI 重建已统一收进 buy_to_slot，这里不再重复构建
-	_relic_shop.buy_to_slot(idx, is_roll, target_slot)
+	_relic_shop.buy_to_slot(idx, is_roll, drop_slot)
 
 
 func _sell_relic(data: Dictionary) -> void:

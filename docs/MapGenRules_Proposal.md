@@ -23,7 +23,8 @@
 | 保底 | `min_noncombat_per_day` | int | 1 | 0~3 | 全天非战斗节点下限 | L2 |
 | 强度曲线 | `intensity_by_layer` | Array[int] | `[0,1,1,2,3]` | 每项 0~3 | 按层给强度基线，仍由 `intensity` 折算敌方等级 | L2 |
 | 强度曲线 | `intensity_jitter` | int | 0 | 0~1 | 在基线上上下浮动的档数 | L2 |
-| 波次 | `wave_by_layer` | Array[int] | `[1,2,2,3,3]` | 每项 1~5 | 按层给最大波数 | L2 |
+| 波次 | `wave_by_layer` | Array[int] | `[1,2,2,3,3]` | 每项 1~5 | 按层给预埋波次上限，难度提升不能越过 | L2 |
+| 波次 | `wave_by_intensity` | Array[int] | `[1,2,3,4]` | 每项 1~5，按强度档 0~3 | 难度越高启用波次越多；结果再被 `wave_by_layer` 封顶，写入 `map_data.max_waves` | L2 |
 | 波次 | `reinforce_by_layer` | Array[int] | `[0,0,1,1,2]` | 每项 0~3 | 按层给每波增援数 | L2 |
 | 奖励耦合 | `reward_mult_requires_intensity` | bool | true | — | 倍率 >1 的节点必须配强度档（编辑器已有同款校验） | L2 |
 | 奖励耦合 | `reward_mult_pool` | Array[float] | `[1.0, 2.0]` | 1.0~2.0 | 高收益节点倍率候选池，随机抽取 | L2 |

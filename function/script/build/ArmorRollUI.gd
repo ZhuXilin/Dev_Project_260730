@@ -701,11 +701,7 @@ func _on_place(ud: UnitData, slot_idx: int = -1) -> void:
 	var item_id := str(_current.get("item_id", ""))
 	var quality := str(_current.get("quality", "common"))
 	var affixes : Array = _current.get("affixes", [])
-	var school : String = str(_current.get("school", ""))
-	var cap : int = BuildManager.get_quality_cap(quality)
-	var idata : ItemData = ItemManager.get_item_data(item_id)
-	var icon : Texture2D = idata.icon if idata != null else null
-	var color : Color = BuildManager.get_school_color(school) if school != "" else Color.WHITE
+	var _school : String = str(_current.get("school", ""))
 	var affix_text : String = _affix_summary(affixes)
 	var mechs : Array = BuildManager.get_unit_mechanisms(ud)
 
@@ -724,57 +720,33 @@ func _on_place(ud: UnitData, slot_idx: int = -1) -> void:
 		_do_apply_armor(ud, item_id, quality, affixes, slot_idx)
 		return
 
-	# ---- 选项A：并入同流派（累积同流派件数，词条随本次防具展示） ----
-	var same : Dictionary = {}
-	for m in mechs:
-		if str(m.get("school", "")) == school:
-			same = m
-			break
-	var can_strengthen : bool = not same.is_empty()
-	# ★ v6.62z：封顶判定与 BuildManager.apply_armor 一致——cap 取 max 后 Lv 未提升才算封顶
-	var is_capped : bool = false
-	if can_strengthen:
-		var old_cap : int = maxi(int(same.get("cap", 1)), cap)
-		var new_lv : int = mini(int(same.get("count", 1)) + 1, old_cap)
-		is_capped = new_lv <= int(same.get("level", 1))
-	var a_title : String = ""
-	var a_detail : String = ""
-	if can_strengthen:
-		if is_capped:
-			a_title = "并入同流派 · %s（已达上限）" % school
-			a_detail = "已达当前上限：返还金币，或替换该流派防具词条"
-		else:
-			a_title = "并入同流派 · %s（当前 %d 件）" % [school, int(same.get("count", 1))]
-			a_detail = "同流派件数 +1；新词条：" + affix_text
-	else:
-		a_title = "装备新流派 · %s" % school
-		a_detail = "同流派件数 +1；新词条：" + affix_text
-	var cb_a := func():
-		if is_capped:
-			_show_capped_choice(ud, slot_idx, school, affixes)
-		else:
-			_do_apply_armor(ud, item_id, quality, affixes)
-
-	# ---- 选项B：替换（覆盖点击槽所在流派，用新流派与新词条） ----
-	if slot_school == "":
+	# ★ v7.100：点击【已占用槽】→ 简单 confirm 问是否替换该防具。
+	#   旧版用 show_choice 给"并入/替换"两选项，但两者结果常常一样、玩家困惑，
+	#   改为两按钮确认：确定=覆盖该槽，取消=重新选落点。
+	if slot_idx >= 0 and slot_idx < ud.armor_slots.size() and slot_school != "":
+		var old_inst : ItemInstance = ud.armor_slots[slot_idx] as ItemInstance
+		var old_name : String = slot_school
+		if old_inst != null:
+			var old_data : ItemData = ItemManager.get_item_data(old_inst.item_id)
+			if old_data != null and old_data.name != "":
+				old_name = old_data.name
+		var inherit_lv : int = 1
 		for m in mechs:
-			slot_school = str(m.get("school", ""))
-			break
-	var inherit_lv : int = 1
-	for m in mechs:
-		if str(m.get("school", "")) == slot_school:
-			inherit_lv = maxi(1, int(m.get("level", 1)))
-			break
-	var b_title : String = "替换 · %s → %s" % [slot_school if slot_school != "" else "空槽", school]
-	var b_detail : String = "替换该槽流派与词条：" + affix_text
-	var cb_b := func(): _do_overwrite_at(ud, slot_idx, slot_school, item_id, quality, affixes, inherit_lv)
+			if str(m.get("school", "")) == slot_school:
+				inherit_lv = maxi(1, int(m.get("level", 1)))
+				break
+		var replace_cb := func():
+			_do_overwrite_at(ud, slot_idx, slot_school, item_id, quality, affixes, inherit_lv)
+		var cancel_cb := func(): _open_equipment_for_pick()
+		var confirm_parent : Node = get_tree().current_scene if get_tree() != null else self
+		Globals.show_confirm(confirm_parent,
+			"用新防具【%s】替换 %s 的【%s】？\n新词条：%s" % [
+				str(_current.get("name", item_id)), ud.display_name, old_name, affix_text],
+			"替换", "取消", replace_cb, cancel_cb)
+		return
 
-	var confirm_parent : Node = get_tree().current_scene if get_tree() != null else self
-	Globals.show_choice(confirm_parent,
-		"抽到：%s  【%s】%s" % [str(_current.get("name", item_id)), school, quality],
-		{"title": a_title, "detail": a_detail, "icon": icon, "color": color, "cb": cb_a},
-		{"title": b_title, "detail": b_detail, "icon": icon, "color": color, "cb": cb_b},
-		func(): _on_merge_cancelled())
+	# ---- 兜底：无具体槽位（降级路径）→ 走默认 apply_armor 落位 ----
+	_do_apply_armor(ud, item_id, quality, affixes)
 
 
 ## ★ v7.68：同流派已达上限二选一——返还本次 roll 金币 / 替换该流派防具词条。

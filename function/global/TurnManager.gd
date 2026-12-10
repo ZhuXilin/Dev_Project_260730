@@ -14,6 +14,7 @@ var last_moved_unit : Unit = null
 var enemy_ai : EnemyAI = null
 var map_functions: Dictionary = {}
 var _battle_ready : bool = false
+var _battle_had_player : bool = false
 
 func _ready():
 	UnitManager.unit_removed.connect(_on_unit_removed)
@@ -45,23 +46,30 @@ static func _is_active_enemy(u) -> bool:
 	return u.visible and u.process_mode != Node.PROCESS_MODE_DISABLED
 
 
+## 预埋但本节点未启用的波次不参与任何胜负统计
+static func _is_disabled_wave_unit(u) -> bool:
+	return u.get_meta("wave_disabled", false)
+
+
 func check_victory():
 	if not _battle_ready: return
 	var player_count = 0
 	var enemy_count = 0                 # 已激活敌人：用于「敌人全灭 / 推进下一波」
-	var total_enemy_count = 0           # 含未激活波次：用于「玩家全灭」判定
 	for u in UnitManager.unit_list:
 		if not is_instance_valid(u): continue
 		if u.hit_points <= 0: continue
+		if _is_disabled_wave_unit(u): continue
 		if u.unit_stats.team_id == 0:
 			player_count += 1
-		else:
-			total_enemy_count += 1
-			if _is_active_enemy(u):
-				enemy_count += 1
+		elif _is_active_enemy(u):
+			enemy_count += 1
 
-	if player_count == 0 and total_enemy_count == 0: return
-	if player_count == 0:
+	if player_count > 0:
+		_battle_had_player = true
+	elif not _battle_had_player:
+		# 单位还没注册完，别误判开局失败
+		return
+	else:
 		_trigger_victory(1)
 		return
 		

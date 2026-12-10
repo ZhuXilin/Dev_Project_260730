@@ -774,7 +774,8 @@ func _build_rules_tab(parent: Control) -> Control:
 		["全天非战斗下限", _mk_int_spin(_rules.min_noncombat_per_day, 0, 5)],
 		["强度抖动", _mk_int_spin(_rules.intensity_jitter, 0, 2)],
 		["强度曲线(按层)", _mk_line(_array_to_text(_rules.intensity_by_layer))],
-		["波次曲线(按层)", _mk_line(_array_to_text(_rules.wave_by_layer))],
+		["波次上限(按层)", _mk_line(_array_to_text(_rules.wave_by_layer))],
+		["强度→启用波次", _mk_line(_array_to_text(_rules.wave_by_intensity))],
 		["增援曲线(按层)", _mk_line(_array_to_text(_rules.reinforce_by_layer))],
 		["倍率池", _mk_line(_array_to_text(_rules.reward_mult_pool))],
 	]:
@@ -822,9 +823,12 @@ func _sync_rules_from_ui() -> void:
 	var ib: Control = _find_row_control("强度曲线(按层)", "LineEdit")
 	if ib != null:
 		_rules.intensity_by_layer = _parse_int_array((ib as LineEdit).text, _rules.intensity_by_layer)
-	var wb: Control = _find_row_control("波次曲线(按层)", "LineEdit")
+	var wb: Control = _find_row_control("波次上限(按层)", "LineEdit")
 	if wb != null:
 		_rules.wave_by_layer = _parse_int_array((wb as LineEdit).text, _rules.wave_by_layer)
+	var wi: Control = _find_row_control("强度→启用波次", "LineEdit")
+	if wi != null:
+		_rules.wave_by_intensity = _parse_int_array((wi as LineEdit).text, _rules.wave_by_intensity)
 	var rb: Control = _find_row_control("增援曲线(按层)", "LineEdit")
 	if rb != null:
 		_rules.reinforce_by_layer = _parse_int_array((rb as LineEdit).text, _rules.reinforce_by_layer)

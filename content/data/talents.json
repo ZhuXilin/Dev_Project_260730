@@ -260,7 +260,7 @@
   "active_taunt": {
     "id": "active_taunt",
     "display_name": "砥石",
-    "description": "伤害 ×2.0，获得护甲免疫一次物理受击",
+    "description": "常驻物理减伤 20%；爆发时伤害 ×2.0 并获得护甲免疫一次物理受击",
     "flavor": "",
     "school": "力量",
     "rarity": "rare",
@@ -273,7 +273,8 @@
     "effect_params": {
       "damage_mult": 2.0,
       "grant_shell": true,
-      "soul_fire_cost": 3
+      "soul_fire_cost": 3,
+      "passive_physical_reduction": 0.2
     },
     "compatible_units": [],
     "unlock_type": "default",

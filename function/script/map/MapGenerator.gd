@@ -480,10 +480,12 @@ static func _apply_wave_from_layout(nodes: Array, day_layout: MapLayoutDay, rng:
 			continue
 
 		# ★ L2：layout 上的显式值优先；没配的值由 rules 按层补默认。
+		# 这是"预埋波次上限"，不是最终启用波数——最终值在强度确定后再算。
+		var preset_max_waves : int = 1
 		if layout_node.max_waves > 1:
-			map_node.map_data.max_waves = layout_node.max_waves
+			preset_max_waves = layout_node.max_waves
 		elif rules != null:
-			map_node.map_data.max_waves = rules.roll_wave(map_node.layer)
+			preset_max_waves = rules.roll_wave(map_node.layer)
 
 		if layout_node.reinforcement_count > 0:
 			map_node.map_data.reinforcement_count = layout_node.reinforcement_count
@@ -503,6 +505,14 @@ static func _apply_wave_from_layout(nodes: Array, day_layout: MapLayoutDay, rng:
 		# ★ L3：BOSS 当天强度偏移（终局日拉高）
 		if map_node.node_type == MapNode.NodeType.BOSS and day_rule != null and day_rule.boss_intensity_bonus != 0:
 			map_node.map_data.intensity = clampi(map_node.map_data.intensity + day_rule.boss_intensity_bonus, 0, 3)
+
+		# ★ 节点随机出的难度决定启用波次：难度越高波次越多，但不超过预埋上限。
+		#   map_data.max_waves 存的是"本次实际启用波数"，地图按钮/胜利评级也按这个口径显示。
+		#   Boss 节点照样按难度分波——Boss 单位由 WaveManager 强制锁定在第 1 波出场。
+		var enabled_waves : int = preset_max_waves
+		if rules != null:
+			enabled_waves = rules.waves_for_intensity(map_node.map_data.intensity)
+		map_node.map_data.max_waves = clampi(enabled_waves, 1, preset_max_waves)
 
 		# 高收益倍率：显式值优先，否则走倍率池；倍率>1 且规则要求时必须带强度
 		var mult: float = 1.0

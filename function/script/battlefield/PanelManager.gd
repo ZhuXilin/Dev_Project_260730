@@ -204,7 +204,7 @@ func update_relic_icons() -> void:
 	# ★ v7.96：遗物图标重建时旧按钮被 queue_free，其 mouse_exited 可能不触发，
 	#   先清悬停标志，避免 CursorController 误以为仍在悬停而不隐藏面板。
 	if _bf:
-		_bf._relic_hovering = false
+		_bf.relic_hovering = false
 	for child in _bf.relic_icon_container.get_children():
 		child.queue_free()
 
@@ -255,7 +255,7 @@ func update_relic_icons() -> void:
 			# ★ v7.96：进入遗物图设置悬停标志，供 CursorController 暂停每帧 hide，
 			#   否则信息面板"显示后同帧被隐藏"瞬间消失。
 			btn.mouse_entered.connect(func():
-				_bf._relic_hovering = true
+				_bf.relic_hovering = true
 				_show_relic_hover_info(r_id))
 			btn.mouse_exited.connect(_hide_relic_hover_info)
 
@@ -292,7 +292,7 @@ func update_relic_icons() -> void:
 			btn.tooltip_text = ""
 			btn.pressed.connect(_on_aura_icon_clicked.bind(aid))
 			btn.mouse_entered.connect(func():
-				_bf._relic_hovering = true
+				_bf.relic_hovering = true
 				_show_aura_hover_info(aid))
 			btn.mouse_exited.connect(_hide_relic_hover_info)
 
@@ -354,7 +354,7 @@ func _show_aura_hover_info(aid: String):
 
 func _hide_relic_hover_info():
 	if _bf:
-		_bf._relic_hovering = false
+		_bf.relic_hovering = false
 		_bf._on_request_hide_info()
 
 

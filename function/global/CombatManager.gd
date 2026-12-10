@@ -228,6 +228,10 @@ func calculate_reduction(defender, is_magic: bool, current_hp: int = -1, opts: D
 	# ★ v7.22：圣骑士【披甲】——物理减伤 +25%（常驻被动）
 	if not is_magic and TalentManager.has_passive(defender, "pass_armor"):
 		buff_bonus += float(TalentManager.get_passive_params(defender, "pass_armor").get("physical_reduction", 0.25))
+	# ★ 默认技能【砥石】自带常驻物减（写在 effect_params 里，slot0 固定装配即生效，
+	#   不看魂火就绪——只有爆发那一下硬的话，平时依旧没有"重甲"体感）。
+	if not is_magic and TalentManager.has_passive(defender, "active_taunt"):
+		buff_bonus += float(TalentManager.get_passive_params(defender, "active_taunt").get("passive_physical_reduction", 0.0))
 	var guard_self_bonus : float = 0.0
 	if use_guard_self:
 		guard_self_bonus = _num(defender.get("guard_self_dr"))

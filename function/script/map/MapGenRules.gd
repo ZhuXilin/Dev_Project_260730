@@ -31,7 +31,10 @@ enum ScenePoolStrategy { ALL, PREFER_RARE_OBJECTIVE }
 # ---- 强度 / 波次 ----
 @export var intensity_by_layer: Array[int] = [0, 1, 1, 2, 3]
 @export var intensity_jitter: int = 0
+## 预埋波次上限（按层）：节点最多可用的波次数，难度只能在不超过它的范围内启用波次
 @export var wave_by_layer: Array[int] = [1, 2, 2, 3, 3]
+## 难度→启用波次：下标为强度档 0~3，难度越高启用的波次越多；最终还会被 wave_by_layer 封顶
+@export var wave_by_intensity: Array[int] = [1, 2, 3, 4]
 @export var reinforce_by_layer: Array[int] = [0, 0, 1, 1, 2]
 
 # ---- 奖励 ----
@@ -66,8 +69,19 @@ func roll_intensity(layer: int, rng: RandomNumberGenerator) -> int:
 	return clampi(base + jitter, 0, 3)
 
 
+## 预埋上限：地图节点最多允许存在多少波（难度提升不能越过这条线）
 func roll_wave(layer: int) -> int:
 	return maxi(1, _layer_value(wave_by_layer, layer, 1))
+
+
+## 按强度档推导实际启用的波次数；难度越高波次越多，但调用方需要用 roll_wave 再封顶
+func waves_for_intensity(intensity: int) -> int:
+	var i : int = clampi(intensity, 0, 3)
+	if i >= wave_by_intensity.size() and wave_by_intensity.size() > 0:
+		i = wave_by_intensity.size() - 1
+	if i < wave_by_intensity.size():
+		return maxi(1, wave_by_intensity[i])
+	return maxi(1, intensity + 1)
 
 
 func roll_reinforce(layer: int) -> int:
