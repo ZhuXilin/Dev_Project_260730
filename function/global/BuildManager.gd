@@ -82,14 +82,14 @@ const DEFAULT_MECHANISM_SLOTS: int = 2
 const QUALITY_CAP: Dictionary = {"common": 2, "rare": 3, "epic": 4, "legendary": 4}
 
 ## 价格兜底（读取 economy_config.json 失败时使用）
-const FALLBACK_ROLL_BASE: int = 100
-const FALLBACK_ROLL_STEP: int = 50
+const FALLBACK_ROLL_BASE: int = 60
+const FALLBACK_ROLL_STEP: int = 25
 const FALLBACK_UPGRADE_COSTS: Array = [100, 300, 900, 1800, 3500]  # 魂栈商店等级（共用旧键，不动）
 ## ★ v6.72：防具 roll 品质升级独立曲线（跨场持久，第二天初中期到顶）
 const FALLBACK_ROLL_UPGRADE_COSTS: Array = [150, 350, 650, 1000, 1400]
 const FALLBACK_ROLL_COST_FLOOR: int = 30
-## ★ v6.62z：每场战斗首次防具 roll 固定 50G（不参与 100+50n 递增）
-const FIRST_ROLL_COST: int = 50
+## ★ v8.x：每场战斗首次防具 roll 固定 40G（不参与 60+25n 递增）
+const FIRST_ROLL_COST: int = 40
 const FALLBACK_MERGE_COST: int = 200
 
 var _econ: Dictionary = {}
@@ -1160,20 +1160,22 @@ func place_skill(unit: UnitData, talent_id: String) -> bool:
 # ============================================================
 
 func get_roll_cost(roll_count_in_session: int) -> int:
-	var base := int(_shop.get("base_reset_cost", FALLBACK_ROLL_BASE))
-	var step := int(_shop.get("reset_step", FALLBACK_ROLL_STEP))
+	# ★ v8.x：防具 roll 用独立曲线（roll_base_cost/roll_step），不再与魂栈刷新共用 base_reset_cost/reset_step。
+	#   首次固定 first_roll_cost；第 N 次（N≥2）= base + step*(N-2)，即 n=1 时为 base。
+	var base := int(_shop.get("roll_base_cost", FALLBACK_ROLL_BASE))
+	var step := int(_shop.get("roll_step", FALLBACK_ROLL_STEP))
+	var first := int(_shop.get("first_roll_cost", FIRST_ROLL_COST))
 	var n := maxi(0, roll_count_in_session)
-	# ★ v6.62z：每场首次 roll 固定 50G，不参与 100+50n 递增；离开结算重置计数。
 	#   _roll_count 是 ArmorRollUI 的场结算内成员，UI 关闭即销毁，天然实现"离开结算重置"。
-	# ★ v6.59：老虎机遗物——定额筹码（价格不随连续 roll 递增）
+	# ★ 定额筹码：价格恒等于首次价（"无论转多少次，价钱都像第一次那样诚实"）
 	var sm: Dictionary = GameState.get_slot_machine_relic_effects()
 	var cost : float
 	if n == 0:
-		cost = float(FIRST_ROLL_COST)
+		cost = float(first)
+	elif bool(sm.get("roll_no_price_growth", false)):
+		cost = float(first)
 	else:
-		if bool(sm.get("roll_no_price_growth", false)):
-			n = 0
-		cost = float(base + step * n)
+		cost = float(base + step * (n - 1))
 	# ★ 节俭之轮：花费 -N（效果值存 0.2 表示 20%）
 	var discount := float(sm.get("roll_cost_discount", 0.0))
 	if discount > 0.0:

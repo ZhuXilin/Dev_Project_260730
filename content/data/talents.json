@@ -162,7 +162,7 @@
   "active_fireball": {
     "id": "active_fireball",
     "display_name": "陨石球",
-    "description": "物法双伤，各自 ×1.8",
+    "description": "物法双伤，各自 ×1.8；常驻魔法减伤 20%",
     "flavor": "",
     "school": "智力",
     "rarity": "epic",
@@ -176,7 +176,8 @@
       "damage_mult": 1.8,
       "magic_damage_mult": 1.8,
       "dual_damage": true,
-      "soul_fire_cost": 5
+      "soul_fire_cost": 5,
+      "passive_magic_reduction": 0.2
     },
     "compatible_units": [],
     "unlock_type": "default",
@@ -195,7 +196,7 @@
   "active_mass_heal": {
     "id": "active_mass_heal",
     "display_name": "群体治愈",
-    "description": "目标所在九宫格范围治疗",
+    "description": "目标所在九宫格范围治疗；常驻魔法减伤 20%",
     "flavor": "",
     "school": "信仰",
     "rarity": "epic",
@@ -208,7 +209,8 @@
     "effect_params": {
       "mass_heal_percent": 1.0,
       "heal_area": 9,
-      "soul_fire_cost": 4
+      "soul_fire_cost": 4,
+      "passive_magic_reduction": 0.2
     },
     "compatible_units": [],
     "unlock_type": "default",
@@ -227,7 +229,7 @@
   "active_dragon_breath": {
     "id": "active_dragon_breath",
     "display_name": "龙息",
-    "description": "九宫格范围伤害，伤害 ×1.5",
+    "description": "九宫格范围伤害，伤害 ×1.5；常驻魔法减伤 20%",
     "flavor": "",
     "school": "信仰",
     "rarity": "legendary",
@@ -241,7 +243,8 @@
       "damage_mult": 1.5,
       "range_bonus": 1,
       "aoe_area": 9,
-      "soul_fire_cost": 5
+      "soul_fire_cost": 5,
+      "passive_magic_reduction": 0.2
     },
     "compatible_units": [],
     "unlock_type": "default",

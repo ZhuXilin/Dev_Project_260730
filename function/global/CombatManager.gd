@@ -42,6 +42,43 @@ const POSITION_POPUP_GAP : float = 0.15     # 多个位置后果跳字之间的�
 
 const DEBUG_DAMAGE_LOG : bool = true
 
+# ★ v8.x：核心特性范围光环常量（实时按站位查询，不写单位字段）
+const AURA_BULWARK_REDUCTION : float = 0.15    # 壁垒：相邻友军通用减伤
+const AURA_DRAGON_MIGHT_PENALTY : float = 0.10 # 龙威：相邻敌方攻击削减
+
+
+## ★ v8.x：实时查询单位当前从「壁垒」光环获得的通用减伤。
+##   遍历战场单位，若 defender 相邻有存活的我方重甲（bulwark）即返回 0.15（多源不叠加）。
+##   只处理战场 Unit（有 grid_cell + unit_stats.team_id）；竞技场/模拟器的 UnitData 不走这里。
+func get_core_aura_damage_reduction(defender) -> float:
+	if defender == null or not (defender is Unit): return 0.0
+	var us : UnitData = (defender as Unit).unit_stats
+	if us == null or us.team_id != 0: return 0.0
+	var dirs = [Vector2i(1,0), Vector2i(-1,0), Vector2i(0,1), Vector2i(0,-1)]
+	for d in dirs:
+		var near : Unit = UnitManager.get_unit_at_cell((defender as Unit).grid_cell + d)
+		if near and is_instance_valid(near) and near.hit_points > 0 \
+			and near != defender and near.has_core_trait("bulwark") \
+			and near.unit_stats != null and near.unit_stats.team_id == 0:
+			return AURA_BULWARK_REDUCTION
+	return 0.0
+
+
+## ★ v8.x：实时查询单位当前从「龙威」光环获得的攻击削减（返回负数，直接加进攻击倍率）。
+##   敌方单位相邻有存活的我方龙裔（dragon_might）即返回 -0.10（多源不叠加）。
+func get_core_aura_attack_penalty(attacker) -> float:
+	if attacker == null or not (attacker is Unit): return 0.0
+	var us : UnitData = (attacker as Unit).unit_stats
+	if us == null or us.team_id != 1: return 0.0
+	var dirs = [Vector2i(1,0), Vector2i(-1,0), Vector2i(0,1), Vector2i(0,-1)]
+	for d in dirs:
+		var near : Unit = UnitManager.get_unit_at_cell((attacker as Unit).grid_cell + d)
+		if near and is_instance_valid(near) and near.hit_points > 0 \
+			and near.has_core_trait("dragon_might") \
+			and near.unit_stats != null and near.unit_stats.team_id == 0:
+			return -AURA_DRAGON_MIGHT_PENALTY
+	return 0.0
+
 # ★ v7.24：灰烬地块已抽离到 AshTileSystem；此引用保持外部调用兼容（同一 Dictionary 实例）
 var ash_tiles : Dictionary = AshTileSystem.tiles
 
@@ -225,6 +262,9 @@ func calculate_reduction(defender, is_magic: bool, current_hp: int = -1, opts: D
 
 	var buff_bonus : float = _num(defender.get("buff_magic_reduction" if is_magic else "buff_physical_reduction"))
 	buff_bonus += _num(defender.get("buff_damage_reduction"))
+	# ★ v8.x：壁垒范围光环按当前站位实时计算（通用减伤，物魔都吃）；离开范围立即归零。
+	#   竞技场/模拟器传 UnitData，get_core_aura_damage_reduction 返回 0，自动跳过。
+	buff_bonus += get_core_aura_damage_reduction(defender)
 	# ★ v7.22：圣骑士【披甲】——物理减伤 +25%（常驻被动）
 	if not is_magic and TalentManager.has_passive(defender, "pass_armor"):
 		buff_bonus += float(TalentManager.get_passive_params(defender, "pass_armor").get("physical_reduction", 0.25))
@@ -232,6 +272,14 @@ func calculate_reduction(defender, is_magic: bool, current_hp: int = -1, opts: D
 	#   不看魂火就绪——只有爆发那一下硬的话，平时依旧没有"重甲"体感）。
 	if not is_magic and TalentManager.has_passive(defender, "active_taunt"):
 		buff_bonus += float(TalentManager.get_passive_params(defender, "active_taunt").get("passive_physical_reduction", 0.0))
+	# ★ v7.99：法系/信仰单位【初始技能】自带常驻魔减（与重甲【砥石】物减同口径），
+	#   让法师/修女/龙裔形成"怕物理、抗魔法"的单位特色。slot0 固定装配即生效，不看魂火就绪。
+	#   技能 id 从 unit_data.json.base_soul_skill 读，params 写在 talents.json.effect_params。
+	if is_magic:
+		var us = defender.get("unit_stats")
+		var base_skill : String = str(us.base_soul_skill) if us != null else str(defender.get("base_soul_skill", ""))
+		if base_skill != "" and TalentManager.has_passive(defender, base_skill):
+			buff_bonus += float(TalentManager.get_passive_params(defender, base_skill).get("passive_magic_reduction", 0.0))
 	var guard_self_bonus : float = 0.0
 	if use_guard_self:
 		guard_self_bonus = _num(defender.get("guard_self_dr"))
@@ -386,7 +434,7 @@ func get_current_attack_base(attacker: Unit) -> float:
 	total += float(attacker.buff_attack_flat)
 	if _is_magic_attack(s):
 		total += float(attacker.buff_magic_attack_flat)
-	total *= (1.0 + attacker.buff_attack_percent)
+	total *= (1.0 + attacker.buff_attack_percent + get_core_aura_attack_penalty(attacker))
 	if attacker.relic_strength_scale_damage > 0.0:
 		total *= (1.0 + float(s.get_effective_attr("strength")) * attacker.relic_strength_scale_damage)
 	return total
@@ -1634,6 +1682,10 @@ func apply_knockback(attacker: Unit, defender: Unit, kb: int, main_damage: int, 
 	if travel_tween:
 		await travel_tween.finished
 	var kb_res: Dictionary = GridPushManager.push(attacker, defender, kb, dir, main_damage, info)
+	# ★ v8.x：击退改变了站位，壁垒/龙威光环覆盖随之变化——
+	#   发信号让战场刷新常驻范围格 + 受光环影响的头顶属性箭头（物防↑/攻击↓）。
+	if int(kb_res.get("moved", 0)) > 0 and SignalBus.has_signal("request_refresh_aura_ranges"):
+		SignalBus.request_refresh_aura_ranges.emit()
 	var events: Array = kb_res.get("events", [])
 	var hints: Array[String] = []
 	var popup_idx : int = 0

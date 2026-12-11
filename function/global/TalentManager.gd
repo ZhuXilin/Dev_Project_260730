@@ -93,6 +93,12 @@ static func get_talent_data(talent_id: String) -> TalentData:
 	return _talent_db.get(talent_id)
 
 
+## ★ v7.99：取技能 effect_params（供属性升降状态标记等展示逻辑读取，无副作用）
+static func get_effect_params(talent_id: String) -> Dictionary:
+	var data : TalentData = get_talent_data(talent_id)
+	return data.effect_params if data != null else {}
+
+
 static func get_talent_icon(talent_id: String) -> Texture2D:
 	if talent_id == "":
 		return null

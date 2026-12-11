@@ -47,6 +47,10 @@
 	"size": 6,
 	"base_reset_cost": 100,
 	"reset_step": 50,
+	"_roll_cost_doc": "v8.x：防具 roll 独立成本曲线，与魂栈刷新(base_reset_cost/reset_step)分离。首次 first_roll_cost 固定；第 N 次(N>=2)= roll_base_cost + roll_step*(N-2)。定额筹码遗物让每次都维持首次价。",
+	"first_roll_cost": 40,
+	"roll_base_cost": 60,
+	"roll_step": 25,
 	"max_level": 5,
 	"upgrade_costs": [
 	  100,

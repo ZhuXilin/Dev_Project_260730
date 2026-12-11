@@ -108,6 +108,15 @@ static func _color_of(colors: Dictionary, key: String, fallback: Color) -> Color
 	return Color(str(v))
 
 
+## ★ v8.x：取属性升降图标的配色（供常驻范围光环格复用，保证颜色同源）。
+##   alpha 默认 0.25（v8.x 从 0.5 再减半——常驻范围格太抢眼，压到攻击格的一半）。
+static func get_attr_range_color(color_key: String, alpha: float = 0.25) -> Color:
+	ensure_config_loaded()
+	var c : Color = _color_of(_colors, color_key, COLOR_PALE)
+	c.a = alpha
+	return c
+
+
 static func _fallback_specs() -> void:
 	if not ICON_SPECS.is_empty():
 		return
@@ -197,7 +206,6 @@ func refresh(unit: Node2D, global_visible: bool = true) -> void:
 		_build_nodes()
 	_unit = unit
 	_global_visible = global_visible
-
 	var alive : bool = _is_alive(unit)
 	var is_player : bool = unit.unit_stats != null and unit.unit_stats.team_id == 0
 	# ★ v7.34：状态图标（眩晕/护盾/易伤/隐藏/蓄力/减速/冻寒/中毒/灼烧）敌我双方都要显示——
@@ -316,6 +324,21 @@ func _eval_condition(id: String, unit: Node2D) -> bool:
 				if bv is Dictionary:
 					return int((bv as Dictionary).get("turns", 0)) > 0
 			return false
+		# ★ v7.99：属性升降箭头——读 StatusManager 的标记状态（技能/词条显式激活）
+		"atk_up":   return StatusManager.has(unit, StatusManager.STAT_ATK_UP)
+		"atk_down": return StatusManager.has(unit, StatusManager.STAT_ATK_DOWN)
+		"mag_up":   return StatusManager.has(unit, StatusManager.STAT_MAG_UP)
+		"mag_down": return StatusManager.has(unit, StatusManager.STAT_MAG_DOWN)
+		"pdef_up":  return StatusManager.has(unit, StatusManager.STAT_PDEF_UP)
+		"pdef_down":return StatusManager.has(unit, StatusManager.STAT_PDEF_DOWN)
+		"mdef_up":  return StatusManager.has(unit, StatusManager.STAT_MDEF_UP)
+		"mdef_down":return StatusManager.has(unit, StatusManager.STAT_MDEF_DOWN)
+		"faith_up": return StatusManager.has(unit, StatusManager.STAT_FAITH_UP)
+		"faith_down":return StatusManager.has(unit, StatusManager.STAT_FAITH_DOWN)
+		"agi_up":   return StatusManager.has(unit, StatusManager.STAT_AGI_UP)
+		"agi_down": return StatusManager.has(unit, StatusManager.STAT_AGI_DOWN)
+		"hp_up":    return StatusManager.has(unit, StatusManager.STAT_HP_UP)
+		"hp_down":  return StatusManager.has(unit, StatusManager.STAT_HP_DOWN)
 	return false
 
 

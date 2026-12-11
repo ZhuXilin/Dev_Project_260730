@@ -299,6 +299,8 @@ func cancel_movement(unit: Unit):
 	if last_moved_unit == unit: last_moved_unit = null
 	SignalBus.request_move_unit.emit(unit, unit.grid_cell)
 	SignalBus.request_clear_highlight.emit()
+	# ★ v8.x：撤销移动不走战场移动完成回调，发信号刷新核心特性范围光环格（避免残留旧位置）
+	SignalBus.request_refresh_aura_ranges.emit()
 	InputManager.selected_unit = null
 	InputManager.interaction_phase = InputManager.Phase.IDLE
 

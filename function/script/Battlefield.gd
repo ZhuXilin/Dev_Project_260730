@@ -180,6 +180,9 @@ func _ready():
 	call_deferred("_move_ash_layer_on_top")
 	if not SignalBus.request_ash_tiles_changed.is_connected(_sync_ash_tile_visuals):
 		SignalBus.request_ash_tiles_changed.connect(_sync_ash_tile_visuals)
+	# ★ v8.x：外部位置变化（撤销移动等）后刷新核心特性范围光环格
+	if not SignalBus.request_refresh_aura_ranges.is_connected(_on_refresh_aura_ranges):
+		SignalBus.request_refresh_aura_ranges.connect(_on_refresh_aura_ranges)
 
 	if victory_panel:
 		victory_panel.visible = false
@@ -314,6 +317,7 @@ func _ready():
 
 	if highlight_manager:
 		highlight_manager.clear_highlight()
+		highlight_manager.clear_aura_ranges()  # ★ v8.x：换场清空常驻范围光环格
 	_cursor_controller.clear_attack_indicator()
 
 	if menu_blocker:
@@ -956,18 +960,29 @@ func _on_instant_move(unit: Unit, cell: Vector2i):
 		unit.update_position(cell)
 
 
+## ★ v8.x：外部位置变化（撤销移动）后重刷核心特性范围光环格
+func _on_refresh_aura_ranges():
+	if _turn_controller: _turn_controller.refresh_core_trait_auras()
+
+
 func _on_request_move_along_path(unit: Unit, path: Array):
 	camera_controller.follow_unit(unit)
+	# ★ v8.x：移动开始先收起范围光环格，到达后再展开（与其他格子动画一致）
+	if highlight_manager: highlight_manager.collapse_aura_ranges()
 	movement_animator.play_movement(unit, path, grid_to_world)
 
 
 func _on_ai_move_along_path(unit: Unit, path: Array):
 	camera_controller.follow_unit(unit)
+	# ★ v8.x：移动开始先收起范围光环格
+	if highlight_manager: highlight_manager.collapse_aura_ranges()
 	movement_animator.play_ai_movement(unit, path, grid_to_world)
 
 
 func _on_player_movement_finished(unit: Unit):
 	_function_handler.clear_function_trigger(unit)
+	# ★ v8.x：核心特性范围光环随释放者位置重算，走出/进入范围立即生效
+	if _turn_controller: _turn_controller.refresh_core_trait_auras()
 	TurnManager.on_movement_finished(unit)
 	CombatManager.drop_ash_tile(unit)     # ★ v6.2 灰烬：离开的格子留下地块
 	CombatManager.drop_ash_land_tile(unit) # ★ v7.22 龙领主【灰烬之地】：占据过的格子留下延迟地块
@@ -981,6 +996,8 @@ func _on_player_movement_finished(unit: Unit):
 
 func _on_ai_movement_finished(unit: Unit):
 	_function_handler.clear_function_trigger(unit)
+	# ★ v8.x：核心特性范围光环随释放者位置重算
+	if _turn_controller: _turn_controller.refresh_core_trait_auras()
 	TurnManager.on_ai_movement_finished(unit)
 	CombatManager.drop_ash_tile(unit)
 	CombatManager.drop_ash_land_tile(unit)  # ★ v7.22 龙领主【灰烬之地】

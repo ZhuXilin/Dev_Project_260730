@@ -338,22 +338,52 @@ func _apply_cross_bonuses():
 					unit.update_hp_label()
 
 
+## ★ v8.x：核心特性范围光环（壁垒/龙威）改由 CombatManager 按当前站位实时计算，
+##   单位走出范围立即失效、击退/召唤等任何位置变化都自动正确，不依赖回调时机。
+##   本模块只负责常驻范围格显示（_refresh_aura_range_highlights）。
+##   数值常量统一定义在 CombatManager（AURA_BULWARK_REDUCTION / AURA_DRAGON_MIGHT_PENALTY）。
+
+## 公共入口：单位位置变化（移动/击退/登场）后刷新核心特性光环与范围格
+func refresh_core_trait_auras() -> void:
+	_apply_core_trait_auras()
+
+
 func _apply_core_trait_auras():
+	# 光环数值由 CombatManager 按当前站位实时计算（见 get_core_aura_*），
+	# 不再写入单位字段——离开范围立即失效，任何位置变化都自动正确。
+	# 这里刷新常驻范围格显示 + 受光环影响的头顶属性箭头（数值实时算，图标靠这里驱动刷新）。
+	_refresh_aura_range_highlights()
+	_refresh_aura_status_icons()
+
+
+## ★ v8.x：光环相关的头顶属性箭头（壁垒→物防↑、龙威→攻击↓）按当前站位重算。
+##   StatusManager.refresh_stat_statuses 会实时查询 get_core_aura_*，
+##   但图标只在 refresh_burst_ready_icon 时重建，所以每次站位变化都要统一刷一遍。
+func _refresh_aura_status_icons() -> void:
+	for unit in UnitManager.unit_list:
+		if not is_instance_valid(unit) or unit.hit_points <= 0:
+			continue
+		if unit.has_method("refresh_burst_ready_icon"):
+			unit.refresh_burst_ready_icon()
+
+
+## ★ v8.x：常驻范围格——标记每个核心特性光环覆盖的格子。
+##   以释放者为中心，4 邻格；颜色取属性升降配色（壁垒=物防棕，龙威=攻击红）。
+func _refresh_aura_range_highlights() -> void:
+	if _bf == null or _bf.highlight_manager == null: return
 	var dirs = [Vector2i(1,0), Vector2i(-1,0), Vector2i(0,1), Vector2i(0,-1)]
+	var specs : Array = []
 	for unit in UnitManager.unit_list:
-		if unit.unit_stats.team_id != 1: continue
-		for d in dirs:
-			var near : Unit = UnitManager.get_unit_at_cell(unit.grid_cell + d)
-			if near and near.has_core_trait("dragon_might") and near.unit_stats.team_id == 0:
-				unit.buff_attack_percent -= 0.10
-				break
-	for unit in UnitManager.unit_list:
-		if unit.unit_stats.team_id != 0: continue
-		for d in dirs:
-			var near : Unit = UnitManager.get_unit_at_cell(unit.grid_cell + d)
-			if near and near.has_core_trait("bulwark") and near != unit:
-				unit.buff_damage_reduction += 0.15
-				break
+		if not is_instance_valid(unit) or unit.unit_stats == null or unit.hit_points <= 0: continue
+		if unit.has_core_trait("bulwark") and unit.unit_stats.team_id == 0:
+			# 壁垒=物防色（米沙），与属性升降图标同源；alpha 0.25（攻击格 0.5 的一半，常驻格压淡）
+			specs.append({"origin": unit.grid_cell, "dirs": dirs,
+				"color": UnitStatusIcons.get_attr_range_color("attr_physdef"), "id": "bulwark_%d" % unit.get_instance_id()})
+		elif unit.has_core_trait("dragon_might") and unit.unit_stats.team_id == 0:
+			# 龙威=攻击色（红）
+			specs.append({"origin": unit.grid_cell, "dirs": dirs,
+				"color": UnitStatusIcons.get_attr_range_color("attr_attack"), "id": "dragon_might_%d" % unit.get_instance_id()})
+	_bf.highlight_manager.show_aura_ranges(specs)
 
 
 # ============================================================

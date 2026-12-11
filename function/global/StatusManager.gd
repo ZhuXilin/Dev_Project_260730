@@ -31,6 +31,30 @@ const NO_HEAL : String = "no_heal"          # 禁疗
 const SLOW : String = "slow"                # 减速
 const VULNERABLE : String = "vulnerable"    # 易伤（受到伤害 ×1.3 + 目标减伤减半，含原圣伤）
 
+## ★ v7.99：属性升降标记状态（头顶箭头图标专用，非数值来源）。
+##   这些状态由「装备的技能 / 词条 / 常驻效果」激活，不参与伤害公式；
+##   数值仍走各自的 effect_params / affix 结算，箭头只做可视化提示。
+const STAT_ATK_UP : String = "atk_up"
+const STAT_ATK_DOWN : String = "atk_down"
+const STAT_MAG_UP : String = "mag_up"
+const STAT_MAG_DOWN : String = "mag_down"
+const STAT_PDEF_UP : String = "pdef_up"
+const STAT_PDEF_DOWN : String = "pdef_down"
+const STAT_MDEF_UP : String = "mdef_up"
+const STAT_MDEF_DOWN : String = "mdef_down"
+const STAT_FAITH_UP : String = "faith_up"
+const STAT_FAITH_DOWN : String = "faith_down"
+const STAT_AGI_UP : String = "agi_up"
+const STAT_AGI_DOWN : String = "agi_down"
+const STAT_HP_UP : String = "hp_up"
+const STAT_HP_DOWN : String = "hp_down"
+const STAT_STATUS_IDS : Array = [
+	STAT_ATK_UP, STAT_ATK_DOWN, STAT_MAG_UP, STAT_MAG_DOWN,
+	STAT_PDEF_UP, STAT_PDEF_DOWN, STAT_MDEF_UP, STAT_MDEF_DOWN,
+	STAT_FAITH_UP, STAT_FAITH_DOWN, STAT_AGI_UP, STAT_AGI_DOWN,
+	STAT_HP_UP, STAT_HP_DOWN,
+]
+
 ## 状态定义：id -> {field, category, display, permanent}
 ##   field      : 落地字段（异常类走 abnormal_stacks 的 turns 剩余回合，字段名为空）
 ##   category   : buff/debuff/neutral，供互动规则判定
@@ -46,6 +70,21 @@ const STATUS_DEFS : Dictionary = {
 	NO_HEAL:    {"field": "no_heal_rounds",     "category": "debuff", "permanent": false},
 	SLOW:       {"field": "abnormal_slow_rounds", "category": "debuff", "permanent": false},
 	VULNERABLE: {"field": "vulnerable_rounds",  "category": "debuff", "permanent": false},
+	# ★ v7.99：属性标记统一落在 Unit.stat_status_flags 字典里（permanent=无回合）
+	STAT_ATK_UP:   {"field": "stat_status_flags", "category": "buff",   "permanent": true},
+	STAT_ATK_DOWN: {"field": "stat_status_flags", "category": "debuff", "permanent": true},
+	STAT_MAG_UP:   {"field": "stat_status_flags", "category": "buff",   "permanent": true},
+	STAT_MAG_DOWN: {"field": "stat_status_flags", "category": "debuff", "permanent": true},
+	STAT_PDEF_UP:  {"field": "stat_status_flags", "category": "buff",   "permanent": true},
+	STAT_PDEF_DOWN:{"field": "stat_status_flags", "category": "debuff", "permanent": true},
+	STAT_MDEF_UP:  {"field": "stat_status_flags", "category": "buff",   "permanent": true},
+	STAT_MDEF_DOWN:{"field": "stat_status_flags", "category": "debuff", "permanent": true},
+	STAT_FAITH_UP: {"field": "stat_status_flags", "category": "buff",   "permanent": true},
+	STAT_FAITH_DOWN:{"field": "stat_status_flags", "category": "debuff", "permanent": true},
+	STAT_AGI_UP:   {"field": "stat_status_flags", "category": "buff",   "permanent": true},
+	STAT_AGI_DOWN: {"field": "stat_status_flags", "category": "debuff", "permanent": true},
+	STAT_HP_UP:    {"field": "stat_status_flags", "category": "buff",   "permanent": true},
+	STAT_HP_DOWN:  {"field": "stat_status_flags", "category": "debuff", "permanent": true},
 }
 
 ## 易伤倍率：独立于异常的伤害放大，接入 CombatManager 主伤害公式。
@@ -169,6 +208,16 @@ static func apply(unit, id: String, params: Dictionary = {}) -> bool:
 				var vr : int = rounds if rounds > 0 else VULNERABLE_DEFAULT_ROUNDS
 				unit.vulnerable_rounds = maxi(int(unit.vulnerable_rounds), vr)
 			_refresh(unit)
+		# ★ v7.99：属性升降标记——由外部「技能/词条扫描」显式施加，无回合
+		STAT_ATK_UP, STAT_ATK_DOWN, STAT_MAG_UP, STAT_MAG_DOWN, \
+		STAT_PDEF_UP, STAT_PDEF_DOWN, STAT_MDEF_UP, STAT_MDEF_DOWN, \
+		STAT_FAITH_UP, STAT_FAITH_DOWN, STAT_AGI_UP, STAT_AGI_DOWN, \
+		STAT_HP_UP, STAT_HP_DOWN:
+			var manual_v : Variant = unit.get("stat_status_manual")
+			if not (manual_v is Dictionary):
+				return false
+			(manual_v as Dictionary)[id] = true
+			_refresh(unit)
 		_:
 			return false
 	return true
@@ -213,6 +262,14 @@ static func remove(unit, id: String, params: Dictionary = {}) -> bool:
 		VULNERABLE:
 			unit.vulnerable_rounds = 0
 			unit.vulnerable_sources.clear()
+		STAT_ATK_UP, STAT_ATK_DOWN, STAT_MAG_UP, STAT_MAG_DOWN, \
+		STAT_PDEF_UP, STAT_PDEF_DOWN, STAT_MDEF_UP, STAT_MDEF_DOWN, \
+		STAT_FAITH_UP, STAT_FAITH_DOWN, STAT_AGI_UP, STAT_AGI_DOWN, \
+		STAT_HP_UP, STAT_HP_DOWN:
+			var manual_v : Variant = unit.get("stat_status_manual")
+			if not (manual_v is Dictionary):
+				return false
+			(manual_v as Dictionary).erase(id)
 		_:
 			return false
 	_refresh(unit)
@@ -246,6 +303,15 @@ static func has(unit, id: String) -> bool:
 				if has(unit, str(src)):
 					return true
 			return false
+		STAT_ATK_UP, STAT_ATK_DOWN, STAT_MAG_UP, STAT_MAG_DOWN, \
+		STAT_PDEF_UP, STAT_PDEF_DOWN, STAT_MDEF_UP, STAT_MDEF_DOWN, \
+		STAT_FAITH_UP, STAT_FAITH_DOWN, STAT_AGI_UP, STAT_AGI_DOWN, \
+		STAT_HP_UP, STAT_HP_DOWN:
+			var flags_v : Variant = unit.get("stat_status_flags")
+			if flags_v is Dictionary and bool((flags_v as Dictionary).get(id, false)):
+				return true
+			var manual_v : Variant = unit.get("stat_status_manual")
+			return manual_v is Dictionary and bool((manual_v as Dictionary).get(id, false))
 		_:          return false
 
 
@@ -332,3 +398,103 @@ static func _valid(unit) -> bool:
 static func _refresh(unit) -> void:
 	if unit.has_method("refresh_burst_ready_icon"):
 		unit.refresh_burst_ready_icon()
+
+
+# ============================================================
+#  ★ v7.99：属性升降标记的推导（技能/词条 → 状态）
+# ============================================================
+## 从单位已装备技能(effect_params) + 防具词条(affix type) 推导属性升降状态，
+## 写入 stat_status_flags。只写字典、不调 apply/remove，避免与 _refresh 形成递归。
+## 这是「可视化标记」，不产生任何数值效果；数值仍由各自的 effect_params / affix 结算。
+static func refresh_stat_statuses(unit) -> void:
+	if not _valid(unit):
+		return
+	var flags_v : Variant = unit.get("stat_status_flags")
+	if not (flags_v is Dictionary):
+		return
+	var flags : Dictionary = flags_v as Dictionary
+	flags.clear()
+
+	var up_atk : bool = false
+	var up_mag : bool = false
+	var up_pdef : bool = false
+	var up_mdef : bool = false
+	var up_faith : bool = false
+	var up_hp : bool = false
+
+	# --- 1) 已装备技能：读 effect_params 里的「常驻增益」字段 ---
+	var slots_v : Variant = unit.get("talent_slots")
+	if slots_v is Array:
+		for inst in (slots_v as Array):
+			if inst == null or not bool(inst.is_active):
+				continue
+			var td : Dictionary = TalentManager.get_effect_params(str(inst.talent_id))
+			if td.is_empty():
+				continue
+			if float(td.get("passive_physical_reduction", 0.0)) > 0.0 \
+				or float(td.get("physical_reduction", 0.0)) > 0.0:
+				up_pdef = true
+			if float(td.get("passive_magic_reduction", 0.0)) > 0.0 \
+				or float(td.get("magic_reduction", 0.0)) > 0.0:
+				up_mdef = true
+			if float(td.get("attack_flat", 0.0)) > 0.0:
+				up_atk = true
+			if float(td.get("magic_attack_flat", 0.0)) > 0.0:
+				up_mag = true
+			if float(td.get("heal_boost", 0.0)) > 0.0:
+				up_faith = true
+			if float(td.get("lifesteal_percent", 0.0)) > 0.0:
+				up_hp = true
+
+	# --- 2) 防具词条：按 affix type 判定（值与数值结算同源）---
+	var armor_v : Variant = unit.get("armor_slots")
+	if armor_v is Array:
+		for slot in (armor_v as Array):
+			if slot == null:
+				continue
+			if (slot as ItemInstance).has_affix("defense_flat"):
+				up_pdef = true
+			if (slot as ItemInstance).has_affix("attack_flat"):
+				up_atk = true
+			if (slot as ItemInstance).has_affix("hp_flat"):
+				up_hp = true
+			if (slot as ItemInstance).has_affix("heal_boost"):
+				up_faith = true
+
+	# --- 3) 已生效的负面状态 → 下降标记 ---
+	var down_agi : bool = has(unit, SLOW)
+	var shred_v : Variant = unit.get("buff_defense_shred")
+	var down_def : bool = has(unit, VULNERABLE) or (shred_v != null and float(shred_v) > 0.0)
+
+	# --- 3.5) 核心特性光环（实时按站位查询，与数值口径同源）→ 属性升降标记 ---
+	#   ★ v8.x：壁垒光环给相邻友军通用减伤（calculate_reduction 里实时算），
+	#     以前只改数值、不写单位字段，导致法师吃了物减却头顶没有物防↑箭头。
+	#     这里同样实时查询补上标记；离开范围 get_core_aura_damage_reduction 自动归零，
+	#     标记随下一次 refresh 消失，与数值表现完全一致。
+	#   ★ 龙威光环削减相邻敌方的攻击（get_current_attack_base 里实时算），补攻击↓标记。
+	var aura_reduction : float = CombatManager.get_core_aura_damage_reduction(unit)
+	if aura_reduction > 0.0:
+		up_pdef = true
+	var aura_atk_penalty : float = CombatManager.get_core_aura_attack_penalty(unit)
+	var down_atk_aura : bool = aura_atk_penalty < 0.0
+
+	# 法系/治疗单位的攻击增益归到「魔力」蓝箭头，物理单位归红箭头
+	var us : UnitData = unit.get("unit_stats") as UnitData
+	var magic_user : bool = us != null and (CombatManager._is_magic_attack(us) or us.attack_style == "heal")
+
+	# --- 写回：上升/下降同时存在时，只显示下降（负面优先提示）---
+	flags[STAT_ATK_UP] = up_atk and not down_def and not magic_user and not down_atk_aura
+	flags[STAT_MAG_UP] = up_atk and not down_def and magic_user or up_mag
+	flags[STAT_PDEF_UP] = up_pdef and not down_def
+	flags[STAT_MDEF_UP] = up_mdef and not down_def
+	flags[STAT_FAITH_UP] = up_faith
+	flags[STAT_HP_UP] = up_hp
+	flags[STAT_ATK_DOWN] = (down_def or down_atk_aura) and not magic_user
+	# 龙威攻击削减对敌方法系走魔力↓，与攻击↑的法系分流口径一致
+	flags[STAT_MAG_DOWN] = down_atk_aura and magic_user
+	flags[STAT_PDEF_DOWN] = down_def
+	flags[STAT_MDEF_DOWN] = down_def
+	flags[STAT_FAITH_DOWN] = false
+	flags[STAT_AGI_DOWN] = down_agi
+	flags[STAT_AGI_UP] = false
+	flags[STAT_HP_DOWN] = false

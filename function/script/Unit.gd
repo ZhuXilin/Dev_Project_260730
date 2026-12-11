@@ -92,6 +92,11 @@ var temp_magic_penetration : float = 0.0
 # ---- v4.7 暴击削防 ----
 var buff_defense_shred : float = 0.0
 
+## ★ v7.99：属性升降标记状态（头顶箭头图标）——由装备的技能/词条扫描写入，
+##   与伤害数值无关，仅作可视化提示。
+var stat_status_flags : Dictionary = {}       # 由技能/词条推导（每次 refresh 重算）
+var stat_status_manual : Dictionary = {}      # 外部 StatusManager.apply 显式施加（不被推导清掉）
+
 # ★ 兼容旧字段（不参与计算）
 var buff_defense_flat : int = 0
 
@@ -224,6 +229,8 @@ func refresh_abnormal_icons() -> void:
 ## ★ v7.23：头顶图标统一刷新——委托给 UnitStatusIcons 模块。
 ##   魂火倒数、护甲/眩晕/隐藏/易伤/蓄力图标的显隐、颜色、排列全由模块管理。
 func refresh_burst_ready_icon() -> void:
+	# ★ v7.99：先从已装备技能/词条推导属性升降状态，再刷新头顶图标
+	StatusManager.refresh_stat_statuses(self)
 	if status_icons != null and is_instance_valid(status_icons):
 		status_icons.refresh(self, _burst_icon_visible)
 
@@ -1195,6 +1202,8 @@ func reset_combat_buffs():
 	status_apply_on_hit.clear()
 	abnormal_free_detonate_used = false
 	stun_rounds = 0
+	stat_status_flags.clear()
+	stat_status_manual.clear()
 	refresh_abnormal_icons()
 
 

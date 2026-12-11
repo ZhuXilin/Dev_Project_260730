@@ -12,6 +12,13 @@
     "purple": "#a666e6",
     "burn_red": "#f24033",
     "frost_blue": "#73bff2",
+    "attr_attack": "#f24033",
+    "attr_magic": "#4aa8ff",
+    "attr_physdef": "#d0bd91",
+    "attr_magicdef": "#a666e6",
+    "attr_faith": "#ff7fb0",
+    "attr_agility": "#ffd23f",
+    "attr_hp": "#73cc4d",
     "abnormal_burn": "#f26b2e",
     "abnormal_frost": "#73bff2",
     "abnormal_vulnerable": "#f24033"
@@ -82,6 +89,90 @@
       "color": "soulfire_idle",
       "order": 99,
       "hint": "魂火技能"
+    },
+    "atk_up": {
+      "texture": "res://content/images/ui/statusicon/status_up_icon.png",
+      "color": "attr_attack",
+      "order": 20,
+      "hint": "攻击力上升"
+    },
+    "atk_down": {
+      "texture": "res://content/images/ui/statusicon/status_down_icon.png",
+      "color": "attr_attack",
+      "order": 21,
+      "hint": "攻击力下降"
+    },
+    "mag_up": {
+      "texture": "res://content/images/ui/statusicon/status_up_icon.png",
+      "color": "attr_magic",
+      "order": 22,
+      "hint": "魔力上升"
+    },
+    "mag_down": {
+      "texture": "res://content/images/ui/statusicon/status_down_icon.png",
+      "color": "attr_magic",
+      "order": 23,
+      "hint": "魔力下降"
+    },
+    "pdef_up": {
+      "texture": "res://content/images/ui/statusicon/status_up_icon.png",
+      "color": "attr_physdef",
+      "order": 24,
+      "hint": "物理防御上升"
+    },
+    "pdef_down": {
+      "texture": "res://content/images/ui/statusicon/status_down_icon.png",
+      "color": "attr_physdef",
+      "order": 25,
+      "hint": "物理防御下降"
+    },
+    "mdef_up": {
+      "texture": "res://content/images/ui/statusicon/status_up_icon.png",
+      "color": "attr_magicdef",
+      "order": 26,
+      "hint": "魔法防御上升"
+    },
+    "mdef_down": {
+      "texture": "res://content/images/ui/statusicon/status_down_icon.png",
+      "color": "attr_magicdef",
+      "order": 27,
+      "hint": "魔法防御下降"
+    },
+    "faith_up": {
+      "texture": "res://content/images/ui/statusicon/status_up_icon.png",
+      "color": "attr_faith",
+      "order": 28,
+      "hint": "信仰上升"
+    },
+    "faith_down": {
+      "texture": "res://content/images/ui/statusicon/status_down_icon.png",
+      "color": "attr_faith",
+      "order": 29,
+      "hint": "信仰下降"
+    },
+    "agi_up": {
+      "texture": "res://content/images/ui/statusicon/status_up_icon.png",
+      "color": "attr_agility",
+      "order": 30,
+      "hint": "敏捷上升"
+    },
+    "agi_down": {
+      "texture": "res://content/images/ui/statusicon/status_down_icon.png",
+      "color": "attr_agility",
+      "order": 31,
+      "hint": "敏捷下降"
+    },
+    "hp_up": {
+      "texture": "res://content/images/ui/statusicon/status_up_icon.png",
+      "color": "attr_hp",
+      "order": 32,
+      "hint": "HP上限上升"
+    },
+    "hp_down": {
+      "texture": "res://content/images/ui/statusicon/status_down_icon.png",
+      "color": "attr_hp",
+      "order": 33,
+      "hint": "HP上限下降"
     }
   },
   "abnormal_texts": {

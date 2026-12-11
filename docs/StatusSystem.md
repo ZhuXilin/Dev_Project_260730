@@ -93,6 +93,28 @@
 | 易伤（含原圣伤） | `status_unshell_icon.png` | 灰色（pale） |
 | 灼烧 | `status_burn_icon.png` | 红色（burn_red） |
 
+属性升降箭头（`status_up_icon.png` / `status_down_icon.png`，按属性染色，v7.99）：
+
+| 属性 | 颜色 key | 色值 | 增量来源 |
+| :--- | :--- | :--- | :--- |
+| 攻击力 | attr_attack | 红 #f24033 | 当前派生攻击 − 裸属性派生攻击（词条 attack_flat / buff / 遗物） |
+| 魔力 | attr_magic | 蓝 #4aa8ff | 同上，法系单位走魔力 |
+| 物防 | attr_physdef | 米沙 #d0bd91 | `calculate_reduction(false)` 各分项净和 ×100 |
+| 魔防 | attr_magicdef | 紫 #a666e6 | `calculate_reduction(true)` 各分项净和 ×100 |
+| 信仰 | attr_faith | 粉 #ff7fb0 | 有效信仰 − 基础信仰 |
+| 敏捷 | attr_agility | 黄 #ffd23f | 有效敏捷 − 基础敏捷（减速 −1） |
+| HP | attr_hp | 绿 #73cc4d | 有效最大 HP − 基础最大 HP |
+
+**这些标记是状态，不是数值增量的自动显示**：14 个 id 注册在 `StatusManager.STATUS_DEFS`，落在 `Unit.stat_status_flags`（技能/词条推导）与 `stat_status_manual`（外部 `StatusManager.apply` 显式施加）两个字典， `UnitStatusIcons._eval_condition` 通过 `StatusManager.has()` 读取。上升显示 `status_up_icon.png`，下降显示 `status_down_icon.png`，不参与任何伤害公式。
+
+激活来源（`StatusManager.refresh_stat_statuses()`，每次头顶图标刷新前从装备重算）：
+- 技能 `effect_params`：`passive_physical_reduction`/`physical_reduction`→物防↑，`passive_magic_reduction`/`magic_reduction`→魔防↑，`attack_flat`→攻击↑（法系转魔力↑），`magic_attack_flat`→魔力↑，`heal_boost`→信仰↑，`lifesteal_percent`→HP↑。
+- 防具词条：铁壁→物防↑，锋锐→攻击↑，余温→HP↑，恩泽→信仰↑。
+- 负面状态：减速→敏捷↓，易伤/破甲→物防↓、魔防↓。
+- 核心特性光环（v8.x，按当前站位实时查询，与伤害公式同源）：相邻友军壁垒（bulwark）→物防↑；相邻敌方龙威（dragon_might）→攻击↓（敌方法系转魔力↓）。光环数值本身实时算不写字段，但图标由 `_refresh_aura_status_icons()` 在移动完成/撤销/击退后统一触发刷新。
+
+因此重甲兵（砥石+披甲）显示米沙色物防↑，法师/修女/龙裔（初始技能常驻魔减）显示紫色魔防↑，斧手无标记；**法师站在重甲相邻格时会额外出现米沙色物防↑**（来自壁垒光环，与面板里的物减 15% 同源），离开该格后自动消失。
+
 配置结构：`colors`（颜色 key → #RRGGBB）、`icons`（id → texture/color/order/hint）、`abnormal_texts`（类型 → 文字/颜色）。
 
 ---
