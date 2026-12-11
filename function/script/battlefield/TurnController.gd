@@ -343,9 +343,45 @@ func _apply_cross_bonuses():
 ##   本模块只负责常驻范围格显示（_refresh_aura_range_highlights）。
 ##   数值常量统一定义在 CombatManager（AURA_BULWARK_REDUCTION / AURA_DRAGON_MIGHT_PENALTY）。
 
-## 公共入口：单位位置变化（移动/击退/登场）后刷新核心特性光环与范围格
+## 公共入口：全量刷新核心特性光环（范围格 + 全体头顶属性箭头）
 func refresh_core_trait_auras() -> void:
 	_apply_core_trait_auras()
+
+
+## ★ v8.x：该单位是否【提供】核心特性光环（壁垒/龙威）。只有我方单位提供。
+##   范围格与光环数值只随「提供者」的位置变化而变化——这是收敛刷新时机的唯一判据。
+func unit_provides_aura(unit) -> bool:
+	if unit == null or not is_instance_valid(unit): return false
+	if not (unit is Unit): return false
+	var us = (unit as Unit).unit_stats
+	if us == null or us.team_id != 0: return false
+	return (unit as Unit).has_core_trait("bulwark") or (unit as Unit).has_core_trait("dragon_might")
+
+
+## ★ v8.x：单位移动后的刷新策略——不再「任何单位一动就全量重绘」。
+##   · 移动的是光环提供者（壁垒/龙威）→ 范围格与全体箭头都要重算（全量）
+##   · 移动的是我方普通单位 → 只有它自己进/出光环，箭头单独刷新即可
+##   · 移动的是敌方单位 → 敌方不提供光环、也不影响我方光环覆盖 → 完全不刷新
+func refresh_aura_after_move(unit) -> void:
+	if unit == null or not is_instance_valid(unit):
+		refresh_core_trait_auras()
+		return
+	if unit_provides_aura(unit):
+		refresh_core_trait_auras()
+		return
+	if not (unit is Unit): return
+	var u := unit as Unit
+	if u.unit_stats == null or u.unit_stats.team_id != 0: return
+	if u.hit_points <= 0: return
+	if u.has_method("refresh_burst_ready_icon"):
+		u.refresh_burst_ready_icon()
+
+
+## ★ v8.x：单位被移除（阵亡/离场）后的刷新策略——只有「光环提供者」消失才需要重绘，
+##   其余单位消失不影响任何范围格与我方箭头。
+func refresh_aura_after_remove(unit) -> void:
+	if unit_provides_aura(unit):
+		refresh_core_trait_auras()
 
 
 func _apply_core_trait_auras():

@@ -49,6 +49,10 @@ var slow_sources : Array = []
 ##   key = 累积类型 id（burn/frost/poison/bleed/stun/death_blight），value = 当前累积值。
 ##   （睡眠已并入眩晕，不再有独立 sleep 状态）
 var status_buildup : Dictionary = {}
+## ★ v8.x：本回合内被「同类机制」刷新过的累积类型标记 {buildup_id: true}。
+##   回合开始时 StatusBuildupManager.tick_decay() 消费：有标记 → 保留，无标记 → 按回合消退。
+##   语义即「持续被同类攻击打就一直在涨，一旦停手就慢慢退掉」。
+var status_buildup_fresh : Dictionary = {}
 ## 命中时给目标累加的累积量 {buildup_id: amount}，由技能/敌人配置写入。
 var status_apply_on_hit : Dictionary = {}
 var movement_after_attack : bool = false
@@ -732,7 +736,8 @@ func apply_level_up() -> bool:
 
 	var attr : Dictionary = UnitDataManager.get_attr_cap_level_bonus(unit_key, idx)
 	for k in attr:
-		_apply_one_attr(k, int(attr[k]))
+		# ★ v8.x：成长值带小数（取消 modifier 后摊平），必须按 float 传，不能再 int() 截断
+		_apply_one_attr(k, float(attr[k]))
 
 	var mech : Dictionary = UnitDataManager.get_level_mechanics(unit_key, idx)
 	for mk in mech:
@@ -750,17 +755,19 @@ func apply_level_up() -> bool:
 	return true
 
 
-func _apply_one_attr(attr_key: String, amount: int) -> void:
-	if amount <= 0: return
+func _apply_one_attr(attr_key: String, amount: float) -> void:
+	if amount <= 0.0: return
 	match attr_key:
 		"vitality", "max_hp":
-			unit_stats.max_hp += amount
-			hit_points += amount
+			var iv : int = int(roundf(amount))
+			unit_stats.max_hp += iv
+			hit_points += iv
+		# ★ v8.x：四维是 float，保留小数（如枪兵 +0.95 力量）
 		"strength":     unit_stats.strength += amount
 		"dexterity":    unit_stats.dexterity += amount
 		"intelligence": unit_stats.intelligence += amount
 		"faith":        unit_stats.faith += amount
-		"move_range":   unit_stats.move_range += amount
+		"move_range":   unit_stats.move_range += int(roundf(amount))
 
 
 func get_effective_attack_range() -> int:
@@ -1199,6 +1206,7 @@ func reset_combat_buffs():
 	vulnerable_sources.clear()
 	slow_sources.clear()
 	status_buildup.clear()
+	status_buildup_fresh.clear()
 	status_apply_on_hit.clear()
 	abnormal_free_detonate_used = false
 	stun_rounds = 0

@@ -2,7 +2,7 @@
   "active_charge": {
     "id": "active_charge",
     "display_name": "剑舞",
-    "description": "三段攻击，每段伤害 ×1.2（总计 ×3.6）",
+    "description": "连续三次普通攻击（每次均为一次完整普攻，独立判定暴击与词条）",
     "flavor": "",
     "school": "力量",
     "rarity": "rare",
@@ -13,8 +13,9 @@
     "cooldown_after_trigger": 0,
     "effect_type": "attack",
     "effect_params": {
-      "damage_mult": 1.2,
+      "damage_mult": 1.0,
       "multi_attack": 3,
+      "as_normal_attack": true,
       "soul_fire_cost": 4
     },
     "compatible_units": [],
@@ -865,5 +866,41 @@
     "anchor": "passive",
     "tags": [],
     "school_affinity": ""
+  },
+  "active_death_blight": {
+    "id": "active_death_blight",
+    "display_name": "枯萎之息",
+    "description": "深渊龙主·终焉的专属攻击：伤害 ×1.2，并给目标累积死亡枯萎。连续被此技能命中会越积越多，满则无视血量直接死亡；停手则逐回合消退",
+    "flavor": "",
+    "school": "信仰",
+    "rarity": "legendary",
+    "icon": "skill_122.png",
+    "is_active_skill": true,
+    "skill_cooldown": 0,
+    "accumulation_threshold": 1,
+    "cooldown_after_trigger": 0,
+    "effect_type": "attack",
+    "effect_params": {
+      "damage_mult": 1.2,
+      "status_apply_on_hit": {
+        "death_blight": 45
+      },
+      "soul_fire_cost": 0
+    },
+    "compatible_units": [
+      "boss_dragonlord",
+      "boss_dragonlord_form3"
+    ],
+    "unlock_type": "default",
+    "soul_cost": 0,
+    "tutorial_stage": 99,
+    "anchor": "soul_skill",
+    "tags": [
+      "法术",
+      "异常"
+    ],
+    "cost": 0,
+    "cooldown": 0,
+    "school_affinity": "灼烧"
   }
 }

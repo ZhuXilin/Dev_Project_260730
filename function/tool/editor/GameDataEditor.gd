@@ -608,6 +608,8 @@ func _make_json_editor(path : String, title : String = "") -> Control:
 		if str(_p).ends_with("status_icons.json"):
 			UnitStatusIcons._config_loaded = false
 			UnitStatusIcons.ensure_config_loaded()
+			# ★ v8.x：palette 段也在同一个文件里，保存后一并刷新配色缓存
+			Palette.reload()
 	)
 	return editor
 

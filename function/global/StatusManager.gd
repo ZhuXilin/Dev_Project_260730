@@ -20,6 +20,11 @@ class_name StatusManager
 ## ============================================================
 
 # ---- 状态 id 常量（规则表与调用方统一用这些 id） ----
+## ★ v8.x：CombatManager 的光环查询是 static 纯函数。本模块的推导函数也是 static，
+##   在静态上下文里用 autoload 单例名（CombatManager.xxx）调用会触发
+##   STATIC_CALLED_ON_INSTANCE 警告——改用脚本类静态调用（不经过实例）。
+const _CombatMgrScript := preload("res://function/global/CombatManager.gd")
+
 const SHELL : String = "shell"              # 护甲（免疫一次物理）
 const STUN : String = "stun"                # 眩晕（跳过行动；技能/累积触发共用）
 const HIDE : String = "hide"                # 隐藏（敌方 AI 不可见）
@@ -472,10 +477,10 @@ static func refresh_stat_statuses(unit) -> void:
 	#     这里同样实时查询补上标记；离开范围 get_core_aura_damage_reduction 自动归零，
 	#     标记随下一次 refresh 消失，与数值表现完全一致。
 	#   ★ 龙威光环削减相邻敌方的攻击（get_current_attack_base 里实时算），补攻击↓标记。
-	var aura_reduction : float = CombatManager.get_core_aura_damage_reduction(unit)
+	var aura_reduction : float = _CombatMgrScript.get_core_aura_damage_reduction(unit)
 	if aura_reduction > 0.0:
 		up_pdef = true
-	var aura_atk_penalty : float = CombatManager.get_core_aura_attack_penalty(unit)
+	var aura_atk_penalty : float = _CombatMgrScript.get_core_aura_attack_penalty(unit)
 	var down_atk_aura : bool = aura_atk_penalty < 0.0
 
 	# 法系/治疗单位的攻击增益归到「魔力」蓝箭头，物理单位归红箭头

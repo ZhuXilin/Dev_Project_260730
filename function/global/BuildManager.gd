@@ -141,7 +141,8 @@ func is_school(tag: String) -> bool:
 
 
 func get_school_color(school: String) -> Color:
-	return UIConst.BUILD_TAG_COLORS.get(school, UIConst.NO_TAG_COLOR)
+	# ★ v8.x：流派色统一由 status_icons.json → palette.schools 提供（Palette 内带 UIConst 兜底）
+	return Palette.school_color(school)
 
 
 func get_school_mechanic(school: String) -> String:
@@ -741,7 +742,7 @@ func exp_to_next_remaining(unit: UnitData) -> int:
 ## 旧的 battle_exp_reward(node_type, rating) 已删除。
 
 ## 给单个单位加经验并自动升级；返回本次升到的等级。
-## 每次升级发 SignalBus.request_level_up_popup，战场据此播仪式感。
+## 每次升级发 SignalBus.request_level_up_popup，战场据此播仪式感并弹增量框。
 func grant_exp_and_auto_level(unit: UnitData, amount: int) -> int:
 	if unit == null or unit.is_dead:
 		return unit.level if unit else 0
@@ -753,9 +754,41 @@ func grant_exp_and_auto_level(unit: UnitData, amount: int) -> int:
 		if unit.experience < need or unit.level >= LEVEL_CAP:
 			break
 		unit.experience -= need
+		# ★ v8.x：升级前后各拍一次快照，把「这一级到底涨了什么」算成增量交给战场弹窗。
+		var before : Dictionary = snapshot_level_stats(unit)
 		if unit.apply_level_up():
-			SignalBus.request_level_up_popup.emit(unit.unit_name, unit.level)
+			SignalBus.request_level_up_popup.emit(
+				unit.unit_name, unit.level, diff_level_stats(before, unit))
 	return unit.level
+
+
+## 升级增量用的数值快照（含派生攻击）。
+## 放在 UnitData 之外算，是为了让「弹窗该显示什么」这件事集中在经验/成长这一侧，
+## UnitData 保持纯粹的数值容器语义。
+static func snapshot_level_stats(unit: UnitData) -> Dictionary:
+	if unit == null:
+		return {}
+	return {
+		"max_hp":             float(unit.max_hp),
+		"attack":             unit.compute_attack(),
+		"strength":           unit.strength,
+		"dexterity":          unit.dexterity,
+		"intelligence":       unit.intelligence,
+		"faith":              unit.faith,
+		"move_range":         float(unit.move_range),
+		"attack_range_bonus": float(unit.attack_range_bonus),
+	}
+
+
+## 对比升级前后快照，返回只含「真的变了」的键的增量字典（带符号）。
+static func diff_level_stats(before: Dictionary, unit: UnitData) -> Dictionary:
+	var after : Dictionary = snapshot_level_stats(unit)
+	var out : Dictionary = {}
+	for k in after:
+		var delta : float = float(after[k]) - float(before.get(k, 0.0))
+		if absf(delta) > 0.0001:
+			out[k] = delta
+	return out
 
 
 ## ★ v6.58：击杀经验——从被击杀单位的 exp 字段取值给击杀者。

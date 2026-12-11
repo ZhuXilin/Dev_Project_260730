@@ -50,7 +50,9 @@ const AURA_DRAGON_MIGHT_PENALTY : float = 0.10 # 龙威：相邻敌方攻击削�
 ## ★ v8.x：实时查询单位当前从「壁垒」光环获得的通用减伤。
 ##   遍历战场单位，若 defender 相邻有存活的我方重甲（bulwark）即返回 0.15（多源不叠加）。
 ##   只处理战场 Unit（有 grid_cell + unit_stats.team_id）；竞技场/模拟器的 UnitData 不走这里。
-func get_core_aura_damage_reduction(defender) -> float:
+##   ★ 纯查询、不读实例字段 → 声明为 static；外部（StatusManager 的静态推导）必须用
+##     `preload(CombatManager.gd).xxx()` 形式静态调用，避免 STATIC_CALLED_ON_INSTANCE。
+static func get_core_aura_damage_reduction(defender) -> float:
 	if defender == null or not (defender is Unit): return 0.0
 	var us : UnitData = (defender as Unit).unit_stats
 	if us == null or us.team_id != 0: return 0.0
@@ -66,7 +68,8 @@ func get_core_aura_damage_reduction(defender) -> float:
 
 ## ★ v8.x：实时查询单位当前从「龙威」光环获得的攻击削减（返回负数，直接加进攻击倍率）。
 ##   敌方单位相邻有存活的我方龙裔（dragon_might）即返回 -0.10（多源不叠加）。
-func get_core_aura_attack_penalty(attacker) -> float:
+##   ★ 同 get_core_aura_damage_reduction：纯查询 → static，外部走脚本类静态调用。
+static func get_core_aura_attack_penalty(attacker) -> float:
 	if attacker == null or not (attacker is Unit): return 0.0
 	var us : UnitData = (attacker as Unit).unit_stats
 	if us == null or us.team_id != 1: return 0.0
@@ -277,7 +280,14 @@ func calculate_reduction(defender, is_magic: bool, current_hp: int = -1, opts: D
 	#   技能 id 从 unit_data.json.base_soul_skill 读，params 写在 talents.json.effect_params。
 	if is_magic:
 		var us = defender.get("unit_stats")
-		var base_skill : String = str(us.base_soul_skill) if us != null else str(defender.get("base_soul_skill", ""))
+		# ★ v8.x：UnitData 路径（竞技场/模拟器/装备面板）没有 unit_stats，且 Resource.get() 只吃 1 个参数，
+		#   旧写法 defender.get("base_soul_skill", "") 会直接报错导致整条减伤链中断（修女魔防因此读不到）。
+		var base_skill : String = ""
+		if us != null:
+			base_skill = str(us.base_soul_skill)
+		else:
+			var bs = defender.get("base_soul_skill")
+			base_skill = str(bs) if bs != null else ""
 		if base_skill != "" and TalentManager.has_passive(defender, base_skill):
 			buff_bonus += float(TalentManager.get_passive_params(defender, base_skill).get("passive_magic_reduction", 0.0))
 	var guard_self_bonus : float = 0.0
@@ -314,7 +324,8 @@ func calculate_reduction(defender, is_magic: bool, current_hp: int = -1, opts: D
 		+ guard_self_bonus + soulfire_bonus + terrain_bonus - shred, 0.0, REDUCTION_CAP)
 	# ★ v7.69：原圣伤已并入【易伤】——目标处于易伤时减伤减半（不再归零），
 	#   保留守护/减伤流派的收益，避免异常 Build 一家独大。
-	if StatusManager.has(defender, StatusManager.VULNERABLE):
+	# ★ v8.x：只有战场 Unit 才有状态字段；UnitData（竞技场/模拟器/装备面板）跳过，避免属性访问报错。
+	if defender is Unit and StatusManager.has(defender, StatusManager.VULNERABLE):
 		total *= StatusManager.VULNERABLE_REDUCTION_FACTOR
 	return {
 		"armor": armor_bonus, "affix": affix_bonus, "low_hp": low_hp_bonus,
@@ -494,6 +505,10 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 	# ★ v7.24：本回合已攻击标记（供蓄力斩/隐藏的"上回合未攻击"判定）
 	if is_instance_valid(attacker):
 		CombatStatus.on_attack(attacker)
+		# ★ v8.x：技能驱动的累积施加（死亡枯萎等）每次攻击前先清空——
+		#   上一次攻击残留会让普攻也带上枯萎。真正的写入在下面确定 active_skill_data 之后。
+		attacker.remove_meta("skill_status_on_hit")
+		attacker.remove_meta("skill_soh_applied")
 	if attacker.get_equipped_weapon_id() == "":
 		Globals.is_performing_action = false
 		return false
@@ -555,19 +570,33 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 				active_skill_id = forced_skill_id
 				active_skill_data = sdata
 				has_skill = true
-				var cost : int = _get_active_skill_cost(sdata)
-				if SoulFireManager.can_spend(cost):
-					SoulFireManager.spend(cost)
-					SignalBus.request_hint_override.emit(
-						"%s 消耗 %d 魂火" % [sdata.display_name, cost], 1.2)
+				# ★ v8.x：敌方不放魂火——Boss 专属技能直接生效，既不扣也不读玩家的魂火池。
+				#   旧逻辑对敌方也走 can_spend/spend，而魂火是全场共享池，会让 Boss 消耗玩家的魂火。
+				if attacker.unit_stats.team_id != 0:
+					SignalBus.request_hint_override.emit(sdata.display_name, 1.2)
 				else:
-					# 魂火不足 → 回退普攻：清理技能状态、恢复爆发态判定
-					SignalBus.request_hint_override.emit(
-						"魂火不足（需 %d），本次改为普通攻击" % cost, 1.2)
-					active_skill_id = ""
-					active_skill_data = null
-					has_skill = false
-					is_soul_fire_burst = SoulFireManager.is_unit_bursting(attacker)
+					var cost : int = _get_active_skill_cost(sdata)
+					if SoulFireManager.can_spend(cost):
+						SoulFireManager.spend(cost)
+						SignalBus.request_hint_override.emit(
+							"%s 消耗 %d 魂火" % [sdata.display_name, cost], 1.2)
+					else:
+						# 魂火不足 → 回退普攻：清理技能状态、恢复爆发态判定
+						SignalBus.request_hint_override.emit(
+							"魂火不足（需 %d），本次改为普通攻击" % cost, 1.2)
+						active_skill_id = ""
+						active_skill_data = null
+						has_skill = false
+						is_soul_fire_burst = SoulFireManager.is_unit_bursting(attacker)
+
+	# ★ v8.x：技能驱动的累积施加（Boss 专属「枯萎之息」的死亡枯萎）。
+	#   写入本次攻击的临时上下文，由 _apply_damage_with_effects 在命中结算时读取；
+	#   用 meta 而非 Unit.status_apply_on_hit，是为了让「本次技能带什么」和
+	#   「单位常驻带什么」互不覆盖，将来给单位加常驻配置时不会打架。
+	if active_skill_data != null:
+		var soh_raw : Variant = active_skill_data.effect_params.get("status_apply_on_hit", {})
+		if soh_raw is Dictionary and not (soh_raw as Dictionary).is_empty():
+			attacker.set_meta("skill_status_on_hit", (soh_raw as Dictionary).duplicate(true))
 
 	# ★ 攻击上下文：标记本次是否为主动技能攻击，供 _on_kill 等子流程判定
 	#   ★ v7.16：修正——必须在 has_skill 赋值之后设置（之前放在前面导致永远是 false）。
@@ -599,7 +628,13 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 		hp_cost_percent = float(ep0.get("hp_cost_percent", 0.0))
 		taunt_rounds = int(ep0.get("taunt_rounds", 0))
 
-	var damage = calculate_damage(attacker, defender, not has_skill)
+	# ★ v8.x：剑舞类技能——「以普攻为模板的多段攻击」（effect_params.as_normal_attack=true）。
+	#   这类技能不再走独立技能伤害公式：主击按普攻口径结算，追加段各自重算一次完整普攻
+	#   （含暴击、词条施加/消费异常、护甲/格挡/反击等全部普攻互动），只是次数由 multi_attack 决定。
+	var skill_as_normal : bool = has_skill and active_skill_data != null \
+			and bool(active_skill_data.effect_params.get("as_normal_attack", false))
+
+	var damage = calculate_damage(attacker, defender, not has_skill or skill_as_normal)
 
 	if active_skill_data:
 		var ep : Dictionary = active_skill_data.effect_params
@@ -624,7 +659,8 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 
 	# ★ v6.80：技能倍率——玩家主动选技能、数字变化在预期内，保留技能本体 damage_mult。
 	#   燃烧额外伤害加成（damage_bonus）、爆发穿甲重算、蓄力重击已移除。
-	if active_skill_data:
+	# ★ v8.x：as_normal_attack 类技能（剑舞）不吃技能倍率——每段就是一次普攻，倍率恒为 1.0。
+	if active_skill_data and not skill_as_normal:
 		var ep2 : Dictionary = active_skill_data.effect_params
 		var skill_mult : float = float(ep2.get("damage_mult", 1.0))
 		# ★ v7.16：允许 <1 倍（剑舞 ×0.5 三段），不再 clamp 到 1.0
@@ -833,9 +869,27 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 				Globals.is_performing_action = false
 				return true
 			# ★ 每次追加攻击伤害完全等同主攻击（不打折、不重算，避免魂火时序导致波动）
-			var follow_dead = defender.apply_damage(damage)
-			_play_hurt_effect(defender, attacker)
-			SignalBus.request_damage_popup.emit(defender.global_position, damage, false, false, false)
+			# ★ v8.x：剑舞类「多段普攻」技能例外——每段都是一次【完整普攻】：
+			#   重新计算伤害（吃目标当前减伤/易伤/异常层）、独立 roll 暴击、走 _apply_damage_with_effects
+			#   结算护甲/格挡/反击/异常施加与消费，和玩家手动普攻完全同源。
+			var follow_dead : bool = false
+			if skill_as_normal:
+				var hit_damage : int = calculate_damage(attacker, defender, true)
+				var hit_crit : bool = _roll_crit(attacker)
+				if hit_crit:
+					var hit_crit_mult : float = CRIT_DAMAGE_MULT \
+							+ attacker.get_scaled_affix_value_float("crit_damage") \
+							+ attacker.static_crit_damage_bonus + attacker.buff_crit_damage_bonus
+					MechanicReactionManager.trigger("crit_hit", attacker, defender)
+					var hit_anti : float = clampf(
+						BuildManager.get_scaled_affix_total(defender, "anti_crit") / 100.0, 0.0, 0.8)
+					hit_damage = int(float(hit_damage) * (1.0
+						+ (minf(hit_crit_mult, CRIT_DAMAGE_CAP) - 1.0) * (1.0 - hit_anti)))
+				follow_dead = _apply_damage_with_effects(defender, hit_damage, attacker, hit_crit)
+			else:
+				follow_dead = defender.apply_damage(damage)
+				_play_hurt_effect(defender, attacker)
+				SignalBus.request_damage_popup.emit(defender.global_position, damage, false, false, false)
 			await get_tree().create_timer(POST_DAMAGE_DELAY, true, false, true).timeout
 			if follow_dead:
 				if not _try_boss_revive(defender, attacker):
@@ -1029,7 +1083,9 @@ func _play_hurt_effect(defender: Unit, attacker: Unit) -> void:
 			if effect_id == "" and skill_id != "":
 				effect_id = stats.get_attack_effect_id("")   # 技能未单独配 → 回落到该单位普攻特效
 		if effect_id != "":
-			SignalBus.request_attack_effect.emit(effect_id, defender.global_position)
+			# ★ v8.x：按攻击者「激活的主流派」染色；无流派传 no_tint()（保留原黄色）。
+			var tint : Color = Palette.effect_tint_for(stats)
+			SignalBus.request_attack_effect.emit(effect_id, defender.global_position, tint)
 	var snd_tween = defender.create_tween()
 	snd_tween.set_ignore_time_scale(true)
 	snd_tween.tween_callback(func(): SoundManager.play_hit_sound()).set_delay(MapConst.HIT_OFFSET_DURATION * 0.35)
@@ -1606,6 +1662,26 @@ func _apply_damage_with_effects(defender: Unit, damage: int, attacker: Unit, is_
 				int(attacker.status_apply_on_hit[buid]), attacker)
 		# ★ v7.64：被赋予状态改由防具 build 触发——读取四个施加词条的聚合量累积。
 		#   词条值经 get_scaled_affix_value 按属性缩放，满目标阈值才施加对应状态。
+		# ★ v8.x：技能驱动的累积施加——Boss 专属「枯萎之息」的死亡枯萎走这里。
+		#   一次攻击只施加一次：多段技能（剑舞式）会多次进本函数，若逐段累加
+		#   三段的技能一回合就能打满，与「连续几回合被同类攻击」的设计口径不符。
+		if attacker.has_meta("skill_status_on_hit") and not attacker.get_meta("skill_soh_applied", false):
+			var skill_soh : Variant = attacker.get_meta("skill_status_on_hit")
+			if skill_soh is Dictionary and not (skill_soh as Dictionary).is_empty():
+				attacker.set_meta("skill_soh_applied", true)
+				var filled : bool = false
+				for buid2 : String in (skill_soh as Dictionary).keys():
+					if StatusBuildupManager.add_buildup(defender, buid2,
+							int((skill_soh as Dictionary)[buid2]), attacker):
+						filled = true
+				# 只报「在累积 / 已满」不报具体数字——与累积条不做 UI 的口径一致，让玩家猜而非算
+				var dname : String = defender.unit_stats.display_name
+				if dname == "":
+					dname = defender.unit_stats.unit_name
+				if filled:
+					SignalBus.request_hint_override.emit("★ 枯萎之息 · %s 死亡枯萎已满" % dname, 1.6)
+				else:
+					SignalBus.request_hint_override.emit("★ 枯萎之息 · %s 死亡枯萎累积中" % dname, 1.2)
 		_apply_status_affixes(attacker, defender)
 
 	if BossMechanicManager and BossMechanicManager.has_method("process_damage_phase"):
@@ -1683,9 +1759,9 @@ func apply_knockback(attacker: Unit, defender: Unit, kb: int, main_damage: int, 
 		await travel_tween.finished
 	var kb_res: Dictionary = GridPushManager.push(attacker, defender, kb, dir, main_damage, info)
 	# ★ v8.x：击退改变了站位，壁垒/龙威光环覆盖随之变化——
-	#   发信号让战场刷新常驻范围格 + 受光环影响的头顶属性箭头（物防↑/攻击↓）。
+	#   发信号让战场按「被推单位」判断是否需要重绘（只有光环提供者被推才全量刷新）。
 	if int(kb_res.get("moved", 0)) > 0 and SignalBus.has_signal("request_refresh_aura_ranges"):
-		SignalBus.request_refresh_aura_ranges.emit()
+		SignalBus.request_refresh_aura_ranges.emit(defender)
 	var events: Array = kb_res.get("events", [])
 	var hints: Array[String] = []
 	var popup_idx : int = 0

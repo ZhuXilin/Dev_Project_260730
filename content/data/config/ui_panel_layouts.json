@@ -1,0 +1,51 @@
+{
+	"_readme": [
+		"通用信息面板布局表 —— 由 InfoPanelUI.gd 读取。",
+		"每个顶层 key 就是一个 layout_id；面板按 id 取标题、副标题格式、行序、颜色、尺寸与文案。",
+		"脚本里不写任何一行显示文本，改文案只改这里。",
+		"rows 元素可以是纯字符串（行标签自动取 UIConst.ATTR_LABELS），",
+		"也可以是对象 {\"key\":\"xxx\", \"label\":\"自定义\", \"format\":\"delta|text|raw\"} 覆盖默认。"
+	],
+
+	"level_up": {
+		"layer": 128,
+		"dim_color": "#00000073",
+		"panel_min_width": 168,
+		"body_separation": 3,
+		"row_h_separation": 10,
+		"row_v_separation": 1,
+		"arm_delay": 0.12,
+
+		"title": "等级提升",
+		"subtitle_format": "%s   Lv.%d → Lv.%d",
+		"separator_color": "#FFFFFF2E",
+		"empty_text": "（本级无数值变化）",
+		"hint": "左键 / 右键  继续",
+
+		"close_on": ["mouse_left", "mouse_right", "esc", "enter", "kp_enter", "space"],
+
+		"font_size": {
+			"title": 8,
+			"body": 6
+		},
+
+		"colors": {
+			"title": "#FFE059",
+			"text": "#E6EBF5",
+			"gain": "#8CF29E",
+			"loss": "#FF8C8C",
+			"hint": "#9EA3B3"
+		},
+
+		"rows": [
+			"max_hp",
+			"attack",
+			"strength",
+			"dexterity",
+			"intelligence",
+			"faith",
+			"move_range",
+			"attack_range_bonus"
+		]
+	}
+}

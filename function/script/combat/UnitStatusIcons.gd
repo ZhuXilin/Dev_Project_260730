@@ -103,9 +103,14 @@ static func ensure_config_loaded() -> void:
 
 static func _color_of(colors: Dictionary, key: String, fallback: Color) -> Color:
 	var v : Variant = colors.get(key, null)
-	if v == null:
-		return fallback
-	return Color(str(v))
+	if v != null:
+		return Color(str(v))
+	# ★ v8.x：colors 里没有该 key 时回落到 Palette（palette.mechanics / palette.schools），
+	#   这样机制色只在 status_icons.json → palette 一处维护，图标配置直接写中文机制名即可，
+	#   不必在 colors 里再抄一份色值（避免两处漂移）。
+	if Palette.has_color(key):
+		return Palette.lookup(key)
+	return fallback
 
 
 ## ★ v8.x：取属性升降图标的配色（供常驻范围光环格复用，保证颜色同源）。
@@ -117,20 +122,27 @@ static func get_attr_range_color(color_key: String, alpha: float = 0.25) -> Colo
 	return c
 
 
+## 兜底色：palette 里有该 key 就用 palette，否则用常量（配置文件损坏时仍可读）。
+static func _pal_or(key: String, fallback: Color) -> Color:
+	return Palette.lookup(key) if Palette.has_color(key) else fallback
+
+
 static func _fallback_specs() -> void:
 	if not ICON_SPECS.is_empty():
 		return
 	ICON_SPECS = {
-		"stockpile": {"texture": "res://content/images/ui/statusicon/status_stockpile_icon.png", "color": COLOR_PALE, "order": 0, "hint": "蓄力斩"},
-		"hide": {"texture": "res://content/images/ui/statusicon/status_hide_icon.png", "color": COLOR_PALE, "order": 1, "hint": "隐藏"},
-		"dizz": {"texture": "res://content/images/ui/statusicon/status_dizz_icon.png", "color": COLOR_PALE, "order": 2, "hint": "眩晕"},
-		"shell": {"texture": "res://content/images/ui/statusicon/status_shell_icon.png", "color": COLOR_SHELL, "order": 3, "hint": "护甲"},
-		"slow": {"texture": "res://content/images/ui/statusicon/status_slow_icon.png", "color": COLOR_PALE, "order": 4, "hint": "减速"},
+		"stockpile": {"texture": "res://content/images/ui/statusicon/status_stockpile_icon.png", "color": _pal_or("蓄力", COLOR_PALE), "order": 0, "hint": "蓄力斩"},
+		"hide": {"texture": "res://content/images/ui/statusicon/status_hide_icon.png", "color": _pal_or("隐藏", COLOR_PALE), "order": 1, "hint": "隐藏"},
+		"dizz": {"texture": "res://content/images/ui/statusicon/status_dizz_icon.png", "color": _pal_or("眩晕", COLOR_PALE), "order": 2, "hint": "眩晕"},
+		"shell": {"texture": "res://content/images/ui/statusicon/status_shell_icon.png", "color": _pal_or("护甲", COLOR_SHELL), "order": 3, "hint": "护甲"},
+		"slow": {"texture": "res://content/images/ui/statusicon/status_slow_icon.png", "color": _pal_or("减速", COLOR_PALE), "order": 4, "hint": "减速"},
 		"frost": {"texture": "res://content/images/ui/statusicon/status_frost_icon.png", "color": COLOR_FROST, "order": 5, "hint": "冻寒"},
 		"poison": {"texture": "res://content/images/ui/statusicon/status_poison_icon.png", "color": COLOR_POISON, "order": 6, "hint": "中毒"},
-		"no_heal": {"texture": "res://content/images/ui/statusicon/status_unheal_icon.png", "color": COLOR_PURPLE, "order": 7, "hint": "禁疗"},
-		"vulnerable": {"texture": "res://content/images/ui/statusicon/status_unshell_icon.png", "color": COLOR_PALE, "order": 8, "hint": "易伤（受伤×1.3+减伤减半）"},
+		"no_heal": {"texture": "res://content/images/ui/statusicon/status_unheal_icon.png", "color": _pal_or("禁疗", COLOR_PURPLE), "order": 7, "hint": "禁疗"},
+		"vulnerable": {"texture": "res://content/images/ui/statusicon/status_unshell_icon.png", "color": _pal_or("易伤", COLOR_PALE), "order": 8, "hint": "易伤（受伤×1.3+减伤减半）"},
 		"burn": {"texture": "res://content/images/ui/statusicon/status_burn_icon.png", "color": COLOR_RED_BURN, "order": 9, "hint": "灼烧"},
+		"bleed": {"texture": "res://content/images/ui/statusicon/status_blooding_icon.png", "color": _pal_or("流血", COLOR_PALE), "order": 10, "hint": "出血（累积满瞬掉 15% 最大生命）"},
+		"death_blight": {"texture": "res://content/images/ui/statusicon/status_dying_icon.png", "color": _pal_or("死亡枯萎", COLOR_PALE), "order": 11, "hint": "死亡枯萎（累积满即死）"},
 		"soulfire": {"texture": "res://content/images/ui/statusicon/status_soulfire_icon.png", "color": COLOR_SOULFIRE_IDLE, "order": 99, "hint": "魂火技能"},
 	}
 
@@ -285,6 +297,14 @@ func _refresh_abnormal_texts(unit: Node2D, base_show: bool) -> void:
 		slot += 1
 
 
+## 读单位身上某类异常的累积值（不依赖 Unit 静态类型，避免 Node2D→Unit 强转）。
+static func _buildup_of(unit: Node2D, type: String) -> int:
+	var bv : Variant = unit.get("status_buildup")
+	if bv is Dictionary:
+		return int((bv as Dictionary).get(type, 0))
+	return 0
+
+
 ## 单个图标的显示条件——新增图标时在这里加分支即可。
 func _eval_condition(id: String, unit: Node2D) -> bool:
 	match id:
@@ -317,6 +337,13 @@ func _eval_condition(id: String, unit: Node2D) -> bool:
 			return StatusManager.has(unit, StatusManager.NO_HEAL)
 		"vulnerable":
 			return StatusManager.has(unit, StatusManager.VULNERABLE)
+		# ★ v8.x：出血/死亡枯萎是「累积满即触发」的瞬时效果（出血瞬掉 15% 最大生命、
+		#   死亡枯萎即死），没有持久状态字段可读，因此图标跟随累积值：
+		#   只要还在累积中（>0）就显示，作为「即将触发」的预警。
+		"bleed":
+			return _buildup_of(unit, StatusBuildupManager.TYPE_BLEED) > 0
+		"death_blight":
+			return _buildup_of(unit, StatusBuildupManager.TYPE_DEATH_BLIGHT) > 0
 		"burn":
 			var bmap : Variant = unit.get("abnormal_stacks")
 			if bmap is Dictionary:

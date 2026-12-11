@@ -9,10 +9,15 @@ class_name UnitData
 @export var max_hp: int = 20
 @export var hit_points: int = 20
 
-@export var strength: int = 5
-@export var dexterity: int = 5
-@export var intelligence: int = 3
-@export var faith: int = 3
+## ★ v8.x：四维改为 float。
+##   取消 modifier 系数后，成长曲线里原有的「力量×系数」被摊成真实加点值，
+##   于是出现 0.5 / 0.75 / 1.38 这类小数（如剑士 Lv1→2 力量 +0.5）。
+##   若仍是 int，apply_level_up 的 += 会把小数抹掉，升级就完全不涨攻击了。
+##   显示层统一走 int() 取整，不要直接把 float 塞进 "%d"。
+@export var strength: float = 5.0
+@export var dexterity: float = 5.0
+@export var intelligence: float = 3.0
+@export var faith: float = 3.0
 @export var move_range: int = 5
 @export var ignore_terrain_cost: bool = false
 
@@ -27,6 +32,8 @@ class_name UnitData
 @export var attack_range: int = 1
 @export var min_attack_range: int = 1
 @export var weapon_category: String = ""
+## ★ v8.x 起**已废弃**：攻击改为「力量 / 智力 1:1」，系数已折算进 strength / intelligence 真实数值。
+##   字段仅为兼容旧存档/旧数据保留，不再参与任何计算（unit_data.json 里已移除该字段）。
 @export var modifier: Dictionary = {}
 @export var heavy_attack: Dictionary = {}
 @export var magic_attack: Dictionary = {}
@@ -238,24 +245,58 @@ func can_equip_armor(_item_id: String, exclude_slot_idx: int = -1) -> bool:
 		if slot_v == null: return true
 	return false
 
-## ★ v7.67：攻击力不再配置基础值，完全由「属性 × modifier 系数」派生。
+## ★ v8.x：攻击属性——**物理单位只吃力量，魔法/治疗单位只吃智力**（1:1，无系数）。
+##   旧口径「属性 × modifier 系数」已取消：原系数折算进 unit_data.json 的 strength / intelligence
+##   真实数值，各级攻击值与改造前逐级一致。敏捷不再参与攻击，只用于追击判定（攻击次数）。
+func attack_attribute() -> String:
+	if attack_style == "magic" or attack_style == "heal":
+		return "intelligence"
+	if weapon_category == "staff":
+		return "intelligence"
+	if magic_attack.get("ignore_defense", false):
+		return "intelligence"
+	return "strength"
+
+
+## ★ v8.x：攻击力 = 攻击属性 1:1。
 ##   attack 字段保留为计算承载值（伤害公式/UI/AI 都读它），加载时由本函数填入。
-##   物理单位吃力量/敏捷，法系吃智力（魔力），修女攻击走智力、治疗仍走 heal_effect 信仰。
+##   治疗仍走 heal_effect 的信仰口径，与攻击无关。
 func compute_attack() -> float:
-	var total : float = 0.0
-	for attr_name : String in modifier:
-		var coef : float = float(modifier[attr_name])
-		total += float(get_effective_attr(attr_name)) * coef
-	return total
+	return get_effective_attr_f(attack_attribute())
 
 
-func get_effective_attr(attr_name: String) -> int:
-	var base : int = 0
+## ★ v8.x：float 版属性取值——攻击派生专用。
+##   属性本身可能是小数（升级加点按系数折算后带小数），先截断成 int 再参与伤害会差 1 点，
+##   这里保持 float，由最外层 `int(damage)` 统一取整，与改造前口径完全一致。
+func get_effective_attr_f(attr_name: String) -> float:
+	var base : float = 0.0
 	match attr_name:
 		"strength":     base = strength
 		"dexterity":    base = dexterity
 		"intelligence": base = intelligence
 		"faith":        base = faith
+		"move_range":   base = move_range
+		"max_hp":       base = max_hp
+		_:              return 0.0
+	var bonus : Dictionary = get_armor_modifier_bonus()
+	var bonus_val : float = float(bonus.get(attr_name, 0))
+	# ★ v7.08：爆发态单位特色属性加成，只对我方生效（与项目其他魂火效果口径一致）。
+	if team_id == 0 and SoulFireManager.is_bursting(unit_name, advanced_class):
+		var bt : Dictionary = SoulFireIdentity.get_burst_trait(unit_name, advanced_class)
+		var burst_key : String = attr_name + "_bonus"
+		if bt.has(burst_key):
+			bonus_val += float(bt[burst_key])
+	return base + bonus_val
+
+
+func get_effective_attr(attr_name: String) -> int:
+	var base : int = 0
+	# ★ v8.x：四维是 float，取整后再进 int 分支（否则赋值给 int 局部变量会运行时报错）
+	match attr_name:
+		"strength":     base = int(roundf(strength))
+		"dexterity":    base = int(roundf(dexterity))
+		"intelligence": base = int(roundf(intelligence))
+		"faith":        base = int(roundf(faith))
 		"move_range":   base = move_range
 		"max_hp":       base = max_hp
 		_:              return 0
@@ -277,14 +318,16 @@ func apply_level_up() -> bool:
 	for k in attr:
 		match k:
 			"vitality", "max_hp":
-				var v : int = int(attr[k])
+				var v : int = int(roundf(float(attr[k])))
 				max_hp += v
 				hit_points += v
-			"strength":     strength += int(attr[k])
-			"dexterity":    dexterity += int(attr[k])
-			"intelligence": intelligence += int(attr[k])
-			"faith":        faith += int(attr[k])
-			"move_range":   move_range += int(attr[k])
+			# ★ v8.x：四维用 float 累加——取消 modifier 后加点值可能带小数（如剑士 +0.5 力量），
+			#   旧写法 int(attr[k]) 会把小数抹成 0，导致升级完全不涨攻击。
+			"strength":     strength += float(attr[k])
+			"dexterity":    dexterity += float(attr[k])
+			"intelligence": intelligence += float(attr[k])
+			"faith":        faith += float(attr[k])
+			"move_range":   move_range += int(roundf(float(attr[k])))
 
 	var mech : Dictionary = UnitDataManager.get_level_mechanics(unit_name, idx)
 	for mk in mech:

@@ -212,6 +212,9 @@ func start_turn(team: Team):
 	for unit in UnitManager.unit_list:
 		if unit.hit_points > 0 and unit.unit_stats.team_id == team:
 			AbnormalManager.tick_dot(unit)
+			# ★ v8.x：累积条按回合消退——本回合没被同类机制打过的类型逐回合退掉，
+			#   被持续攻击则保留累积。放在 tick_dot 之后，同一处每回合一次。
+			StatusBuildupManager.tick_decay(unit)
 	check_victory()
 	if is_game_over: return
 
@@ -300,7 +303,7 @@ func cancel_movement(unit: Unit):
 	SignalBus.request_move_unit.emit(unit, unit.grid_cell)
 	SignalBus.request_clear_highlight.emit()
 	# ★ v8.x：撤销移动不走战场移动完成回调，发信号刷新核心特性范围光环格（避免残留旧位置）
-	SignalBus.request_refresh_aura_ranges.emit()
+	SignalBus.request_refresh_aura_ranges.emit(unit)
 	InputManager.selected_unit = null
 	InputManager.interaction_phase = InputManager.Phase.IDLE
 

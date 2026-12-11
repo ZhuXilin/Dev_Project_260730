@@ -241,10 +241,12 @@ static func has_attr_cap_levels(unit_type: String) -> bool:
 static func get_attr_cap_total_bonus(unit_type: String, cur_lv: int) -> Dictionary:
 	var levels : Array = get_attr_cap_levels(unit_type)
 	var total : Dictionary = {}
+	# ★ v8.x：用 float 累加——取消 modifier 后成长值带小数（如枪兵力量 0.95 / 1.18），
+	#   旧的 int() 会把每档小数逐个抹零，敌方等级成长就和玩家 apply_level_up 的曲线对不上。
 	for i in range(cur_lv):
 		var lv_dict : Dictionary = {}
 		if i < levels.size(): lv_dict = levels[i]
-		for k in lv_dict: total[k] = total.get(k, 0) + int(lv_dict[k])
+		for k in lv_dict: total[k] = float(total.get(k, 0)) + float(lv_dict[k])
 	return total
 
 static func get_attr_cap_level_bonus(unit_type: String, level_idx: int) -> Dictionary:
@@ -276,10 +278,11 @@ static func apply_growth(stats: UnitData, unit_type: String) -> void:
 	if GameState.unit_growth.is_empty() or not GameState.unit_growth.has(unit_type): return
 	var g = GameState.unit_growth[unit_type]
 	stats.max_hp += int(g.get("vitality", 0)) * GROWTH_HP_PER_POINT
-	stats.strength += int(g.get("strength", 0))
-	stats.dexterity += int(g.get("dexterity", 0))
-	stats.intelligence += int(g.get("intelligence", 0))
-	stats.faith += int(g.get("faith", 0))
+	# ★ v8.x：四维是 float，这里用 float 取值——配置写 1.5 就该给 1.5，不再被 int() 抹成 1。
+	stats.strength += float(g.get("strength", 0))
+	stats.dexterity += float(g.get("dexterity", 0))
+	stats.intelligence += float(g.get("intelligence", 0))
+	stats.faith += float(g.get("faith", 0))
 
 static var _sprite_frames_cache : Dictionary = {}
 static var _idle_texture_cache : Dictionary = {}

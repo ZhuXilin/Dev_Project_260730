@@ -35,6 +35,7 @@ const PATHS : Dictionary = {
 	"IMAGE_VICTORY_INFO":   "res://content/images/ui/element/victory_info.png",
 	"IMAGE_DEFEAT_INFO":    "res://content/images/ui/element/defeat_info.png",
 	"SHADER_REPLACE_COLOR": "res://content/resource/shader/replace_color.gdshader",
+	"SHADER_EFFECT_TINT":   "res://content/resource/shader/effect_tint.gdshader",
 
 	# 场景：关卡 / 单位
 	"UNIT_SCENE":           "res://content/scenes/units/Unit.tscn",
@@ -61,6 +62,9 @@ const PATHS : Dictionary = {
 	"ITEM_INFO_UI":         "res://content/scenes/ui/ItemInfoUI.tscn",
 	"CONFIRM_UI":           "res://content/scenes/ui/ConfirmUI.tscn",
 	"DIALOGUE_UI":          "res://content/scenes/ui/DialogueUI.tscn",
+	# ★ v8.x：通用模态信息面板（暂停 + 列表 + 点左/右键继续）。
+	#   布局/文案/配色在 content/data/config/ui_panel_layouts.json 里按 layout_id 定义。
+	"INFO_PANEL_UI":        "res://content/scenes/ui/InfoPanelUI.tscn",
 	"ITEM_DETAIL_POPUP":    "res://content/scenes/ui/ItemDetailPopup.tscn",
 	"RELIC_SELECT_UI":      "res://content/scenes/ui/RelicSelectUI.tscn",
 	"REWARD_SUMMARY_UI":    "res://content/scenes/ui/RewardSummaryUI.tscn",

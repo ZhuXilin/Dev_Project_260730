@@ -8,6 +8,7 @@ const FILES : Array = [
 	"progression_config.json",
 	"arena_config.json",
 	"progress_unlocks.json",
+	"ui_panel_layouts.json",   # ★ v8.x：通用信息面板（InfoPanelUI）的布局/文案/配色表
 ]
 
 var _data : Dictionary = {}   # {filename: Dictionary}

@@ -14,8 +14,8 @@ func initialize() -> void:
 	_scene = load(Config.PATHS.ATTACK_EFFECT_SCENE) as PackedScene
 
 
-## 在受击格播放一次特效；返回是否成功创建。
-func play(effect_id : String, world_pos : Vector2) -> bool:
+## 在受击格播放一次特效；tint_color 为流派染色（alpha<=0 = 不染色，保留原黄色）。
+func play(effect_id : String, world_pos : Vector2, tint_color : Color = Color(0, 0, 0, 0)) -> bool:
 	if effect_id.is_empty():
 		return false
 	if _scene == null:
@@ -27,5 +27,5 @@ func play(effect_id : String, world_pos : Vector2) -> bool:
 	if fx == null:
 		return false
 	add_child(fx)
-	fx.setup(effect_id, world_pos, max_perform_duration)
+	fx.setup(effect_id, world_pos, max_perform_duration, tint_color)
 	return true

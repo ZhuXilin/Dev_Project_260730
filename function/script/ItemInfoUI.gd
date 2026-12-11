@@ -1,10 +1,7 @@
 extends PanelContainer
 
-const ATTR_DISPLAY_NAMES : Dictionary = {
-	"max_hp": "生命", "vitality": "体质", "strength": "力量",
-	"dexterity": "敏捷", "intelligence": "智力", "faith": "信仰",
-	"physical_defense": "物防", "magic_defense": "魔防",
-}
+## ★ v8.x：属性中文名统一到 UIConst.ATTR_LABELS，本地只留别名，不再维护第二份
+const ATTR_DISPLAY_NAMES : Dictionary = UIConst.ATTR_LABELS
 const PART_DISPLAY_NAMES : Dictionary = {
 	"head": "头部", "chest": "胸甲", "gloves": "手套", "boots": "靴子", "accessory": "饰品"
 }

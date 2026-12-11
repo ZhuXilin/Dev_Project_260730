@@ -121,6 +121,17 @@ var _damage_popup_busy : Dictionary = {}
 var _damage_preview_panel : PanelContainer = null
 var _damage_preview_label : Label = null
 
+## ★ v8.x：升级弹窗队列——同一次攻击可能让多个单位升级（顺劈/多杀），
+##   逐条弹给玩家看，队列清空才恢复游戏。暂停开关只在 _drain_level_up_queue 里动。
+##   弹窗本体是通用面板 InfoPanelUI（layout_id = "level_up"），文案与配色全在
+##   content/data/config/ui_panel_layouts.json，战场这边只负责「何时弹、弹什么数据」。
+var _level_up_queue : Array = []
+var _level_up_popup : InfoPanelUI = null
+## 弹窗关闭的那一帧，战场必须继续吞掉输入：
+## 弹窗的 _input 先于 Battlefield 执行，关闭瞬间 _level_up_popup 已置空、
+## 树也已解除暂停，若不额外拦一帧，关闭弹窗的那次点击会漏给战场当成攻击/移动。
+var _level_up_closed_frame : int = -1
+
 var map_grid_size : Vector2i = MapConst.DEFAULT_MAP_SIZE
 var _initialized : bool = false
 var map_functions : Dictionary = {}
@@ -613,6 +624,10 @@ func _on_unit_removed_for_vengeance(unit: Unit, team: int):
 
 
 func _on_unit_removed_death(unit: Unit, team: int):
+	# ★ v8.x：光环提供者（壁垒/龙威）阵亡 → 它的范围格必须消失，全体箭头重算。
+	#   其余单位阵亡不影响任何范围格，不触发刷新。
+	if _turn_controller:
+		_turn_controller.refresh_aura_after_remove(unit)
 	if team != 0: return
 	if not is_instance_valid(unit): return
 	if unit.hit_points > 0: return
@@ -652,6 +667,14 @@ func _exit_tree():
 	Globals.is_dialogue_active = false
 	Globals.is_item_get_popup_active = false
 	Globals.is_equip_menu_active = false
+
+	# ★ v8.x 兜底：升级弹窗暂停过整棵树，若因切场景/退出被直接释放，
+	#   必须把 paused 清掉——它是 SceneTree 级别状态，不随场景销毁而复位，
+	#   留着会让下一场战斗整局卡死不动。
+	_level_up_queue.clear()
+	_level_up_popup = null
+	if get_tree() != null and get_tree().paused:
+		get_tree().paused = false
 
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if cursor:
@@ -801,6 +824,13 @@ func _watchdog_check_input_lock() -> void:
 
 
 func _input(event: InputEvent):
+	# ★ v8.x：升级弹窗显示中（整棵树已暂停）→ 战场不接受任何输入，
+	#   点击只用于关闭弹窗（由 InfoPanelUI 自己处理）。
+	#   关闭的那一帧也要继续吞（见 _level_up_closed_frame 注释），否则同一次点击会漏下去。
+	if _level_up_popup != null or _level_up_closed_frame == Engine.get_process_frames():
+		get_viewport().set_input_as_handled()
+		return
+
 	# ★ 战斗测试台全屏菜单弹出时：屏蔽一切战场输入（空格/回车/鼠标等），
 	#   仅放行测试台自己的 Esc（由 BattleTestConsole 的 _input 处理开关）。
 	if Globals.is_battle_test_console_active:
@@ -960,29 +990,32 @@ func _on_instant_move(unit: Unit, cell: Vector2i):
 		unit.update_position(cell)
 
 
-## ★ v8.x：外部位置变化（撤销移动）后重刷核心特性范围光环格
-func _on_refresh_aura_ranges():
-	if _turn_controller: _turn_controller.refresh_core_trait_auras()
+## ★ v8.x：外部位置变化（撤销移动/击退）后按「被移动的单位」决定刷新粒度：
+##   光环提供者 → 全量重绘；我方普通单位 → 只刷它自己的头顶箭头；敌方 → 不刷。
+func _on_refresh_aura_ranges(unit = null):
+	if _turn_controller: _turn_controller.refresh_aura_after_move(unit)
 
 
 func _on_request_move_along_path(unit: Unit, path: Array):
 	camera_controller.follow_unit(unit)
-	# ★ v8.x：移动开始先收起范围光环格，到达后再展开（与其他格子动画一致）
-	if highlight_manager: highlight_manager.collapse_aura_ranges()
+	# ★ v8.x：只有光环提供者移动才收起范围格（其余单位移动不影响任何范围格，收起再展开是无意义闪烁）
+	if highlight_manager and _turn_controller and _turn_controller.unit_provides_aura(unit):
+		highlight_manager.collapse_aura_ranges()
 	movement_animator.play_movement(unit, path, grid_to_world)
 
 
 func _on_ai_move_along_path(unit: Unit, path: Array):
 	camera_controller.follow_unit(unit)
-	# ★ v8.x：移动开始先收起范围光环格
-	if highlight_manager: highlight_manager.collapse_aura_ranges()
+	# ★ v8.x：只有光环提供者移动才收起范围格
+	if highlight_manager and _turn_controller and _turn_controller.unit_provides_aura(unit):
+		highlight_manager.collapse_aura_ranges()
 	movement_animator.play_ai_movement(unit, path, grid_to_world)
 
 
 func _on_player_movement_finished(unit: Unit):
 	_function_handler.clear_function_trigger(unit)
-	# ★ v8.x：核心特性范围光环随释放者位置重算，走出/进入范围立即生效
-	if _turn_controller: _turn_controller.refresh_core_trait_auras()
+	# ★ v8.x：按移动者决定刷新粒度（提供者全量 / 我方普通单位只刷自己 / 敌方不刷）
+	if _turn_controller: _turn_controller.refresh_aura_after_move(unit)
 	TurnManager.on_movement_finished(unit)
 	CombatManager.drop_ash_tile(unit)     # ★ v6.2 灰烬：离开的格子留下地块
 	CombatManager.drop_ash_land_tile(unit) # ★ v7.22 龙领主【灰烬之地】：占据过的格子留下延迟地块
@@ -996,8 +1029,8 @@ func _on_player_movement_finished(unit: Unit):
 
 func _on_ai_movement_finished(unit: Unit):
 	_function_handler.clear_function_trigger(unit)
-	# ★ v8.x：核心特性范围光环随释放者位置重算
-	if _turn_controller: _turn_controller.refresh_core_trait_auras()
+	# ★ v8.x：按移动者决定刷新粒度（敌方移动不刷新我方范围格）
+	if _turn_controller: _turn_controller.refresh_aura_after_move(unit)
 	TurnManager.on_ai_movement_finished(unit)
 	CombatManager.drop_ash_tile(unit)
 	CombatManager.drop_ash_land_tile(unit)  # ★ v7.22 龙领主【灰烬之地】
@@ -1036,12 +1069,28 @@ func _on_request_screen_shake(duration: float, intensity: float, direction: Vect
 
 
 ## ★ v6.58：单位升级仪式感——get_item 音效 + 0.25s 真实时间停顿 + 单位上方白色 LV 跳字
-func _on_request_level_up_popup(unit_name: String, new_level: int) -> void:
+## ★ v8.x：再加一层「等级提升」模态框——暂停战场、逐条列出本级增量，左键/右键关闭。
+##   多单位同回合升级（顺劈/多杀）时走队列，逐条弹，队列清空才恢复游戏。
+func _on_request_level_up_popup(unit_name: String, new_level: int, deltas: Dictionary = {}) -> void:
 	if _damage_popup_layer == null:
 		return
 	# ★ v6.58：标记升级表演进行中，胜利界面会等计数归零再弹出
 	Globals.level_up_performing_count += 1
-	# 找到战场中的我方单位（按 unit_name）
+	_play_level_up_ritual(unit_name, new_level)   # 不 await：演出自己跑完自己减计数
+
+	# 入队并立刻尝试弹出（已有弹窗在显示时什么都不做，关闭回调会继续排空队列）
+	_level_up_queue.append({
+		"unit_name": unit_name,
+		"new_level": new_level,
+		"deltas": deltas if deltas != null else {},
+	})
+	_drain_level_up_queue()
+
+
+## 升级演出：音效 + 0.25s 停顿 + LV 跳字，结束后把 performing_count 减回去。
+## 全程用 process_always / ignore_time_scale 的计时器——即使升级弹窗把树暂停了，
+## 这段演出也要能自己走完，否则 performing_count 永远不归零，胜利界面会被卡死。
+func _play_level_up_ritual(unit_name: String, new_level: int) -> void:
 	var target : Unit = null
 	for u in UnitManager.unit_list:
 		if is_instance_valid(u) and u.unit_stats != null \
@@ -1059,20 +1108,87 @@ func _on_request_level_up_popup(unit_name: String, new_level: int) -> void:
 		return
 
 	# 白色 LV 跳字（与伤害跳字同字号 12，custom_text 走白色分支）
-	var popup = preload(Config.PATHS.DAMAGE_POPUP_SCRIPT).new()
-	_damage_popup_layer.add_child(popup)
-	popup.setup(world_pos, 0, false, false, false, -8.0, "LV%d" % new_level)
+	if _damage_popup_layer != null:
+		var popup = preload(Config.PATHS.DAMAGE_POPUP_SCRIPT).new()
+		_damage_popup_layer.add_child(popup)
+		popup.setup(world_pos, 0, false, false, false, -8.0, "LV%d" % new_level)
 
 	# 等跳字动画完成（上浮0.3+停留0.15≈0.45s）再结束表演，之后胜利界面才可出现
 	await get_tree().create_timer(0.45, true, false, true).timeout
 	Globals.level_up_performing_count = maxi(0, Globals.level_up_performing_count - 1)
 
 
+## 队列排空：没有弹窗在显示就取一条弹出来；队列空了就解除暂停。
+## 暂停只在这里开关——弹窗自己不动 get_tree().paused，
+## 避免连续两条弹窗之间出现「假恢复」的一帧让战场偷偷往前跑。
+func _drain_level_up_queue() -> void:
+	var tree := get_tree()
+	if tree == null:
+		return
+	if _level_up_popup != null and is_instance_valid(_level_up_popup):
+		return
+	_level_up_popup = null
+
+	if _level_up_queue.is_empty():
+		if tree.paused:
+			tree.paused = false
+		return
+
+	var item : Dictionary = _level_up_queue.pop_front()
+	var popup : InfoPanelUI = _instantiate_info_panel()
+	if popup == null:
+		# 场景缺失/加载失败时绝不能把游戏永久暂停住——清空队列并恢复
+		push_error("[Battlefield] 通用信息面板不可用，跳过升级弹窗")
+		_level_up_queue.clear()
+		if tree.paused:
+			tree.paused = false
+		return
+
+	popup.name = "LevelUpPopup"
+	popup.setup("level_up", item.get("deltas", {}), {
+		# 副标题由布局里的 subtitle_format 决定，这里只给格式参数
+		"subtitle_args": [
+			str(item.get("unit_name", "")),
+			maxi(1, int(item.get("new_level", 1)) - 1),
+			int(item.get("new_level", 1)),
+		],
+	})
+	popup.closed.connect(_on_level_up_popup_closed)
+	tree.root.add_child(popup)
+	_level_up_popup = popup
+	# 战场自绘光标在暂停期间不会跟随鼠标，留着会和系统光标「双影」，直接藏掉
+	if cursor != null:
+		cursor.visible = false
+	tree.paused = true
+
+
+## 从 Config.PATHS 实例化通用信息面板；任何一步失败都返回 null，由调用方兜底。
+func _instantiate_info_panel() -> InfoPanelUI:
+	var path : String = str(Config.PATHS.get("INFO_PANEL_UI", ""))
+	if path == "" or not ResourceLoader.exists(path):
+		return null
+	var scene : PackedScene = load(path) as PackedScene
+	if scene == null:
+		return null
+	return scene.instantiate() as InfoPanelUI
+
+
+func _on_level_up_popup_closed() -> void:
+	_level_up_popup = null
+	_level_up_closed_frame = Engine.get_process_frames()
+	_drain_level_up_queue()
+	# 队列真的空了才把自绘光标还回来（还有下一条时保持隐藏）
+	if _level_up_popup == null and cursor != null:
+		cursor.visible = true
+
+
 ## 攻击命中特效：在敌方受击格播放一次，播完自动释放（不 loop）。
-func _on_request_attack_effect(effect_id: String, world_pos: Vector2) -> void:
+## tint_color = 攻击者流派色（alpha<=0 时保留特效原黄色）。
+func _on_request_attack_effect(effect_id: String, world_pos: Vector2,
+		tint_color: Color = Color(0, 0, 0, 0)) -> void:
 	if _attack_effect_layer == null:
 		return
-	_attack_effect_layer.play(effect_id, world_pos)
+	_attack_effect_layer.play(effect_id, world_pos, tint_color)
 
 
 func _on_request_damage_popup(world_pos: Vector2, damage: int, is_crit: bool, is_miss: bool, is_heal: bool):
@@ -1462,6 +1578,13 @@ func _on_request_show_info(unit: Unit):
 	if attack_passive_desc.size() > 0:
 		lines.append("攻击词条: " + "; ".join(attack_passive_desc))
 
+	# ★ v8.x：直接给出「攻击」结果值，不让玩家自己算。
+	#   物理单位攻击 = 力量，魔法/治疗单位攻击 = 智力（敏捷只决定追击次数，不进攻击）。
+	#   但攻击还要叠防具 attack_flat / 遗物 / buff / 光环，所以仍然显示计算后的总值，
+	#   而不是简单照抄力量那一行。
+	if us.weapon_name != "":
+		lines.append("攻击 %d" % int(CombatManager.get_current_attack_base(unit)))
+
 	# ★ v6.83：攻击范围——放在力量上方；与拖拽判定同口径（min ~ max + 装备/技能射程加成）
 	var min_r : int = int(us.min_attack_range)
 	var burst_range : int = CombatManager.get_burst_range_bonus(unit)
@@ -1472,13 +1595,14 @@ func _on_request_show_info(unit: Unit):
 		range_line += " [color=%s]+%d[/color]" % [_INFO_COLOR_READY, burst_range]
 	lines.append(range_line)
 
-	# ★ v7.93：加号前=单位自身总和（含升级/转职），+N=防具与遗物加成（get_total_stats - 持久属性），
-	#   与装备配置面板口径一致。爆发态再单独用橙色 +N 标出爆发加成。
+	# ★ v8.x：属性行只给「基础(含升级/转职) + 防具/遗物」的**一段总和**。
+	#   旧写法 6+1+2 三段（基础 / 防具 / 爆发）太碎，且爆发加成上面「爆发:」行已逐项列出，
+	#   这里不再重复标注，避免同一份加成在面板里出现两次。
 	var total_stats := unit.get_total_stats()
-	lines.append(_attr_line_with_burst(us, "strength", "力量", int(us.strength), int(total_stats["strength"]) - int(us.strength), bursting, burst_t))
-	lines.append(_attr_line_with_burst(us, "dexterity", "敏捷", int(us.dexterity), int(total_stats["dexterity"]) - int(us.dexterity), bursting, burst_t))
-	lines.append(_attr_line_with_burst(us, "intelligence", "智力", int(us.intelligence), int(total_stats["intelligence"]) - int(us.intelligence), bursting, burst_t))
-	lines.append(_attr_line_with_burst(us, "faith", "信仰", int(us.faith), int(total_stats["faith"]) - int(us.faith), bursting, burst_t))
+	lines.append("力量 " + str(int(total_stats["strength"])))
+	lines.append("敏捷 " + str(int(total_stats["dexterity"])))
+	lines.append("智力 " + str(int(total_stats["intelligence"])))
+	lines.append("信仰 " + str(int(total_stats["faith"])))
 	# 移动：数值里已含爆发加成，这里单独用橙色标注
 	var move_line : String = "移动 " + str(unit.get_total_move_range())
 	if bursting:
@@ -2431,21 +2555,6 @@ func _burst_preview_tag(_unit: Unit) -> String:
 	return ""
 
 
-## ★ v7.09：属性行文本——爆发态时在数值后用橙色标出该属性的爆发加成 +N。
-##   非爆发态或该属性无爆发加成时，只返回纯数值文本。
-func _attr_line_with_burst(_us, attr_name: String, cn: String, base_value: int, gear_bonus: int, bursting: bool, burst_t: Dictionary) -> String:
-	# ★ v7.93：加号前=单位自身总和（含升级/转职），+N=防具与遗物加成，与装备面板口径一致。
-	var line : String = cn + " " + str(base_value)
-	if gear_bonus > 0:
-		line += "+%d" % gear_bonus
-	if bursting:
-		var key : String = attr_name + "_bonus"
-		var bonus : int = int(burst_t.get(key, 0))
-		if bonus > 0:
-			line += " [color=%s]+%d[/color]" % [_INFO_COLOR_READY, bonus]
-	return line
-
-
 ## ★ v6.81：把特性字典压成一行短标签（已挂到属性行的字段跳过，避免重复）。
 func _condense_trait(cfg: Dictionary) -> String:
 	if cfg.is_empty():
@@ -2470,7 +2579,7 @@ func _condense_trait(cfg: Dictionary) -> String:
 	for attr_key in ["strength", "dexterity", "intelligence", "faith"]:
 		var bv : int = int(cfg.get(attr_key + "_bonus", 0))
 		if bv > 0:
-			var cn : String = {"strength":"力量","dexterity":"敏捷","intelligence":"智力","faith":"信仰"}[attr_key]
+			var cn : String = str(UIConst.ATTR_LABELS.get(attr_key, attr_key))
 			parts.append("%s+%d" % [cn, bv])
 	if int(cfg.get("attack_range_bonus", 0)) > 0: parts.append("射程+%d" % int(cfg["attack_range_bonus"]))
 	if float(cfg.get("shield_hp_ratio", 0.0)) > 0.0: parts.append("减伤%d%%" % int(float(cfg["shield_hp_ratio"]) * 100.0))

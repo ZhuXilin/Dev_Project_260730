@@ -478,7 +478,7 @@ func _refresh_tag_stats():
 	for tag in UIConst.BUILD_TAG_ORDER:
 		var n : int = int(counts.get(tag, 0))
 		if n <= 0: continue
-		var col : Color = UIConst.BUILD_TAG_COLORS.get(tag, Color.WHITE)
+		var col : Color = BuildManager.get_school_color(tag)
 		var lbl := Label.new()
 		lbl.text = "%s %d" % [tag, n]
 		lbl.add_theme_font_size_override("font_size", Style.FONT_SMALL)
@@ -2004,7 +2004,7 @@ func _create_item_button(inst: ItemInstance, slot_type: String, unit_idx: int, s
 	return btn
 
 
-## v5.1：防具图标背后画 24x24 Build 方向方块（标签配色，统一读 UIConst）
+## v5.1：防具图标背后画 24x24 Build 方向方块（流派配色，v8.x 起统一读 Palette）
 ## 注意：Button.icon 属于按钮自身绘制，子节点无法垫到它后面；
 ## 因此把图标转成 TextureRect 子节点，先加色块再加图标，保证色块在图标下层。
 func _draw_build_tag_backdrop(btn: Button, data):
@@ -2013,7 +2013,8 @@ func _draw_build_tag_backdrop(btn: Button, data):
 	backdrop.color = UIConst.NO_TAG_COLOR
 	if data != null and not data.tags.is_empty():
 		var first_tag : String = str(data.tags[0])
-		backdrop.color = UIConst.BUILD_TAG_COLORS.get(first_tag, UIConst.NO_TAG_COLOR)
+		# ★ v8.x：垫底方块与特效染色/流派徽标同源（status_icons.json → palette.schools）
+		backdrop.color = BuildManager.get_school_color(first_tag)
 	# v5.4：与按钮/图标统一 20x20 基准（±10），勿用 24x24——否则箭尖贴看不见的外框
 	backdrop.set_anchors_preset(Control.PRESET_CENTER)
 	backdrop.offset_left = -10

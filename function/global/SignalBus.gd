@@ -28,10 +28,13 @@ signal request_reaction_popup(world_pos: Vector2, damage: int, label: String)
 
 @warning_ignore("unused_signal")
 ## 攻击命中特效：受击格世界坐标 + 该攻击的特效 id（由攻击者单位配置解析）
-signal request_attack_effect(effect_id: String, world_pos: Vector2)
+## tint_color：攻击者激活流派的颜色（alpha<=0 = 不染色，保留特效原黄色）
+signal request_attack_effect(effect_id: String, world_pos: Vector2, tint_color: Color)
 @warning_ignore("unused_signal")
-## v6.58：单位在战场升级时发（unit_name + 新等级），战场播升级仪式感（暂停/跳字/音效）
-signal request_level_up_popup(unit_name: String, new_level: int)
+## v6.58：单位在战场升级时发（unit_name + 新等级），战场播升级仪式感（音效/跳字）。
+## ★ v8.x：新增 deltas —— 本次升级的数值增量（生命/攻击/四维/移动/射程），
+##   供战场弹出「等级提升」模态框逐条列出，玩家不用再自己去信息面板对比。
+signal request_level_up_popup(unit_name: String, new_level: int, deltas: Dictionary)
 @warning_ignore("unused_signal")
 signal request_show_info(unit)
 @warning_ignore("unused_signal")
@@ -46,7 +49,8 @@ signal speed_changed(new_speed: int)
 signal request_show_enemy_preview(move_cells, attack_cells, attack_color)
 @warning_ignore("unused_signal")
 ## ★ v8.x：单位位置被外部改变（撤销移动/击退等不走移动完成回调的路径）后，请求刷新核心特性范围光环
-signal request_refresh_aura_ranges()
+##   unit = 被移动的单位；接收方据此决定「全量刷新 / 只刷它自己 / 不用刷」
+signal request_refresh_aura_ranges(unit)
 @warning_ignore("unused_signal")
 signal request_dialogue_check(unit)
 @warning_ignore("unused_signal")

@@ -13,6 +13,9 @@ extends RefCounted
 ##     ★ 只有单位「作为敌人」(team_id != 0) 时才吃属性与抗性装备加成；
 ##       我方单位(team_id==0)走纯基础阈值，玩家的构筑不会因自身抗性变弱。
 ##   · 累积条战斗内有效，不写存档（挂在 Unit.status_buildup）。
+##   · ★ v8.x：按回合消退——本回合内没被「同类机制」重新累加的类型，回合开始扣掉阈值的 25%
+##     （至少 5 点）。语义：持续被同类攻击打会一路涨到触发；一旦停手就逐回合退干净。
+##     由 TurnManager.start_turn 与 AbnormalManager.tick_dot 同处调用 tick_decay()。
 ## ============================================================
 
 const TYPE_BURN : String = "burn"
@@ -55,6 +58,12 @@ const ATTR_SOURCE : Dictionary = {
 }
 ## 抗性装备每件提供的阈值加成（在 enemy_resist_armors 里配X件则 ×件数）
 const RESIST_ARMOR_BONUS : int = 30
+
+## ★ v8.x：按回合消退——若本回合没有被「同类机制」重新累加，则每回合扣掉阈值的这个比例。
+##   0.25 = 满条状态下停手 4 回合退干净；同时保证「每回合都被同类攻击」时不会被退掉。
+const DECAY_THRESHOLD_RATIO : float = 0.25
+## 消退下限：至少扣这么多，避免低阈值类型永远退不完
+const DECAY_MIN_AMOUNT : int = 5
 
 ## 出血触发：瞬间掉目标最大生命 15%
 const BLEED_MAX_HP_RATIO : float = 0.15
@@ -111,13 +120,44 @@ static func add_buildup(unit: Unit, type: String, amount: int, source: Unit) -> 
 		return false
 	var cur : int = get_buildup(unit, type) + amount
 	unit.status_buildup[type] = cur
+	# ★ v8.x：标记本回合被同类机制刷新过，回合开始时不消退
+	unit.status_buildup_fresh[type] = true
 	var threshold : int = get_threshold(unit, type)
 	if cur < threshold:
 		return false
 	# 触发：清零累积，结算状态效果
 	unit.status_buildup.erase(type)
+	unit.status_buildup_fresh.erase(type)
 	_trigger(unit, type, source)
 	return true
+
+
+## ★ v8.x：按回合消退。
+##   在「单位所属队伍回合开始」调用一次（与 AbnormalManager.tick_dot 同一处），即每回合一次。
+##   规则：本回合内被同类机制刷新过（status_buildup_fresh 有标记）→ 保留原值；
+##        否则扣掉阈值的 DECAY_THRESHOLD_RATIO（至少 DECAY_MIN_AMOUNT），扣到 0 就清掉。
+##   语义：持续被同类攻击打会一直往上涨；一旦停手就逐回合退掉，玩家不需要记数值，
+##        只需要看头顶图标还在不在。
+static func tick_decay(unit: Unit) -> void:
+	if not is_instance_valid(unit):
+		return
+	if unit.status_buildup.is_empty():
+		if not unit.status_buildup_fresh.is_empty():
+			unit.status_buildup_fresh.clear()
+		return
+	for type in unit.status_buildup.keys():
+		var t : String = str(type)
+		if unit.status_buildup_fresh.has(t):
+			continue
+		var threshold : int = get_threshold(unit, t)
+		var drop : int = maxi(DECAY_MIN_AMOUNT, int(float(threshold) * DECAY_THRESHOLD_RATIO))
+		var left : int = int(unit.status_buildup[t]) - drop
+		if left <= 0:
+			unit.status_buildup.erase(t)
+		else:
+			unit.status_buildup[t] = left
+	# 本回合的「刷新」标记全部消费掉，下一回合重新计
+	unit.status_buildup_fresh.clear()
 
 
 ## 清除某类型累积（净化用）；type 为空则全清。
@@ -126,8 +166,10 @@ static func clear_buildup(unit: Unit, type: String = "") -> void:
 		return
 	if type == "":
 		unit.status_buildup.clear()
+		unit.status_buildup_fresh.clear()
 	else:
 		unit.status_buildup.erase(type)
+		unit.status_buildup_fresh.erase(type)
 
 
 ## 触发状态效果。
@@ -169,9 +211,16 @@ static func _apply_bleed(unit: Unit, source: Unit) -> void:
 ## 死亡枯萎：即死（法环口径），击杀归施加者。
 static func _apply_death_blight(unit: Unit, source: Unit) -> void:
 	if DEATH_BLIGHT_INSTANT_KILL:
-		unit.hit_points = 0
-		SignalBus.request_damage_popup.emit(unit.global_position, 9999, false, false, false)
-		if is_instance_valid(source) and source.unit_stats.team_id != unit.unit_stats.team_id:
+		# ★ v8.x：改成走 apply_damage，不再直接写 hit_points = 0。
+		#   直写 0 有三个副作用：血条/血字不刷新、不排队判胜、单位会以 0 血留在场上。
+		#   v7.62 时这个分支从来走不到（没有施加来源），现在 Boss「枯萎之息」真的能触发了，
+		#   必须走标准致死路径。伤害取「当前血量」——跳字即为致死量，玩家一眼看懂是这一下带走的。
+		var lethal : int = maxi(1, unit.hit_points)
+		SignalBus.request_damage_popup.emit(unit.global_position, lethal, false, false, false)
+		unit.apply_damage(lethal)
+		if is_instance_valid(source) and source.unit_stats != null \
+				and unit.unit_stats != null \
+				and source.unit_stats.team_id != unit.unit_stats.team_id:
 			CombatManager._on_kill(source, unit)
 	else:
 		var dmg : int = maxi(1, int(float(unit.unit_stats.max_hp) * DEATH_BLIGHT_DAMAGE_RATIO))

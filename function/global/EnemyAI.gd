@@ -1246,7 +1246,7 @@ func _process_ai_queue(serial: int):
 				await get_tree().create_timer(0.3).timeout
 				if serial != _run_serial:
 					return
-				await CombatManager.execute_attack(unit, target)
+				await CombatManager.execute_attack(unit, target, _pick_enemy_active_skill(unit))
 				if serial != _run_serial:
 					return
 				if is_instance_valid(unit):
@@ -1285,6 +1285,29 @@ func _process_ai_queue(serial: int):
 	_processing = false
 	print("[AI] 队列处理完毕")
 	ai_queue_finished.emit()
+
+
+## ★ v8.x：敌方主动技能选择——目前只放开「Boss + 带 status_apply_on_hit 的专属攻击」。
+##   为什么要收这么窄：敌方 AI 原本只普攻（设计口径见 GameplayDesignDoc 4.4），
+##   一旦普遍放开会让所有敌人开始放技能，平衡全变。这里只给「Boss 的机制型攻击」开口，
+##   当前唯一命中的是深渊龙主·终焉的「枯萎之息」（死亡枯萎累积）。
+##   返回 "" 表示本次按普攻结算，execute_attack 会自动回退。
+func _pick_enemy_active_skill(unit: Unit) -> String:
+	if not is_instance_valid(unit) or unit.unit_stats == null:
+		return ""
+	if not unit.unit_stats.is_boss:
+		return ""
+	for tid in TalentManager.get_ready_active_skills(unit):
+		var d = TalentManager.get_talent_data(tid)
+		if d == null or not d.is_active_skill:
+			continue
+		# 治疗/增益类不给敌方用（敌方没有需要治疗的队友，也会打乱 AI 目标选择）
+		if str(d.effect_type) != "attack":
+			continue
+		var soh : Variant = d.effect_params.get("status_apply_on_hit", {})
+		if soh is Dictionary and not (soh as Dictionary).is_empty():
+			return str(tid)
+	return ""
 
 
 func _on_move_completed():

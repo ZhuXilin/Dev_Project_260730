@@ -10,7 +10,7 @@
     "number": "#ffffff",
     "cyan": "#33d9e6",
     "purple": "#a666e6",
-    "burn_red": "#f24033",
+    "burn_red": "#f0552a",
     "frost_blue": "#73bff2",
     "attr_attack": "#f24033",
     "attr_magic": "#4aa8ff",
@@ -19,26 +19,50 @@
     "attr_faith": "#ff7fb0",
     "attr_agility": "#ffd23f",
     "attr_hp": "#73cc4d",
-    "abnormal_burn": "#f26b2e",
+    "abnormal_burn": "#f0552a",
     "abnormal_frost": "#73bff2",
-    "abnormal_vulnerable": "#f24033"
+    "abnormal_vulnerable": "#a8181f"
+  },
+  "palette": {
+    "_说明": "机制配色唯一来源（v8.x）。schools=六流派色，用于攻击/受击特效染色、防具垫底方块、流派徽标；mechanics=机制/状态色，用于异常与状态图标；default_effect=无流派单位特效保留色。改这里全局生效，UIConst.BUILD_TAG_COLORS 仅作读不到本配置时的兜底。图标配置的 color 字段可直接写这里的 key（如 \"眩晕\"），UnitStatusIcons 会回落查 palette。配色规则：DoT 走元素色，控制/削弱类 debuff 统一用隐藏的旧灰 #9a9a9a（靠图标形状区分），自身增益（蓄力/隐藏/护甲）各自独立色，易伤为唯一例外（深红，增伤警告）。",
+    "default_effect": "#ffe14d",
+    "schools": {
+      "冰冻": "#73bff2",
+      "灼烧": "#f0552a",
+      "中毒": "#73cc4d",
+      "吸血": "#c2263f",
+      "暴击": "#f2a633",
+      "守护": "#33d9e6"
+    },
+    "mechanics": {
+      "流血": "#f04040",
+      "爆发": "#f2a633",
+      "眩晕": "#9a9a9a",
+      "死亡枯萎": "#8c4ad9",
+      "易伤": "#a8181f",
+      "禁疗": "#9a9a9a",
+      "减速": "#9a9a9a",
+      "护甲": "#5aa6ff",
+      "蓄力": "#d9a441",
+      "隐藏": "#7fb2c6"
+    }
   },
   "icons": {
     "stockpile": {
       "texture": "res://content/images/ui/statusicon/status_stockpile_icon.png",
-      "color": "pale",
+      "color": "蓄力",
       "order": 0,
       "hint": "蓄力斩"
     },
     "hide": {
       "texture": "res://content/images/ui/statusicon/status_hide_icon.png",
-      "color": "pale",
+      "color": "隐藏",
       "order": 1,
       "hint": "隐藏"
     },
     "dizz": {
       "texture": "res://content/images/ui/statusicon/status_dizz_icon.png",
-      "color": "pale",
+      "color": "眩晕",
       "order": 2,
       "hint": "眩晕"
     },
@@ -50,7 +74,7 @@
     },
     "slow": {
       "texture": "res://content/images/ui/statusicon/status_slow_icon.png",
-      "color": "pale",
+      "color": "减速",
       "order": 4,
       "hint": "减速"
     },
@@ -68,13 +92,13 @@
     },
     "no_heal": {
       "texture": "res://content/images/ui/statusicon/status_unheal_icon.png",
-      "color": "purple",
+      "color": "禁疗",
       "order": 7,
       "hint": "禁疗"
     },
     "vulnerable": {
       "texture": "res://content/images/ui/statusicon/status_unshell_icon.png",
-      "color": "pale",
+      "color": "易伤",
       "order": 8,
       "hint": "易伤（受伤×1.5+减伤归零）"
     },
@@ -83,6 +107,18 @@
       "color": "burn_red",
       "order": 9,
       "hint": "灼烧"
+    },
+    "bleed": {
+      "texture": "res://content/images/ui/statusicon/status_blooding_icon.png",
+      "color": "流血",
+      "order": 10,
+      "hint": "出血（累积满瞬掉 15% 最大生命）"
+    },
+    "death_blight": {
+      "texture": "res://content/images/ui/statusicon/status_dying_icon.png",
+      "color": "死亡枯萎",
+      "order": 11,
+      "hint": "死亡枯萎（累积满即死）"
     },
     "soulfire": {
       "texture": "res://content/images/ui/statusicon/status_soulfire_icon.png",

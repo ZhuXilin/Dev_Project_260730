@@ -1010,7 +1010,9 @@ func _show_attack_menu(attacker: Unit, target: Unit, _is_after_move: bool) -> vo
 			if multi_atk > 1:
 				s_mult *= float(multi_atk)
 			# ★ v7.31：技能预估不吃身份爆发倍率（爆发增益只作用于普攻），第三参数传 false。
-			var s_dmg : int = int(float(CombatManager.calculate_damage(attacker, target, false)) * maxf(s_mult, 0.01))
+			# ★ v8.x：as_normal_attack（剑舞=多段普攻）按普攻口径预估，与实伤同源。
+			var as_normal : bool = bool(sdata.effect_params.get("as_normal_attack", false))
+			var s_dmg : int = int(float(CombatManager.calculate_damage(attacker, target, as_normal)) * maxf(s_mult, 0.01))
 			skill_text = "%s -%dHP 魂火-%d" % [sdata.display_name, s_dmg, skill_cost]
 		popup.add_item(skill_text, next_id)
 		meta_by_id[next_id] = {"kind": "attack", "skill_id": sdata.id, "is_skill": true, "range_kind": "skill"}

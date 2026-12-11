@@ -3,12 +3,10 @@ extends RefCounted
 
 const Style = preload("res://function/script/equipmentconfig/EquipmentConfigStyle.gd")
 
+## ★ v8.x：属性中文名统一到 UIConst.ATTR_LABELS，本地只留别名，不再维护第二份
+const ATTR_DISPLAY_NAMES : Dictionary = UIConst.ATTR_LABELS
+
 ## ★ v7.68：防具部位化展示名
-const ATTR_DISPLAY_NAMES : Dictionary = {
-	"max_hp": "生命", "vitality": "体质", "strength": "力量",
-	"dexterity": "敏捷", "intelligence": "智力", "faith": "信仰",
-	"physical_defense": "物防", "magic_defense": "魔防",
-}
 const PART_DISPLAY_NAMES : Dictionary = {
 	"head": "头部", "chest": "胸甲", "gloves": "手套", "boots": "靴子", "accessory": "饰品"
 }
@@ -68,16 +66,6 @@ func show_unit(unit : UnitData):
 	
 	var stats : Array = []
 
-	# ★ v7.92：加号前面 = 单位自身数据总和（1级基础 + 升级成长 + 转职加成，均写在 unit 持久字段）；
-	#   加号后面 +N 只表示「防具加成」（get_effective_attr - unit持久值），与防具面板属性口径一致。
-	var fmt_growth := func(attr_key: String) -> String:
-		var persistent : int = int(unit.get(attr_key))          # 含升级 + 转职
-		var effective : int = unit.get_effective_attr(attr_key) # 再叠加防具
-		var gear_gain : int = effective - persistent
-		if gear_gain > 0:
-			return "%d+%d" % [persistent, gear_gain]
-		return str(persistent)
-
 	# ★ v7.91：汇总已穿防具的物防/魔防点数（与防具面板同一口径：get_defense_points）。
 	var pdef_total : float = 0.0
 	var mdef_total : float = 0.0
@@ -96,21 +84,34 @@ func show_unit(unit : UnitData):
 			unit.level, BuildManager.LEVEL_CAP, unit.experience,
 			BuildManager.exp_to_next_level(unit.level)])
 
-	# ★ v7.91：有效属性 + 增量来源拆解（升=升级成长 / 装=防具加成），与防具面板口径对齐。
-	stats.append("HP: %s" % fmt_growth.call("max_hp"))
-	stats.append("力量: %s" % fmt_growth.call("strength"))
-	stats.append("敏捷: %s" % fmt_growth.call("dexterity"))
-	stats.append("智力: %s" % fmt_growth.call("intelligence"))
-	stats.append("信仰: %s" % fmt_growth.call("faith"))
-	stats.append("移动: %s" % fmt_growth.call("move_range"))
+	# ★ v8.x：与战场单位信息面板**逐行对齐**（顺序 + 标签 + 口径都一致），
+	#   玩家在装备界面和战场看到的是同一份数据，不会因为换界面而数字变样。
+	#   战场面板顺序：HP → 物减/魔减 → 攻击 → 攻击范围 → 四维 → 移动 → 武器。
+	stats.append("HP: %d" % int(unit.get_effective_attr("max_hp")))
+
+	# 常驻减伤（初始技能自带物减/魔减、防具词条、守护自身减伤等），
+	# 与战场信息面板同口径取 CombatManager 唯一入口。修女的「群体治愈」自带魔减 20% 在这里可见。
+	var red_p : float = float(CombatManager.calculate_reduction(unit, false).get("total", 0.0))
+	var red_m : float = float(CombatManager.calculate_reduction(unit, true).get("total", 0.0))
+	if red_p > 0.001 or red_m > 0.001:
+		stats.append("物减: %d%%  魔减: %d%%" % [int(red_p * 100.0), int(red_m * 100.0)])
+
+	# ★ v8.x：「攻击 N」= 攻击属性 1:1 派生（物理=力量，魔法/治疗=智力），不再叫"派生攻击"。
+	#   这里用 compute_attack() 而非 get_current_attack_base()——装备界面是纯数据预览，
+	#   不叠战斗中的 buff/光环，战场上那些临时加成不该出现在这里。
+	stats.append("攻击: %d" % int(unit.compute_attack()))
+	stats.append("攻击范围: %d-%d" % [unit.min_attack_range, unit.attack_range])
+
+	# 四维只给「基础(含升级/转职) + 防具/遗物」的**一段总和**，不再用 6+1 这种拆解写法。
+	stats.append("力量: %d" % int(unit.get_effective_attr("strength")))
+	stats.append("敏捷: %d" % int(unit.get_effective_attr("dexterity")))
+	stats.append("智力: %d" % int(unit.get_effective_attr("intelligence")))
+	stats.append("信仰: %d" % int(unit.get_effective_attr("faith")))
+	stats.append("移动: %d" % int(unit.get_effective_attr("move_range")))
 
 	# ★ v7.91：物防/魔防点数（与防具面板同口径），没有防具时不显示。
 	if pdef_total > 0 or mdef_total > 0:
 		stats.append("物防: +%d  魔防: +%d" % [int(pdef_total), int(mdef_total)])
-
-	# ★ v7.89：补全战场面板同款的关键战斗字段——派生攻击 / 攻击范围。
-	stats.append("派生攻击: %d" % int(unit.compute_attack()))
-	stats.append("攻击范围: %d-%d" % [unit.min_attack_range, unit.attack_range])
 
 	if unit.weapon_name != "":
 		stats.append("武器: %s" % unit.weapon_name)

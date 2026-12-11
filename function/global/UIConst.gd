@@ -120,16 +120,37 @@ const QUALITY_COLORS : Dictionary = {
 	"legendary": Color(1.0, 0.7, 0.0),
 }
 
+## ★ v8.x：属性 / 派生值的统一中文名——全游戏唯一真源。
+## 装备详情、物品详情、战场提示、通用信息面板（InfoPanelUI）都从这里取，
+## 不要再在各自的脚本里各写一份（此前有 4 份重复定义，改一处漏三处）。
+## 注意 vitality 与 max_hp 是两个不同概念：体质 vs 生命上限。
+const ATTR_LABELS : Dictionary = {
+	"max_hp":             "生命",
+	"vitality":           "体质",
+	"strength":           "力量",
+	"dexterity":          "敏捷",
+	"intelligence":       "智力",
+	"faith":              "信仰",
+	"physical_defense":   "物防",
+	"magic_defense":      "魔防",
+	"move_range":         "移动",
+	"attack_range_bonus": "射程",
+	"attack":             "攻击",
+}
+
 ## v5.1：Build 标签颜色（临时配色，统一来源）
 ## 用于防具图标背后的方向方块 + 队伍标签统计槽
 ## ★ v7.28：六特性流派配色（力量/信仰/智力挂靠）
+## ★ v8.x：流派色已迁到 content/data/config/status_icons.json → palette.schools，
+##   由 Palette.school_color() 统一提供（特效染色 / 防具垫底方块 / 流派徽标同源）。
+##   这里只保留一份兜底常量：读不到配置时仍能出图，数值与 palette.schools 保持一致。
 const BUILD_TAG_COLORS : Dictionary = {
-	"暴击": Color(0.95, 0.65, 0.20),  # 暴击金
-	"吸血": Color(0.80, 0.20, 0.40),  # 吸血暗红
-	"冰冻": Color(0.35, 0.75, 0.95),  # 冰冻冰蓝
-	"灼烧": Color(0.95, 0.35, 0.20),  # 灼烧火红
-	"中毒": Color(0.45, 0.80, 0.30),  # 中毒毒绿
-	"守护": Color(0.72, 0.78, 0.85),  # 守护钢灰
+	"暴击": Color(0.949, 0.651, 0.200),  # 暴击金 #f2a633
+	"吸血": Color(0.761, 0.149, 0.247),  # 吸血深红 #c2263f
+	"冰冻": Color(0.451, 0.749, 0.949),  # 冰冻冰蓝 #73bff2
+	"灼烧": Color(0.941, 0.333, 0.165),  # 灼烧火焰橙 #f0552a
+	"中毒": Color(0.451, 0.800, 0.302),  # 中毒毒绿 #73cc4d
+	"守护": Color(0.200, 0.851, 0.902),  # 守护青 #33d9e6
 }
 const BUILD_TAG_ORDER : Array = ["暴击", "吸血", "冰冻", "灼烧", "中毒", "守护"]
 const NO_TAG_COLOR : Color = Color(0.35, 0.35, 0.35)  # 无标签（熔铸防具等）

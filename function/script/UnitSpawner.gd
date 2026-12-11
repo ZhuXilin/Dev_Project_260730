@@ -34,17 +34,19 @@ static func apply_enemy_level_growth(stats: UnitData, level: int) -> void:
 		return
 	var bonus: Dictionary = UnitDataManager.get_attr_cap_total_bonus(stats.unit_name, level - 1)
 	for k in bonus:
-		var amount: int = int(bonus[k])
-		if amount <= 0:
+		var amount: float = float(bonus[k])
+		if amount <= 0.0:
 			continue
 		match k:
 			"vitality", "max_hp":
-				stats.max_hp += amount
+				stats.max_hp += int(amount)
+			# ★ v8.x：四维是 float，成长值带小数（枪兵力量 0.95/1.18 等），
+			#   用 float 累加才能和玩家 apply_level_up 走出同一条曲线。
 			"strength":     stats.strength += amount
 			"dexterity":    stats.dexterity += amount
 			"intelligence": stats.intelligence += amount
 			"faith":        stats.faith += amount
-			"move_range":   stats.move_range += amount
+			"move_range":   stats.move_range += int(amount)
 	# 等级机制（射程 +1 / 移动 +1 等）：累加到目标等级前各档
 	for i in range(level - 1):
 		var mech: Dictionary = UnitDataManager.get_level_mechanics(stats.unit_name, i)

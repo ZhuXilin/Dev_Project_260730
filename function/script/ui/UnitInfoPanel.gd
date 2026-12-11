@@ -85,10 +85,10 @@ func refresh():
 				display_unit.level, BuildManager.LEVEL_CAP, display_unit.experience,
 				BuildManager.exp_to_next_level(display_unit.level)])
 		lines.append("HP      %d" % display_unit.max_hp)
-		lines.append("力量    %d" % display_unit.strength)
-		lines.append("敏捷    %d" % display_unit.dexterity)
-		lines.append("智力    %d" % display_unit.intelligence)
-		lines.append("信仰    %d" % display_unit.faith)
+		lines.append("力量    %d" % int(display_unit.strength))
+		lines.append("敏捷    %d" % int(display_unit.dexterity))
+		lines.append("智力    %d" % int(display_unit.intelligence))
+		lines.append("信仰    %d" % int(display_unit.faith))
 		lines.append("移动力  %d" % display_unit.move_range)
 		desc = unit_dict.get("description", "")
 	else:

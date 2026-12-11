@@ -18,7 +18,9 @@ var _playing : bool = false
 
 ## effect_id：注册表 id；world_pos：受击单位的世界坐标；
 ## max_duration：>0 时把整段动画压缩到该时长内（0 = 用配置原速）。
-func setup(effect_id : String, world_pos : Vector2, max_duration : float = 0.0) -> bool:
+## tint_color：流派染色色（v8.x）。alpha<=0 表示不染色，保留特效原黄色。
+func setup(effect_id : String, world_pos : Vector2, max_duration : float = 0.0,
+		tint_color : Color = Color(0, 0, 0, 0)) -> bool:
 	if sprite == null:
 		queue_free()
 		return false
@@ -40,6 +42,17 @@ func setup(effect_id : String, world_pos : Vector2, max_duration : float = 0.0) 
 	sprite.sprite_frames = frames
 	sprite.scale = Vector2(fx_scale, fx_scale)
 	sprite.centered = true
+
+	# ★ v8.x：流派染色——有流派时挂染色材质（按明度重着色，不会像 modulate 那样把黄乘成黑）；
+	#   无流派（alpha<=0）不挂材质，保留原特效的黄色。
+	if tint_color.a > 0.0:
+		var tint_shader = load(Config.PATHS.SHADER_EFFECT_TINT)
+		if tint_shader != null:
+			var mat := ShaderMaterial.new()
+			mat.shader = tint_shader
+			mat.set_shader_parameter("tint_color", Color(tint_color.r, tint_color.g, tint_color.b, 1.0))
+			mat.set_shader_parameter("tint_strength", 1.0)
+			sprite.material = mat
 
 	# 总时长收敛：配置帧长算出原始时长，若超过表演窗口就整体加速。
 	var total : float = frame_count * frame_duration
