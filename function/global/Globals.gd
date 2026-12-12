@@ -6,7 +6,8 @@ var info_mode : InfoMode = InfoMode.GAMEPLAY
 
 const BASE_WIDTH : int = 400
 const BASE_HEIGHT : int = 240
-const DEFAULT_SCALE : int = 4 # ★ 修改为 4 倍
+const DEFAULT_SCALE : int = 2 # ★ 默认 2 倍（800×480），与 project.godot 的 window override 一致
+const MAX_SCALE : int = 4 # 允许玩家手动放大的上限；异常超大值回退到默认 2 倍
 
 const DISPLAY_CONFIG_PATH : String = "user://display.cfg" # ★ 窗口配置独立保存
 
@@ -103,9 +104,14 @@ func _load_display_settings():
 		# 防止玩家缩得比基础分辨率还小导致 UI 挤爆
 		w = maxi(w, BASE_WIDTH)
 		h = maxi(h, BASE_HEIGHT)
+		# ★ 防止配置里残留异常超大尺寸（如 5515×3309）导致 F5 窗口离谱：
+		#   超过 MAX_SCALE 倍就回退到默认 2 倍（800×480，实际像素 2 倍）。
+		if w > BASE_WIDTH * MAX_SCALE or h > BASE_HEIGHT * MAX_SCALE:
+			w = default_w
+			h = default_h
 		DisplayServer.window_set_size(Vector2i(w, h))
 	else:
-		# 首次运行，应用默认 4 倍尺寸
+		# 首次运行，应用默认 2 倍尺寸（800×480）
 		DisplayServer.window_set_size(Vector2i(default_w, default_h))
 
 

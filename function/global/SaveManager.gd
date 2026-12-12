@@ -517,5 +517,68 @@ func find_empty_slot() -> int:
 	return -1
 
 
+## ★ 读档统一入口：加载存档 → 按中断状态分发场景。
+##   肉鸽 run 进度靠遍布全局的 auto_save 持续写盘；战斗中断档无法恢复战场，
+##   回营地继续并把状态固化为 CAMP（队伍/天数/遗物等 run 主体进度全部保留），
+##   不照搬火纹「读后即焚」——那是为硬核难度服务的，不适合这里的持续记录。
+func resume_game(slot: int) -> bool:
+	if not load_game(slot):
+		return false
+	var state: int = GameState.interrupt_state
+	var scene_path: String = Config.PATHS.MAP_SCENE
+	if state == GameState.InterruptState.BATTLEFIELD:
+		GameState.interrupt_state = GameState.InterruptState.CAMP
+		save_game(slot, false)
+		scene_path = Config.PATHS.CAMP
+	elif state == GameState.InterruptState.CAMP:
+		scene_path = Config.PATHS.CAMP
+	elif GameState.party.is_empty():
+		GameState.interrupt_state = GameState.InterruptState.CAMP
+		scene_path = Config.PATHS.CAMP
+	get_tree().change_scene_to_file(scene_path)
+	return true
+
+
+## ★ 读档后进入游戏：统一入口，收口 MainMenu「继续游戏」与 SaveSelectUI「加载」。
+##   mode="auto" 按 interrupt_state 路由（肉鸽靠遍布全局的 auto_save 持续记录，
+##   interrupt_state 只决定落到营地还是地图）；
+##   mode="camp" 用于战斗中断档——强制回营地并写回存档，避免下次仍卡在战斗中。
+func load_and_enter(slot: int, mode: String = "auto") -> bool:
+	if not load_game(slot):
+		return false
+	var scene_path: String
+	if mode == "camp":
+		GameState.interrupt_state = GameState.InterruptState.CAMP
+		save_game(slot, false)
+		scene_path = Config.PATHS.CAMP
+	elif GameState.interrupt_state == GameState.InterruptState.CAMP or GameState.party.is_empty():
+		scene_path = Config.PATHS.CAMP
+	else:
+		scene_path = Config.PATHS.MAP_SCENE
+	get_tree().change_scene_to_file(scene_path)
+	return true
+
+
+## ★ 主菜单「继续游戏」用：找最近保存的存档槽。
+##   current_slot 只是运行时变量（重启归 -1），不能作为"上次玩到哪"的依据；
+##   肉鸽靠遍布全局的 auto_save 持续写盘，save_time 才是真正的进度标记。
+##   优先 current_slot（本次会话内有效），否则按 save_time 倒序找最新的有效档。
+func find_latest_save_slot() -> int:
+	if current_slot >= 0 and current_slot < SLOT_COUNT and has_save(current_slot):
+		return current_slot
+	var best_slot: int = -1
+	var best_time: int = -1
+	for i in range(SLOT_COUNT):
+		if not has_save(i):
+			continue
+		var data: SaveData = load_save_data(i)
+		if data == null:
+			continue
+		if data.save_time > best_time:
+			best_time = data.save_time
+			best_slot = i
+	return best_slot
+
+
 func reset_current_slot():
 	current_slot = -1

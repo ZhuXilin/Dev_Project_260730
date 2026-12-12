@@ -1,12 +1,12 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://b5rrad85ylnbu"]
 
-[ext_resource type="Script" path="res://function/script/ui/InfoPanelUI.gd" id="1_infopanel"]
+[ext_resource type="Script" uid="uid://qe1n3shb3xek" path="res://function/script/ui/InfoPanelUI.gd" id="1_infopanel"]
 
-[node name="InfoPanelUI" type="CanvasLayer"]
+[node name="InfoPanelUI" type="CanvasLayer" unique_id=1738178902]
 layer = 128
 script = ExtResource("1_infopanel")
 
-[node name="Root" type="Control" parent="."]
+[node name="Root" type="Control" parent="." unique_id=1855765053]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -14,7 +14,7 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="Dim" type="ColorRect" parent="Root"]
+[node name="Dim" type="ColorRect" parent="Root" unique_id=127290525]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -24,7 +24,7 @@ grow_vertical = 2
 mouse_filter = 2
 color = Color(0, 0, 0, 0.45)
 
-[node name="Center" type="CenterContainer" parent="Root"]
+[node name="Center" type="CenterContainer" parent="Root" unique_id=1236165390]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -33,52 +33,48 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="Panel" type="PanelContainer" parent="Root/Center"]
+[node name="Panel" type="PanelContainer" parent="Root/Center" unique_id=1268105538]
 custom_minimum_size = Vector2(168, 0)
 layout_mode = 2
 mouse_filter = 2
 
-[node name="Body" type="VBoxContainer" parent="Root/Center/Panel"]
+[node name="Body" type="VBoxContainer" parent="Root/Center/Panel" unique_id=1629584383]
 layout_mode = 2
-theme_override_constants/separation = 3
 mouse_filter = 2
+theme_override_constants/separation = 3
 
-[node name="Title" type="Label" parent="Root/Center/Panel/Body"]
+[node name="Title" type="Label" parent="Root/Center/Panel/Body" unique_id=78527584]
 layout_mode = 2
 theme_override_font_sizes/font_size = 8
 text = "等级提升"
 horizontal_alignment = 1
-mouse_filter = 2
 
-[node name="Subtitle" type="Label" parent="Root/Center/Panel/Body"]
+[node name="Subtitle" type="Label" parent="Root/Center/Panel/Body" unique_id=145347787]
 layout_mode = 2
 theme_override_font_sizes/font_size = 6
 horizontal_alignment = 1
-mouse_filter = 2
 
-[node name="Separator" type="ColorRect" parent="Root/Center/Panel/Body"]
+[node name="Separator" type="ColorRect" parent="Root/Center/Panel/Body" unique_id=642523110]
 custom_minimum_size = Vector2(0, 1)
 layout_mode = 2
 mouse_filter = 2
 color = Color(1, 1, 1, 0.18)
 
-[node name="Rows" type="GridContainer" parent="Root/Center/Panel/Body"]
+[node name="Rows" type="GridContainer" parent="Root/Center/Panel/Body" unique_id=1040155404]
 layout_mode = 2
 size_flags_horizontal = 4
+mouse_filter = 2
 theme_override_constants/h_separation = 10
 theme_override_constants/v_separation = 1
 columns = 2
-mouse_filter = 2
 
-[node name="EmptyText" type="Label" parent="Root/Center/Panel/Body"]
+[node name="EmptyText" type="Label" parent="Root/Center/Panel/Body" unique_id=859465225]
 visible = false
 layout_mode = 2
 theme_override_font_sizes/font_size = 6
 horizontal_alignment = 1
-mouse_filter = 2
 
-[node name="Hint" type="Label" parent="Root/Center/Panel/Body"]
+[node name="Hint" type="Label" parent="Root/Center/Panel/Body" unique_id=1957172859]
 layout_mode = 2
 theme_override_font_sizes/font_size = 6
 horizontal_alignment = 1
-mouse_filter = 2

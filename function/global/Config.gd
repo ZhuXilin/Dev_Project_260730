@@ -58,6 +58,7 @@ const PATHS : Dictionary = {
 	"SKILL_ROLL_UI":        "res://content/scenes/ui/ArmorRollUI.tscn",
 	"ARMOR_ROLL_UI":        "res://content/scenes/ui/ArmorRollUI.tscn",
 	"SAVE_SELECT_UI":       "res://content/scenes/ui/SaveSelectUI.tscn",
+	"SAVE_SLOT_ROW":        "res://content/scenes/ui/SaveSlotRow.tscn",
 	"UNIT_INFO_UI":         "res://content/scenes/ui/UnitInfoUI.tscn",
 	"ITEM_INFO_UI":         "res://content/scenes/ui/ItemInfoUI.tscn",
 	"CONFIRM_UI":           "res://content/scenes/ui/ConfirmUI.tscn",

@@ -146,6 +146,18 @@ static func _generate_from_layout(
 	# ★ 把 layout 层的波次/增援写入 map_data（layout 显式值优先，rules 补默认）
 	_apply_wave_from_layout(nodes, day_layout, rng, rules, day_rule)
 
+	# ★ 起点空节点：玩家主单位的站位，layer = -1 落在首层下方；连到所有 layer 0 节点。
+	#   放在所有节点处理之后追加，避免被问号保底/地图分配/目标预读等流程误伤。
+	var start_node := MapNode.new()
+	start_node.node_type = MapNode.NodeType.START
+	start_node.layer = -1
+	start_node.custom_label = "起点"
+	start_node.is_visited = true
+	for n in nodes:
+		if n.layer == 0 and not start_node.connected_nodes.has(n):
+			start_node.connected_nodes.append(n)
+	nodes.append(start_node)
+
 	data.nodes = nodes
 	data.root_node = root
 	data.map_name = "第%d天" % day

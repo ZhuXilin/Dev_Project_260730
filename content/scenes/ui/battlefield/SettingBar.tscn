@@ -1,6 +1,7 @@
 [gd_scene format=3 uid="uid://coywhlbv4e5xs"]
 
 [ext_resource type="StyleBox" uid="uid://6qbsaxkfwg3o" path="res://content/resource/stylebox/8bit_style_box_texture.tres" id="1_style"]
+
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_plain"]
 
 [node name="SettingBar" type="CanvasLayer" unique_id=976224142]
@@ -24,11 +25,11 @@ theme_override_constants/separation = 2
 [node name="TeamViewBtn" type="Button" parent="SettingPanel/SettingContainer" unique_id=537315907]
 custom_minimum_size = Vector2(0, 24)
 layout_mode = 2
-theme_override_font_sizes/font_size = 8
 theme_override_colors/font_color = Color(0.78, 0.78, 0.8, 1)
-theme_override_colors/font_hover_color = Color(0.98, 0.98, 1.0, 1)
 theme_override_colors/font_pressed_color = Color(0.78, 0.78, 0.8, 1)
+theme_override_colors/font_hover_color = Color(0.98, 0.98, 1, 1)
 theme_override_colors/font_disabled_color = Color(0.45, 0.45, 0.48, 1)
+theme_override_font_sizes/font_size = 8
 theme_override_styles/normal = SubResource("StyleBoxEmpty_plain")
 theme_override_styles/pressed = SubResource("StyleBoxEmpty_plain")
 theme_override_styles/hover = SubResource("StyleBoxEmpty_plain")
@@ -39,11 +40,11 @@ text = "队伍查看"
 [node name="SettingBtn" type="Button" parent="SettingPanel/SettingContainer" unique_id=222727122]
 custom_minimum_size = Vector2(0, 24)
 layout_mode = 2
-theme_override_font_sizes/font_size = 8
 theme_override_colors/font_color = Color(0.78, 0.78, 0.8, 1)
-theme_override_colors/font_hover_color = Color(0.98, 0.98, 1.0, 1)
 theme_override_colors/font_pressed_color = Color(0.78, 0.78, 0.8, 1)
+theme_override_colors/font_hover_color = Color(0.98, 0.98, 1, 1)
 theme_override_colors/font_disabled_color = Color(0.45, 0.45, 0.48, 1)
+theme_override_font_sizes/font_size = 8
 theme_override_styles/normal = SubResource("StyleBoxEmpty_plain")
 theme_override_styles/pressed = SubResource("StyleBoxEmpty_plain")
 theme_override_styles/hover = SubResource("StyleBoxEmpty_plain")
@@ -54,11 +55,11 @@ text = "设置游戏"
 [node name="BackCampBtn" type="Button" parent="SettingPanel/SettingContainer" unique_id=1591446175]
 custom_minimum_size = Vector2(0, 24)
 layout_mode = 2
-theme_override_font_sizes/font_size = 8
 theme_override_colors/font_color = Color(0.78, 0.78, 0.8, 1)
-theme_override_colors/font_hover_color = Color(0.98, 0.98, 1.0, 1)
 theme_override_colors/font_pressed_color = Color(0.78, 0.78, 0.8, 1)
+theme_override_colors/font_hover_color = Color(0.98, 0.98, 1, 1)
 theme_override_colors/font_disabled_color = Color(0.45, 0.45, 0.48, 1)
+theme_override_font_sizes/font_size = 8
 theme_override_styles/normal = SubResource("StyleBoxEmpty_plain")
 theme_override_styles/pressed = SubResource("StyleBoxEmpty_plain")
 theme_override_styles/hover = SubResource("StyleBoxEmpty_plain")
@@ -69,11 +70,11 @@ text = "回到营地"
 [node name="BackToMenuBtn" type="Button" parent="SettingPanel/SettingContainer" unique_id=1051351478]
 custom_minimum_size = Vector2(0, 24)
 layout_mode = 2
-theme_override_font_sizes/font_size = 8
 theme_override_colors/font_color = Color(0.78, 0.78, 0.8, 1)
-theme_override_colors/font_hover_color = Color(0.98, 0.98, 1.0, 1)
 theme_override_colors/font_pressed_color = Color(0.78, 0.78, 0.8, 1)
+theme_override_colors/font_hover_color = Color(0.98, 0.98, 1, 1)
 theme_override_colors/font_disabled_color = Color(0.45, 0.45, 0.48, 1)
+theme_override_font_sizes/font_size = 8
 theme_override_styles/normal = SubResource("StyleBoxEmpty_plain")
 theme_override_styles/pressed = SubResource("StyleBoxEmpty_plain")
 theme_override_styles/hover = SubResource("StyleBoxEmpty_plain")

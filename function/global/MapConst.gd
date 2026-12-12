@@ -27,13 +27,13 @@ const HIGHLIGHT_OBJECTIVE : Color = Color(1.0, 0.78, 0.2, 0.6)
 # ============================================================
 #  地图节点 / 连线颜色
 # ============================================================
-## ★ 连线配色（杀戮尖塔式）：未经过=白色、经过(两端都 visited)=灰色。
+## ★ 连线配色（杀戮尖塔式）：通往下一个可进入节点=橙色、其余未经过=白色、经过=灰色。
 const MAP_LINE_COLOR : Color = Color.WHITE          # 未经过：白色
 const MAP_LINE_PASSED_COLOR : Color = Color("8a8a8aff")  # 经过：灰色
-const MAP_LINE_WIDTH : float = 2
-## ★ 连线样式：柔和虚线（划线 3px / 间隔 5px）+ 略微弧度（二次贝塞尔控制点偏移）。
-const MAP_LINE_DASH_ON : float = 3.0
-const MAP_LINE_DASH_OFF : float = 5.0
+## ★ 可进入节点的描边 / 通往它的连线共用同一橙色（唯一来源，避免两处硬编码）
+const MAP_AVAILABLE_COLOR : Color = Color(1.0, 0.6, 0.2, 1.0)
+const MAP_LINE_WIDTH : float = 1
+## ★ 连线样式：1px 实线（无虚线、无抗锯齿半透明边缘）+ 略微弧度（二次贝塞尔控制点偏移）。
 ## ★ 弧度：控制点相对中点的垂直偏移（像素），作为「单侧最大弧度」。
 ##   方向由线的水平位置决定：左侧外凸取负、右侧外凸取正、中线接近 0 —— 整组路线呈圆拱扇形，
 ##   而不是所有线朝同一侧弯。二次贝塞尔中点实际偏移≈curve/2。
@@ -131,6 +131,7 @@ static func get_node_texture(node_type: int, hidden_type: int = -1) -> Texture2D
 	# 这里根据你的美术资源命名进行对应，后续新增只需改这里
 	var icon_name := ""
 	match real_type:
+		MapNode.NodeType.START:    icon_name = "mapscene_node_001.png" # 起点（已走过，灰描边）
 		MapNode.NodeType.NORMAL:   icon_name = "mapscene_node_002.png" # 普通战斗
 		MapNode.NodeType.ELITE:    icon_name = "mapscene_node_003.png" # 精英
 		MapNode.NodeType.BOSS:     icon_name = "mapscene_node_004.png" # 首领

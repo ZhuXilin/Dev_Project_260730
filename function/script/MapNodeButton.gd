@@ -5,13 +5,21 @@ class_name MapNodeButton
 var map_scene_ref: CanvasLayer
 
 var _icon_rect: TextureRect = null
+# ★ 点击后锁定 hover：走位/战斗期间鼠标停在节点上，不应再触发放大
+var _click_locked: bool = false
 
 func setup(node_data: MapNode, map_scene: CanvasLayer, override_pos: Vector2 = Vector2.INF):
+	# ★ 刷新（_update_buttons）时不要清掉点击锁：单位开始走位后该节点不应再响应 hover 放大。
+	#   只有首次绑定场景时才初始化锁状态。
+	var first_setup : bool = (map_scene_ref == null)
 	map_node = node_data
 	map_scene_ref = map_scene
+	if first_setup:
+		_click_locked = false
 	
 	text = ""
-	disabled = false 
+	# ★ 起点相当于已经经过：不接收任何鼠标事件，鼠标悬停无效。
+	disabled = node_data.node_type == MapNode.NodeType.START
 	
 	size = MapConst.MAP_NODE_SIZE
 	var pos : Vector2 = override_pos if override_pos != Vector2.INF else node_data.position
@@ -77,28 +85,50 @@ func _update_icon_visual(node: MapNode):
 
 	var mat : ShaderMaterial = _icon_rect.material
 	# ★ 核心：不改变图标颜色，只改变描边颜色
-	if node.is_visited or node.is_passed:
+	# ★ 起点相当于已经走过：固定灰色描边，和已访问节点一致（不随状态刷新变化）
+	if node.node_type == MapNode.NodeType.START:
+		mat.set_shader_parameter("outline_color", Color(0.5, 0.5, 0.5, 1.0))
+	elif node.is_visited or node.is_passed:
 		mat.set_shader_parameter("outline_color", Color(0.5, 0.5, 0.5, 1.0)) # 已访问，深灰半透明
 	elif not node.is_available:
 		mat.set_shader_parameter("outline_color", Color(1.0, 1.0, 1.0, 1.0)) # 不可用，暗灰
 	else:
-		mat.set_shader_parameter("outline_color", Color(1.0, 0.6, 0.2, 1.0)) # 可用，亮黄色！
+		# ★ 与"通往可进入节点的连线"共用同一橙色（MapConst.MAP_AVAILABLE_COLOR），避免两处硬编码
+		mat.set_shader_parameter("outline_color", MapConst.MAP_AVAILABLE_COLOR) # 可用，橙色
 
 func _on_clicked():
+	if map_node.node_type == MapNode.NodeType.START:
+		return
 	if map_node.is_visited or map_node.is_passed or not map_node.is_available:
 		return
+	# ★ 点击后立即锁定 hover 放大：走位/战斗期间鼠标仍停在节点上，不该继续放大。
+	_click_locked = true
+	if _icon_rect:
+		_icon_rect.scale = Vector2.ONE # ★ 放大/还原改为瞬间，不要 tween 过渡
 	if map_scene_ref and map_scene_ref.has_method("on_node_selected"):
 		map_scene_ref.on_node_selected(map_node)
 
 func _on_hover_enter():
-	if map_node.is_available and not map_node.is_visited and not map_node.is_passed:
+	# ★ 起点 / 已点击过的节点 / 走位或战斗期间：都不响应 hover 放大（鼠标停留时保持常态）
+	#   走位期间由 MapScene 的全局锁统一封锁所有节点，避免鼠标还能激活其它节点放大。
+	var global_locked : bool = false
+	if map_scene_ref != null and map_scene_ref.has_method("is_node_hover_locked"):
+		global_locked = map_scene_ref.is_node_hover_locked()
+	var is_start : bool = map_node.node_type == MapNode.NodeType.START
+	var is_done : bool = map_node.is_visited or map_node.is_passed
+	if _click_locked or global_locked or is_start or is_done:
+		mouse_default_cursor_shape = Control.CURSOR_ARROW
+		# 立刻收回可能残留的放大状态（例如点击瞬间正在放大的节点）
+		if _icon_rect and _icon_rect.scale != Vector2.ONE:
+			_icon_rect.scale = Vector2.ONE
+			_update_icon_visual(map_node)
+		return
+	if map_node.is_available:
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		z_index = 10
-		var tw = create_tween()
-		tw.tween_property(_icon_rect, "scale", Vector2(1.15, 1.15), 0.1)
-		# 悬停时，把黄边变得更亮
-		var mat : ShaderMaterial = _icon_rect.material
-		tw.tween_method(func(val): mat.set_shader_parameter("outline_color", val), Color(1.0, 0.6, 0.2, 1.0), Color(1.0, 0.6, 0.2, 1.0), 0.1)
+		# ★ 不抬 z_index：角色精灵靠绘制顺序（move_child 到末尾）压在节点之上。
+		#   抬 z 会让放大的节点图标盖住地图上的主单位。节点间距足够，放大 1.15 倍不会叠到邻居。
+		# ★ 放大瞬间完成，不要 tween 过渡（原 0.1s 显得拖沓）
+		_icon_rect.scale = Vector2(1.15, 1.15)
 	else:
 		mouse_default_cursor_shape = Control.CURSOR_ARROW
 		
@@ -108,8 +138,9 @@ func _on_hover_enter():
 func _on_hover_exit():
 	mouse_default_cursor_shape = Control.CURSOR_ARROW
 	z_index = 0
-	var tw = create_tween()
-	tw.tween_property(_icon_rect, "scale", Vector2.ONE, 0.1)
+	# ★ 还原也为瞬间，与 hover 放大一致
+	if _icon_rect:
+		_icon_rect.scale = Vector2.ONE
 	_update_icon_visual(map_node)
 	
 	if map_scene_ref and map_scene_ref.has_method("hide_node_info"):

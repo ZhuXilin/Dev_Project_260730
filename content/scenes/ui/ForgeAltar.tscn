@@ -1,7 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://bhrqhtqhduel6"]
 
-[ext_resource type="Script" path="res://function/script/build/ForgeAltar.gd" id="1"]
+[ext_resource type="Script" uid="uid://3t2ws7tlcxpc" path="res://function/script/build/ForgeAltar.gd" id="1"]
 
-[node name="ForgeAltar" type="CanvasLayer"]
+[node name="ForgeAltar" type="CanvasLayer" unique_id=435973477]
 layer = 20
 script = ExtResource("1")

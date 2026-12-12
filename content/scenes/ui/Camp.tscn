@@ -32,7 +32,6 @@ offset_right = 120.0
 offset_bottom = 50.0
 theme_override_constants/separation = 2
 
-
 [node name="FireSprite" type="TextureRect" parent="." unique_id=2000000001]
 offset_left = 168.0
 offset_top = 98.0
@@ -163,12 +162,12 @@ text = "角斗士"
 horizontal_alignment = 1
 
 [node name="BackButton" type="Button" parent="." unique_id=1775057048]
+custom_minimum_size = Vector2(64, 24)
 anchors_preset = 3
 anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-custom_minimum_size = Vector2(64, 24)
 offset_left = -240.0
 offset_top = -24.0
 offset_right = -176.0

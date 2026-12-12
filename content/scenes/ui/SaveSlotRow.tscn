@@ -1,0 +1,39 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://function/script/SaveSlotRow.gd" id="1_script"]
+[ext_resource type="StyleBox" uid="uid://coiwrbgx8d7aa" path="res://content/resource/stylebox/8bit_style_box_button.tres" id="2_btn"]
+
+[node name="SaveSlotRow" type="HBoxContainer"]
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+script = ExtResource("1_script")
+
+[node name="InfoLabel" type="Label" parent="."]
+custom_minimum_size = Vector2(0, 16)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 8
+text = "存档1：空"
+
+[node name="LoadButton" type="Button" parent="."]
+custom_minimum_size = Vector2(0, 16)
+layout_mode = 2
+alignment = 0
+theme_override_font_sizes/font_size = 8
+theme_override_styles/normal = ExtResource("2_btn")
+theme_override_styles/pressed = ExtResource("2_btn")
+theme_override_styles/hover = ExtResource("2_btn")
+theme_override_styles/disabled = ExtResource("2_btn")
+theme_override_styles/focus = ExtResource("2_btn")
+text = "加载"
+
+[node name="DeleteButton" type="Button" parent="."]
+custom_minimum_size = Vector2(0, 16)
+layout_mode = 2
+theme_override_font_sizes/font_size = 8
+theme_override_styles/normal = ExtResource("2_btn")
+theme_override_styles/pressed = ExtResource("2_btn")
+theme_override_styles/hover = ExtResource("2_btn")
+theme_override_styles/disabled = ExtResource("2_btn")
+theme_override_styles/focus = ExtResource("2_btn")
+text = "删除"

@@ -63,7 +63,7 @@ text = "  "
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="LoadButton" type="Button" parent="CenterContainer/VBoxContainer" unique_id=2090007701]
+[node name="ContinueButton" type="Button" parent="CenterContainer/VBoxContainer" unique_id=2090007701]
 layout_mode = 2
 theme_override_font_sizes/font_size = 8
 theme_override_styles/normal = ExtResource("3_06ybj")
@@ -83,6 +83,16 @@ theme_override_styles/disabled = ExtResource("3_06ybj")
 theme_override_styles/focus = ExtResource("3_06ybj")
 text = "新建游戏"
 
+[node name="LoadButton" type="Button" parent="CenterContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 8
+theme_override_styles/normal = ExtResource("3_06ybj")
+theme_override_styles/pressed = ExtResource("3_06ybj")
+theme_override_styles/hover = ExtResource("3_06ybj")
+theme_override_styles/disabled = ExtResource("3_06ybj")
+theme_override_styles/focus = ExtResource("3_06ybj")
+text = "读取存档"
+
 [node name="QuitButton" type="Button" parent="CenterContainer/VBoxContainer" unique_id=1366490189]
 layout_mode = 2
 theme_override_font_sizes/font_size = 8
@@ -93,6 +103,7 @@ theme_override_styles/disabled = ExtResource("3_06ybj")
 theme_override_styles/focus = ExtResource("3_06ybj")
 text = "退出游戏"
 
-[connection signal="pressed" from="CenterContainer/VBoxContainer/LoadButton" to="." method="_on_load_pressed"]
+[connection signal="pressed" from="CenterContainer/VBoxContainer/ContinueButton" to="." method="_on_continue_pressed"]
 [connection signal="pressed" from="CenterContainer/VBoxContainer/StartButton" to="." method="_on_start_pressed"]
+[connection signal="pressed" from="CenterContainer/VBoxContainer/LoadButton" to="." method="_on_load_pressed"]
 [connection signal="pressed" from="CenterContainer/VBoxContainer/QuitButton" to="." method="_on_quit_pressed"]

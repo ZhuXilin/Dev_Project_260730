@@ -1,12 +1,7 @@
 [gd_scene format=3 uid="uid://w2hsguxvq2ky"]
 
-[ext_resource type="StyleBox" uid="uid://6qbsaxkfwg3o" path="res://content/resource/stylebox/8bit_style_box_texture.tres" id="1_style"]
-[ext_resource type="StyleBox" path="res://content/resource/stylebox/8bit_style_box_borderless.tres" id="2_plain"]
 [ext_resource type="StyleBox" uid="uid://coiwrbgx8d7aa" path="res://content/resource/stylebox/8bit_style_box_button.tres" id="8bit_btn"]
-[ext_resource type="StyleBox" path="res://content/resource/stylebox/8bit_style_box_borderless_hover.tres" id="3_hover"]
-[ext_resource type="StyleBox" path="res://content/resource/stylebox/8bit_style_box_borderless_pressed.tres" id="4_pressed"]
 [ext_resource type="Texture2D" uid="uid://bc2ydepc8w8x4" path="res://content/images/ui/element/victory_info.png" id="victory_img"]
-[ext_resource type="Texture2D" uid="uid://ci767wirg0wle" path="res://content/images/ui/element/defeat_info.png" id="defeat_img"]
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_panel"]
 

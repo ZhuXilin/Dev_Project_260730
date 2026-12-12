@@ -190,6 +190,24 @@ static func deserialize(snapshot: Dictionary) -> MapLevelData:
 			if conn_node and not node.connected_nodes.has(conn_node):
 				node.connected_nodes.append(conn_node)
 
+	# ★ 起点兼容：旧存档（加走位功能前）没有 START 节点，恢复时补一个，
+	#   连到所有首层节点，保证 MapScene 的主单位有站位起点。
+	var has_start : bool = false
+	for n in nodes:
+		if n.node_type == MapNode.NodeType.START:
+			has_start = true
+			break
+	if not has_start:
+		var start_node := MapNode.new()
+		start_node.node_type = MapNode.NodeType.START
+		start_node.layer = -1
+		start_node.custom_label = "起点"
+		start_node.is_visited = true
+		for n in nodes:
+			if n.layer == 0 and not start_node.connected_nodes.has(n):
+				start_node.connected_nodes.append(n)
+		nodes.append(start_node)
+
 	map_data.nodes = nodes
 	map_data.root_node = node_by_id.get(snapshot.get("root_node_id", ""))
 

@@ -1,7 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://c2eedhcqw2ovb"]
 
-[ext_resource type="Script" path="res://function/script/build/BuildViewer.gd" id="1"]
+[ext_resource type="Script" uid="uid://cnai15xnj8xf4" path="res://function/script/build/BuildViewer.gd" id="1"]
 
-[node name="BuildViewer" type="CanvasLayer"]
+[node name="BuildViewer" type="CanvasLayer" unique_id=772391978]
 layer = 20
 script = ExtResource("1")

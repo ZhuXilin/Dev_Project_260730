@@ -1,6 +1,6 @@
-[gd_resource type="Resource" script_class="MapData" format=3]
+[gd_resource type="Resource" script_class="MapData" format=3 uid="uid://d00lpc0h4k8um"]
 
-[ext_resource type="PackedScene" path="res://content/scenes/maps/testmap/testmap.tscn" id="1_efy8n"]
+[ext_resource type="PackedScene" uid="uid://cgk0ibqb1a8uy" path="res://content/scenes/maps/testmap/testmap.tscn" id="1_efy8n"]
 [ext_resource type="Script" uid="uid://ljo1eo241sn4" path="res://function/script/map/MapData.gd" id="2_3db4b"]
 
 [resource]

@@ -12,7 +12,7 @@ extends Node2D
 # ---- 布局常量 ----
 const ICON_SIZE : float = 6.0          # 每图标边长（与 status_soulfire_icon 一致 6×6）
 const ICON_GAP : float = 1.0           # 图标间距
-const ICON_TOP : float = 3.0           # 图标纵向偏移
+const ICON_TOP : float = 6.0           # 图标纵向偏移（下移 3px）
 ## 图标组中心的局部 x：配合 Unit.tscn 里 AbnormalIcons.position.x = -6，
 ## 组中心落在全局 x=0，即单位图片的中线（竖向居中）。
 const ICON_GROUP_CENTER_X : float = 6.0
@@ -292,7 +292,7 @@ func _refresh_abnormal_texts(unit: Node2D, base_show: bool) -> void:
 		var pair : Array = ABNORMAL_TEXT_SPECS[t]
 		lb.text = str(pair[0]) + str(turns)
 		lb.add_theme_color_override("font_color", pair[1])
-		lb.position = Vector2(slot * 11.0, 0)
+		lb.position = Vector2(slot * 11.0, 3) # 与 ICON_TOP 同步下移 3px，保持相对关系
 		lb.visible = true
 		slot += 1
 

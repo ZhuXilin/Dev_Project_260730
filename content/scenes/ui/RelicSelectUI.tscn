@@ -6,7 +6,7 @@
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_full"]
 
-[node name="RelicSelectUI" type="CanvasLayer" unique_id=2025224505 groups=["soul_display", "gold_display"]]
+[node name="RelicSelectUI" type="CanvasLayer" unique_id=2025224505 groups=["gold_display", "soul_display"]]
 layer = 21
 script = ExtResource("1")
 
@@ -26,8 +26,8 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-expand_mode = 1
 texture = ExtResource("bg_reward")
+expand_mode = 1
 
 [node name="Panel" type="Panel" parent="." unique_id=1702159211]
 anchors_preset = 8

@@ -1,7 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://qh6xeyfey8w6"]
 
-[ext_resource type="Script" path="res://function/script/combat/AttackEffectLayer.gd" id="1_layer"]
+[ext_resource type="Script" uid="uid://b2p6dynih1dxg" path="res://function/script/combat/AttackEffectLayer.gd" id="1_layer"]
 
-[node name="AttackEffectLayer" type="CanvasLayer"]
+[node name="AttackEffectLayer" type="CanvasLayer" unique_id=1322425611]
 layer = 0
 script = ExtResource("1_layer")

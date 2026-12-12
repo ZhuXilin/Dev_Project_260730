@@ -38,11 +38,11 @@ theme_override_constants/separation = 2
 
 [node name="InfoTextLabel" type="RichTextLabel" parent="InfoPanel/VBox" unique_id=1351581156]
 layout_mode = 2
-theme_override_font_sizes/normal_font_size = 6
+mouse_filter = 2
 theme_override_constants/line_separation = 2
+theme_override_font_sizes/normal_font_size = 6
 theme_override_styles/normal = SubResource("StyleBoxEmpty_rt")
 bbcode_enabled = true
+text = "NAME"
 fit_content = true
 scroll_active = false
-mouse_filter = 2
-text = "NAME"

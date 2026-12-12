@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://dxarudp4psg6b"]
 
-[ext_resource type="StyleBox" uid="uid://coiwrbgx8d7aa" path="res://content/resource/stylebox/8bit_style_box_button.tres" id="8bit_btn"]
 [ext_resource type="Script" uid="uid://cnpydxvklmlne" path="res://function/script/ConfirmUI.gd" id="2_c2j6i"]
+[ext_resource type="StyleBox" uid="uid://coiwrbgx8d7aa" path="res://content/resource/stylebox/8bit_style_box_button.tres" id="8bit_btn"]
 [ext_resource type="Texture2D" uid="uid://cfuanmvb8e6am" path="res://content/images/ui/subui_equipment_01.png" id="bg_equip"]
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_full"]
@@ -72,12 +72,12 @@ layout_mode = 2
 size_flags_horizontal = 2
 size_flags_vertical = 2
 theme_override_font_sizes/font_size = 8
-text = "确定"
 theme_override_styles/normal = ExtResource("8bit_btn")
 theme_override_styles/pressed = ExtResource("8bit_btn")
 theme_override_styles/hover = ExtResource("8bit_btn")
 theme_override_styles/disabled = ExtResource("8bit_btn")
 theme_override_styles/focus = ExtResource("8bit_btn")
+text = "确定"
 
 [node name="CancelButton" type="Button" parent="Panel/HBoxContainer" unique_id=1869161643]
 custom_minimum_size = Vector2(64, 24)
@@ -85,12 +85,12 @@ layout_mode = 2
 size_flags_horizontal = 2
 size_flags_vertical = 2
 theme_override_font_sizes/font_size = 8
-text = "取消"
 theme_override_styles/normal = ExtResource("8bit_btn")
 theme_override_styles/pressed = ExtResource("8bit_btn")
 theme_override_styles/hover = ExtResource("8bit_btn")
 theme_override_styles/disabled = ExtResource("8bit_btn")
 theme_override_styles/focus = ExtResource("8bit_btn")
+text = "取消"
 
 [connection signal="pressed" from="Panel/HBoxContainer/ConfirmButton" to="." method="_on_confirm_button_pressed"]
 [connection signal="pressed" from="Panel/HBoxContainer/CancelButton" to="." method="_on_cancel_button_pressed"]

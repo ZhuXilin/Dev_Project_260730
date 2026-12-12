@@ -110,6 +110,21 @@ func _build_groups_by_target(wave_map: Dictionary, target_total: int):
 	_warning_shown = false
 
 	var preplaced_waves : int = groups.size()
+
+	# ★ Boss 战：场景里的 Boss + 护卫是一场决战的整体，必须开局一起出场。
+	#   ba34a76 起把 wave1 的敌人均摊到各波，Boss 锁第 1 波、护卫全甩到第 2 波以后，
+	#   导致开场只剩 Boss 一个（用户反馈"其他单位都消失了"）。
+	#   这里恢复原口径：预置敌人全部第 1 波出场，后续启用波用空组走增援。
+	if _map_data != null and _map_data.node_type == MapNode.NodeType.BOSS:
+		_type_total_waves = maxi(1, target_total)
+		for gi in range(1, _type_total_waves):
+			_pending_groups.append([])
+		var boss_wave1_count : int = 0 if groups.is_empty() else (groups[0] as Array).size()
+		print("[Wave] Boss 节点：%d 个预置敌人全部第 1 波出场，后续 %d 波走增援" % [
+			boss_wave1_count, _type_total_waves - 1])
+		wave_advanced.emit(1, _type_total_waves)
+		return
+
 	_type_total_waves = maxi(1, mini(preplaced_waves, target_total))
 
 	# ★ 场景敌人全挤在 wave1（没配 wave_idx）但节点启用了多波时，

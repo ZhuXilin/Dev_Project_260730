@@ -13,6 +13,13 @@ const COL_PANEL  : Color = Color(0.10, 0.10, 0.13)
 const COL_VSEP   : Color = Color(0.36, 0.36, 0.42)
 const COL_TIP_BG : Color = Color(0.15, 0.15, 0.15, 0.92)
 
+# ★ 主单位走位：按距离估算时长（px/秒），上下键倍速经 Engine.time_scale 自动生效
+const HERO_WALK_SPEED : float = 220.0
+const HERO_WALK_MIN   : float = 0.3
+const HERO_WALK_MAX   : float = 0.9
+# 32×32 精灵脚底对齐节点中心（与局内 Unit 的 Sprite 偏移一致）
+const HERO_SPRITE_OFFSET : Vector2 = Vector2(0, -8)
+
 const EquipmentConfig = preload(Config.PATHS.EQUIPMENT_CONFIG_SCRIPT)
 
 var current_day: int = 1
@@ -32,6 +39,7 @@ var _node_power_cache : Dictionary = {}
 
 @onready var node_container = $NodeContainer
 @onready var line_container = $NodeContainer/LineContainer
+@onready var hero_avatar : AnimatedSprite2D = $NodeContainer/HeroAvatar
 @onready var info_panel = $InfoPanel
 @onready var info_label = $InfoPanel/InfoLabel
 @onready var interrupt_btn = $BottomBar/InterruptButton
@@ -297,6 +305,134 @@ func _on_cycle_complete():
 	get_tree().change_scene_to_file(Config.PATHS.CAMP)
 
 
+# ============================================================
+#  ★ 主单位地图走位：起点 idle → 点击后走位 → 到位后再触发节点
+# ============================================================
+
+## 找起点空节点（生成/快照恢复后都应有）
+func _get_start_node() -> MapNode:
+	if not map_data:
+		return null
+	for node in map_data.nodes:
+		if node.node_type == MapNode.NodeType.START:
+			return node
+	return null
+
+
+## 当前应站立的节点：已访问节点里 layer 最大者；若都没访问过则站 START
+func _get_hero_stand_node() -> MapNode:
+	if not map_data:
+		return null
+	var stand : MapNode = _get_start_node()
+	var best_layer : int = -2
+	for node in map_data.nodes:
+		if node.node_type == MapNode.NodeType.START or not node.is_visited:
+			continue
+		if node.layer > best_layer:
+			best_layer = node.layer
+			stand = node
+	return stand
+
+
+## 初始化主单位精灵：取本局主单位的 SpriteFrames，染成我方色，idle 站在当前节点
+func _setup_hero_avatar():
+	if hero_avatar == null:
+		return
+	var unit_name : String = GameState.main_unit_name
+	if unit_name.is_empty() and not GameState.party.is_empty():
+		unit_name = GameState.party[0].unit_name
+	var frames : SpriteFrames = UnitDataManager.get_sprite_frames(unit_name) if unit_name != "" else null
+	if frames == null:
+		hero_avatar.visible = false
+		return
+	hero_avatar.visible = true
+	hero_avatar.sprite_frames = frames
+	_apply_hero_color()
+	if frames.has_animation("idle"):
+		hero_avatar.play("idle")
+	# 首次摆位放在起点/已完成节点，避免停在 (0,0)
+	_place_hero_at_current_node()
+
+
+## 与局内 Unit.update_color 同款：spritesheet 主副色替换为我方队伍色
+func _apply_hero_color():
+	if hero_avatar == null:
+		return
+	var shader = preload(Config.PATHS.SHADER_REPLACE_COLOR)
+	if shader == null:
+		return
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	mat.set_shader_parameter("target_color_1", Config.SPRITESHEET_TARGET["primary"])
+	mat.set_shader_parameter("target_color_2", Config.SPRITESHEET_TARGET["secondary"])
+	var colors : Dictionary = Config.get_team_colors(0)
+	mat.set_shader_parameter("assign_color_1", colors["primary"])
+	mat.set_shader_parameter("assign_color_2", colors["secondary"])
+	hero_avatar.material = mat
+
+
+## 立即把角色放到当前应站立的节点（地图生成/恢复、战斗返回时调用）
+func _place_hero_at_current_node():
+	if hero_avatar == null or not is_inside_tree():
+		return
+	var stand : MapNode = _get_hero_stand_node()
+	if stand == null:
+		return
+	var pos_map : Dictionary = _compute_node_positions()
+	var p : Vector2 = pos_map.get(stand, stand.position)
+	# 精灵上移 8px，脚底落在节点中心，避免盖住节点图标
+	hero_avatar.position = p + HERO_SPRITE_OFFSET
+	# 默认面朝右侧，避免沿用上次走位的翻转残留
+	hero_avatar.flip_h = false
+
+
+## 四方向动画名（与 Unit.direction_anim_name / MovementAnimator 同一口径）
+func _hero_dir_anim(dir: Vector2) -> String:
+	if dir == Vector2.ZERO:
+		return "idle"
+	if absf(dir.x) >= absf(dir.y):
+		return "side"
+	return "down" if dir.y > 0 else "up"
+
+
+## 走位表演：按距离估时长，播放四方向动画，tween 受 Engine.time_scale 影响（上下键倍速）
+func _walk_hero_to(target_pos: Vector2):
+	if hero_avatar == null or not is_inside_tree():
+		return
+	# 中断恢复等场景可能先触发走位：确保精灵已初始化（会从当前节点重新落位）
+	if hero_avatar.sprite_frames == null:
+		_setup_hero_avatar()
+	var from : Vector2 = hero_avatar.position
+	# 传入的是节点中心，换算成精灵锚点位置（脚底对齐节点中心）
+	var dest : Vector2 = target_pos + HERO_SPRITE_OFFSET
+	var dir : Vector2 = dest - from
+	var dist : float = dir.length()
+	if dist < 1.0:
+		hero_avatar.position = dest
+		return
+	var frames : SpriteFrames = hero_avatar.sprite_frames
+	if frames != null:
+		var anim : String = _hero_dir_anim(dir)
+		if frames.has_animation(anim):
+			hero_avatar.play(anim)
+		# ★ 与局内 Unit.set_facing_direction 逐字同口径：只要 dir.x != 0 就按 x 翻面，
+		#   与播放 side/up/down 无关（局内 play_animation 无条件沿用 facing_flip_h）。
+		#   原始 side 帧朝左，向右走才 flip；斜向偏上/下（|x|<|y|）时也按 x 朝向翻，
+		#   这样地图与局内四方向表现完全一致，不会"有的对有的不对"。
+		if dir.x != 0.0:
+			hero_avatar.flip_h = (dir.x > 0.0)
+	# 普通 tween 默认受全局 time_scale 影响，不再 set_ignore_time_scale
+	var tw := create_tween()
+	tw.tween_property(hero_avatar, "position", dest, clampf(dist / HERO_WALK_SPEED, HERO_WALK_MIN, HERO_WALK_MAX))
+	await tw.finished
+	if not is_instance_valid(hero_avatar):
+		return
+	if frames != null and frames.has_animation("idle"):
+		hero_avatar.play("idle")
+		# ★ 与局内 Unit.play_animation 一致：idle 沿用最后一次朝向，不强制归零
+		#   （idle 若非纯正面帧，强制朝右会让角色瞬间翻面）
+
+
 func _draw_connections():
 	for child in line_container.get_children():
 		child.queue_free()
@@ -307,28 +443,25 @@ func _draw_connections():
 		var from_pos : Vector2 = pos_map.get(node, node.position)
 		for conn in node.connected_nodes:
 			var to_pos : Vector2 = pos_map.get(conn, conn.position)
-			# ★ 两端节点都访问过 = 玩家走过的边 → 灰色；其余（含当前可选）→ 白色
-			var passed: bool = node.is_visited and conn.is_visited
-			var color: Color = MapConst.MAP_LINE_PASSED_COLOR if passed else MapConst.MAP_LINE_COLOR
+			# ★ 通往当前可选节点的边=橙色（与该节点描边同色）；走过的/走不了的=灰；其余未来路=白
+			var color: Color = _edge_color(node, conn)
 			var line: MapDashedLine = _create_directed_line(from_pos, to_pos, color, layout_w)
 			# 记录这条边对应的两个节点，供访问状态变化后只刷新颜色（不重建曲线）
 			if line != null:
 				line.set_meta("edge_nodes", [node, conn])
 
 func _create_directed_line(from_pos: Vector2, to_pos: Vector2, color: Color = Color.WHITE, layout_width: float = 320.0) -> MapDashedLine:
-	# ★ 端点从节点中心内缩到图标边缘，虚线不插进图标里
+	# ★ 端点略微插进图标下方（内缩比半径小 2px），线头藏进图标 → 不出现两头断线
 	var dir: Vector2 = (to_pos - from_pos).normalized()
 	var half_size: float = MapConst.MAP_NODE_SIZE.x * 0.5
-	var gap: float = _exit_gap_distance(dir, half_size, half_size) + 2.0
+	var gap: float = maxf(0.0, _exit_gap_distance(dir, half_size, half_size) - 2.0)
 	var start: Vector2 = from_pos + dir * gap
 	var end: Vector2 = to_pos - dir * gap
 	if start.distance_to(end) <= 1.0:
 		return null
-	# ★ 杀戮尖塔式柔和虚线曲线（自绘节点，Godot 4.7 的 Line2D 无内置 dashed）
+	# ★ 像素风实线曲线（自绘节点）
 	var line := MapDashedLine.new()
 	line.setup(start, end, color, MapConst.MAP_LINE_WIDTH)
-	line.dash_on = MapConst.MAP_LINE_DASH_ON
-	line.dash_off = MapConst.MAP_LINE_DASH_OFF
 	# ★ 弧度按水平位置取符号：左侧线向左外凸、右侧线向右外凸，整组呈圆拱扇形
 	line.curve = MapConst.compute_line_curve(start, end, layout_width)
 	line_container.add_child(line)
@@ -425,9 +558,17 @@ func _create_node_buttons():
 	if not map_data: return
 	var pos_map : Dictionary = _compute_node_positions()
 	for node in map_data.nodes:
+		# ★ START 也生成图标按钮（mapscene_node_001.png，与其他节点同为 24×24）。
+		#   按钮在 MapNodeButton 内被 disabled：不响应点击/悬停，描边固定灰色（相当于已走过）。
+		#   主单位站在该图标上，靠绘制顺序压在其上方。
 		var btn = MapNodeButton.new()
 		btn.setup(node, self, pos_map.get(node, node.position))
 		node_container.add_child(btn)
+
+	# ★ 主单位精灵要在地图节点之上、UI 之下：把所有按钮加完后把角色移到容器末尾，
+	#   靠绘制顺序盖住节点图标（不设 z_index，避免盖住 InfoPanel/BottomBar 等 UI）。
+	if hero_avatar != null and hero_avatar.get_parent() == node_container:
+		node_container.move_child(hero_avatar, node_container.get_child_count() - 1)
 
 
 func _get_node_layout_width() -> float:
@@ -486,6 +627,7 @@ func _update_availability(_start_node: MapNode):
 			if node.layer == 0:
 				node.is_available = true
 		_update_buttons()
+		_refresh_connection_colors()
 		return
 
 	# 前沿 = 已访问节点中 layer 最大者（当前路线末端）
@@ -520,7 +662,69 @@ func _update_availability(_start_node: MapNode):
 	_refresh_connection_colors()
 
 
-## ★ 访问状态变化后，只刷新连线颜色（不重建曲线）：两端都 visited → 灰，其余 → 白。
+## ★ 连线颜色口径（与节点描边同源）：
+##   - 只有「角色当前站立节点 ↔ 下一步可到达节点」这条边 → 橙色（与节点描边同色）
+##   - 从可到达节点再往下一层走的边 → 白色（未来路线，不橙）
+##   - 走过的 / 走不了的分支 → 灰色
+func _edge_color(a: MapNode, b: MapNode) -> Color:
+	if a == null or b == null:
+		return MapConst.MAP_LINE_COLOR
+	# ★ 橙色只给「当前脚下 → 即将到达」这一条边；可到达节点往后的边不橙
+	if _is_next_step_edge(a, b):
+		return MapConst.MAP_AVAILABLE_COLOR
+	return MapConst.MAP_LINE_PASSED_COLOR if _is_edge_dimmed(a, b) else MapConst.MAP_LINE_COLOR
+
+
+## ★ 判断一条边是否是「当前路线末端 → 可到达的下一节点」。
+##   前端 = 已访问节点中 layer 最大的那批（与 _update_availability 的前沿口径一致）；
+##   开局无已访问节点时，前端 = START。只有前端与可用节点之间的边才橙；
+##   从可用节点再往下一层延伸的边不算（那属于未来路线）。
+func _is_next_step_edge(a: MapNode, b: MapNode) -> bool:
+	if a == null or b == null:
+		return false
+	if a.is_available and _is_current_frontier(b):
+		return true
+	if b.is_available and _is_current_frontier(a):
+		return true
+	return false
+
+
+func _is_current_frontier(node: MapNode) -> bool:
+	if node == null or not map_data:
+		return false
+	var best_layer: int = -2
+	var has_visited: bool = false
+	for n in map_data.nodes:
+		if n.node_type == MapNode.NodeType.START or not n.is_visited:
+			continue
+		has_visited = true
+		if n.layer > best_layer:
+			best_layer = n.layer
+	if not has_visited:
+		return node == _get_start_node()
+	return node.is_visited and node.layer == best_layer
+
+
+## ★ 连线变暗口径：走过的 / 走不了的分支变灰；未来路线与下一站保持亮色。
+func _is_edge_dimmed(a: MapNode, b: MapNode) -> bool:
+	if a == null or b == null:
+		return false
+	# ★ 下一站边（脚下→可到达）不算变灰；可到达节点往后的边按普通未来路线处理（白色）
+	if _is_next_step_edge(a, b):
+		return false
+	# 两端都已走过 → 走过的边，变灰
+	if a.is_visited and b.is_visited:
+		return true
+	# 任一端是不可达分支（已灰掉）→ 变灰
+	if a.is_passed or b.is_passed:
+		return true
+	# 一端已访问、另一端未访问但不可选（如起点→首层）→ 视为走过，变灰
+	if a.is_visited or b.is_visited:
+		return true
+	return false
+
+
+## ★ 访问状态变化后，只刷新连线颜色（不重建曲线）。
 func _refresh_connection_colors() -> void:
 	for child in line_container.get_children():
 		if not (child is MapDashedLine) or not child.has_meta("edge_nodes"):
@@ -532,10 +736,7 @@ func _refresh_connection_colors() -> void:
 		var to_node: MapNode = edge[1] as MapNode
 		if from_node == null or to_node == null:
 			continue
-		var passed: bool = from_node.is_visited and to_node.is_visited
-		(child as MapDashedLine).set_color(
-			MapConst.MAP_LINE_PASSED_COLOR if passed else MapConst.MAP_LINE_COLOR
-		)
+		(child as MapDashedLine).set_color(_edge_color(from_node, to_node))
 
 
 func _update_buttons():
@@ -562,6 +763,7 @@ func _lock_other_routes(selected: MapNode):
 			node.is_available = false
 			node.is_passed = true
 	_update_buttons()
+	_refresh_connection_colors()
 
 
 func generate_map(day: int):
@@ -607,6 +809,7 @@ func _setup_ui():
 	day_label.text = "第 %d 天" % current_day
 
 	_update_map_background()
+	_setup_hero_avatar()
 
 	if MusicManager.config and MusicManager.config.map_music:
 		MusicManager.play_music(MusicManager.config.map_music)
@@ -638,6 +841,14 @@ func _select_node_by_id(node_id: String):
 # ============================================================
 #  ★ 节点点击防抖
 # ============================================================
+
+## 走位 / 战斗 / 事件界面期间封锁全部节点的 hover 放大。
+## 点击节点后 _is_loading_combat 置 true，直到从战场/事件返回才复位，
+## MapNodeButton 通过该方法判断是否响应鼠标悬停。
+func is_node_hover_locked() -> bool:
+	return _is_loading_combat
+
+
 func on_node_selected(node: MapNode):
 	if _is_loading_combat:
 		return
@@ -672,6 +883,13 @@ func on_node_selected(node: MapNode):
 		GameState.current_node_key = key
 	GameState.current_node_unlock_relics = node.unlock_relics.duplicate()
 	GameState.current_node_unlock_units = node.unlock_units.duplicate()
+
+	# ★ 主单位走位表演：走到目标节点、动画播完后再进入战场/事件
+	var pos_map : Dictionary = _compute_node_positions()
+	await _walk_hero_to(pos_map.get(node, node.position))
+	if not is_inside_tree() or not is_instance_valid(node):
+		return
+
 	_load_combat_for_node(node)
 
 
@@ -890,6 +1108,12 @@ func _apply_visited_state():
 	var visited_keys = GameState.visited_nodes.keys()
 	print("visited_keys: ", visited_keys)
 	for node in map_data.nodes:
+		# ★ START 只作主单位站位，不参与访问/可选状态
+		if node.node_type == MapNode.NodeType.START:
+			node.is_visited = false
+			node.is_available = false
+			node.is_passed = false
+			continue
 		var key = "%d_%d" % [node.position.x, node.position.y]
 		if GameState.visited_nodes.has(key):
 			node.is_visited = true
@@ -985,6 +1209,7 @@ func _validate_restored_map_data(md: MapLevelData):
 
 	for node in md.nodes:
 		if node.node_type in [
+			MapNode.NodeType.START,
 			MapNode.NodeType.FORGE,
 			MapNode.NodeType.TREASURE,
 			MapNode.NodeType.CHAPEL,
@@ -1092,21 +1317,32 @@ func _compute_node_positions() -> Dictionary:
 
 	var max_layer : int = 0
 	for n in map_data.nodes:
+		if n.node_type == MapNode.NodeType.START:
+			continue
 		max_layer = maxi(max_layer, n.layer)
 
 	var vp : Vector2 = vp_node.get_visible_rect().size
 	var canvas_width : float = _get_node_layout_width()
-	var layer_count : int = max_layer + 1
 
-	var top_margin : float = 40.0
-	var bottom_margin : float = 50.0
-	var available_h : float = vp.y - top_margin - bottom_margin
+	# ★ 起点作为"虚拟第 -1 层"参与整体布局，虚拟 max_layer +1。
+	var has_start : bool = _get_start_node() != null
+	var extra_layer : int = 1 if has_start else 0
+	var virtual_max_layer : int = max_layer + extra_layer
 
-	var layer_height : float = available_h / float(layer_count)
-	layer_height = clampf(layer_height, 40.0, 200.0)
-
-	var total_h : float = layer_count * layer_height
-	var top_offset : float = top_margin + (available_h - total_h) / 2.0
+	# ★ 上下铺开：最顶层节点中心 y_top，起点（无 START 时为最底层战斗节点）中心 y_start。
+	#   底栏 offset_top=211、高约 29px（视口 240）→ 底栏顶 y≈211。
+	#   战斗层 0..max_layer 加 START 共 max_layer+2 个中心点，等距 (max_layer+1) 段，
+	#   节点群自然铺满 y_top..y_start，不再挤在中间一小条。
+	#   每格中心 = top_offset + (virtual_max_layer - layer + 0.5) * layer_height。
+	var top_margin : float = 18.0
+	var bottom_bar_top : float = vp.y - 29.0
+	var y_top : float = top_margin + 12.0
+	var y_start : float = bottom_bar_top - 20.0
+	var span : int = maxi(max_layer + extra_layer, 1)
+	var layer_height : float = (y_start - y_top) / float(span)
+	layer_height = clampf(layer_height, 22.0, 80.0)
+	var top_coeff : float = float(extra_layer) + 0.5
+	var top_offset : float = y_top - top_coeff * layer_height
 
 	var by_layer : Dictionary = {}
 	for n in map_data.nodes:
@@ -1120,12 +1356,23 @@ func _compute_node_positions() -> Dictionary:
 		var cnt : int = arr.size()
 		for i in range(cnt):
 			var n : MapNode = arr[i]
+			if n.node_type == MapNode.NodeType.START:
+				continue
 			var px : float = MapConst.compute_layer_node_x(i, cnt, canvas_width, MapConst.MAP_NODE_SIZE.x)
 			# ★ 长斜线修正：叠加生成器算出的横向微调，把长线两端往中间聚拢（预览/局内同一来源）
 			px += n.display_offset_x
-			var py : float = MapConst.compute_layer_node_y(n.layer, max_layer, top_offset, layer_height)
+			var py : float = MapConst.compute_layer_node_y(n.layer, virtual_max_layer, top_offset, layer_height)
 			# ★ 个体随机抖动：打破机械对称，让节点位置更自然（幅度远小于间距，不影响可读性）
 			pos_map[n] = Vector2(px, py) + n.display_jitter
+
+	# ★ START 节点：居中，位于首层节点下方一整层（layer=-1），作为主单位初始站位。
+	for n in map_data.nodes:
+		if n.node_type != MapNode.NodeType.START:
+			continue
+		var start_x : float = canvas_width * 0.5
+		var start_y : float = MapConst.compute_layer_node_y(-1, virtual_max_layer, top_offset, layer_height)
+		pos_map[n] = Vector2(start_x, start_y)
+		break
 	return pos_map
 
 

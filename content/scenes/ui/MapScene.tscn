@@ -48,6 +48,9 @@ position = Vector2(40, 0)
 
 [node name="LineContainer" type="Node2D" parent="NodeContainer" unique_id=1897152468]
 
+[node name="HeroAvatar" type="AnimatedSprite2D" parent="NodeContainer" unique_id=295783476]
+position = Vector2(0, -8)
+
 [node name="InfoPanel" type="ColorRect" parent="." unique_id=224854153]
 anchors_preset = 1
 anchor_left = 1.0
