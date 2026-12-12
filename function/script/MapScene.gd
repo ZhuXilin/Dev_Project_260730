@@ -451,12 +451,10 @@ func _draw_connections():
 				line.set_meta("edge_nodes", [node, conn])
 
 func _create_directed_line(from_pos: Vector2, to_pos: Vector2, color: Color = Color.WHITE, layout_width: float = 320.0) -> MapDashedLine:
-	# ★ 端点略微插进图标下方（内缩比半径小 2px），线头藏进图标 → 不出现两头断线
-	var dir: Vector2 = (to_pos - from_pos).normalized()
-	var half_size: float = MapConst.MAP_NODE_SIZE.x * 0.5
-	var gap: float = maxf(0.0, _exit_gap_distance(dir, half_size, half_size) - 2.0)
-	var start: Vector2 = from_pos + dir * gap
-	var end: Vector2 = to_pos - dir * gap
+	# ★ 连线直接画到节点图标中心：图标会盖住中心段，视觉上线头一直贴到图标边缘，
+	#   不会再因为内缩计算不准而在节点附近出现断线。
+	var start: Vector2 = from_pos
+	var end: Vector2 = to_pos
 	if start.distance_to(end) <= 1.0:
 		return null
 	# ★ 像素风实线曲线（自绘节点）
@@ -466,15 +464,6 @@ func _create_directed_line(from_pos: Vector2, to_pos: Vector2, color: Color = Co
 	line.curve = MapConst.compute_line_curve(start, end, layout_width)
 	line_container.add_child(line)
 	return line
-
-func _exit_gap_distance(dir: Vector2, hw: float, hh: float) -> float:
-	var ax : float = abs(dir.x)
-	var ay : float = abs(dir.y)
-	if ax < 0.001:
-		return hh
-	if ay < 0.001:
-		return hw
-	return min(hw / ax, hh / ay)
 
 func _get_node_description(node: MapNode) -> String:
 	if node.node_type == MapNode.NodeType.QUESTION:
