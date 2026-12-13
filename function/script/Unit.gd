@@ -69,6 +69,7 @@ var facing_dir : Vector2i = Vector2i(1, 0)
 @onready var status_icons : UnitStatusIcons = $AbnormalIcons/StatusIcons  # ★ v7.23：头顶图标统一管理器
 var _hp_bar_visible : bool = true
 var _burst_icon_visible : bool = true           # ★ Tab 开关：头顶图标是否显示（与血条同开关）
+var _moving_hidden : bool = false               # ★ 移动动画中：临时隐藏血条与头顶状态图标，移动结束恢复
 
 # ---- Buff（v4.6：减伤率） ----
 var buff_attack_percent : float = 0.0
@@ -196,8 +197,7 @@ func _ready():
 
 	update_hp_bar()
 	update_hp_label()
-	if hp_bar_container:
-		hp_bar_container.visible = _hp_bar_visible
+	_refresh_overlays_visible()
 	# ★ v6.73：魂火变化时刷新我方爆发态标记（↯N/↯）。
 	#   用 CONNECT_DEFERRED 避免在 SoulFireManager 信号发射链中重入。
 	if not SoulFireManager.soul_fire_changed.is_connected(_on_soul_fire_changed):
@@ -244,6 +244,26 @@ func set_burst_icon_visible(v : bool) -> void:
 	_burst_icon_visible = v
 	if status_icons != null and is_instance_valid(status_icons):
 		status_icons.set_global_visible(v)
+	_refresh_overlays_visible()
+
+
+## ★ 移动动画中临时隐藏血条与头顶状态图标，移动结束恢复。
+##   与 Tab 开关（_hp_bar_visible / _burst_icon_visible）叠加，两者互不影响。
+func set_moving_hidden(v : bool) -> void:
+	if _moving_hidden == v:
+		return
+	_moving_hidden = v
+	_refresh_overlays_visible()
+
+
+## ★ 血条容器 / 状态图标整组的最终可见性 = Tab 开关 AND 非移动中。
+##   status_icons 是整组节点，设它的 visible 不会与内部逐图标 refresh 冲突。
+func _refresh_overlays_visible() -> void:
+	var show_hp : bool = _hp_bar_visible and not _moving_hidden
+	if is_instance_valid(hp_bar_container):
+		hp_bar_container.visible = show_hp
+	if status_icons != null and is_instance_valid(status_icons):
+		status_icons.visible = _burst_icon_visible and not _moving_hidden
 
 
 
@@ -374,7 +394,7 @@ func setup_unit(stats_data: UnitData, start_cell: Vector2i, initial_items: Array
 	_initialized = true
 
 	update_hp_bar()
-	if hp_bar_container: hp_bar_container.visible = _hp_bar_visible
+	_refresh_overlays_visible()
 	refresh_burst_ready_icon()
 
 
@@ -661,7 +681,7 @@ func restore_from_unit_data(data: UnitData, cell: Vector2i):
 	_initialized = true
 
 	update_hp_bar()
-	if hp_bar_container: hp_bar_container.visible = _hp_bar_visible
+	_refresh_overlays_visible()
 	refresh_burst_ready_icon()
 
 
@@ -1035,8 +1055,7 @@ func play_hit_effect(direction: Vector2, is_hit: bool):
 
 func set_hp_bar_visible(v : bool):
 	_hp_bar_visible = v
-	if is_instance_valid(hp_bar_container):
-		hp_bar_container.visible = v
+	_refresh_overlays_visible()
 
 
 func show_hp_label(v: bool) -> void:

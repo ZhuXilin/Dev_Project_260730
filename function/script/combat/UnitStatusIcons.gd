@@ -10,13 +10,18 @@ extends Node2D
 ##   Unit.refresh_abnormal_icons 退化为纯转发，显示逻辑全在这一处。
 
 # ---- 布局常量 ----
-const ICON_SIZE : float = 6.0          # 每图标边长（与 status_soulfire_icon 一致 6×6）
+## ★ 源图标纹理已扩为 8×8：本体 6×6 居中，四周各留 1px 透明给描边。
+##   这样 1 texel = 1 逻辑像素（窗体 2× 放大后 2 物理像素），描边有独立像素空间，
+##   不会挤占本体、也不会在非整数倍缩放下贴着本体边缘抖动。
+const ICON_SIZE : float = 8.0          # 绘制区边长（8×8 纹理，1:1 显示）
 const ICON_GAP : float = 1.0           # 图标间距
-const ICON_TOP : float = 6.0           # 图标纵向偏移（下移 3px）
+const ICON_TOP : float = 4.0           # 图标纵向偏移（原 6，整体上移 2px）
 ## 图标组中心的局部 x：配合 Unit.tscn 里 AbnormalIcons.position.x = -6，
-## 组中心落在全局 x=0，即单位图片的中线（竖向居中）。
+## 组中心落在全局 x=0，即单位图片的中线（竖向居中）。与单个图标宽度无关。
 const ICON_GROUP_CENTER_X : float = 6.0
 const NUMBER_OFFSET_X : float = 6.0    # 倒数相对魂火图标左边缘的 x 偏移
+## ★ 复用现成的 replace_color.gdshader：本体白像素替换成图标色，描边独立走外描边。
+const ICON_SHADER_PATH : String = "res://content/resource/shader/replace_color.gdshader"
 
 # ---- 配置驱动（v7.62）----
 ## 图标/颜色全部从 content/data/config/status_icons.json 读取，
@@ -170,6 +175,7 @@ func _build_nodes() -> void:
 	for child in get_children():
 		child.queue_free()
 	_nodes.clear()
+	var icon_shader : Shader = load(ICON_SHADER_PATH) as Shader
 	for id in ICON_SPECS.keys():
 		var spec : Dictionary = ICON_SPECS[id]
 		var tex : Texture2D = load(str(spec.get("texture", "")))
@@ -181,8 +187,26 @@ func _build_nodes() -> void:
 		rect.texture = tex
 		rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		rect.z_index = 12
+		rect.size = Vector2(ICON_SIZE, ICON_SIZE)
 		var col : Color = spec.get("color", Color.WHITE)
-		rect.modulate = col
+		if icon_shader != null:
+			# 复用 replace_color.gdshader：白色本体 → 图标色，外加 1px 白色外描边。
+			# 染色与描边都在 shader 内完成，modulate 必须保持纯白，避免二次染色盖掉描边。
+			rect.modulate = Color.WHITE
+			var mat := ShaderMaterial.new()
+			mat.shader = icon_shader
+			mat.set_shader_parameter("target_color_1", Color.WHITE)   # 源图纯白
+			mat.set_shader_parameter("assign_color_1", col)          # 替换成图标色
+			mat.set_shader_parameter("tolerance", 0.15)
+			mat.set_shader_parameter("outline_enabled", true)
+			mat.set_shader_parameter("outline_color", Color.WHITE)   # 描边纯白
+			mat.set_shader_parameter("outline_width", 1.0)
+			mat.set_shader_parameter("outline_direction", 0)         # 只外描边，不盖本体
+			mat.set_shader_parameter("outline_pixel_snap", true)     # ★ 像素对齐描边：吸附整数像素中心、4 邻域，杜绝描边参差
+			rect.material = mat
+		else:
+			# shader 缺失时退回旧行为（无描边）
+			rect.modulate = col
 		add_child(rect)
 		_nodes[id] = rect
 	# 倒数标签（v7.49 起不再显示，保留节点避免外部引用失效）
@@ -242,7 +266,13 @@ func refresh(unit: Node2D, global_visible: bool = true) -> void:
 		var is_shown : bool = false
 		if id == "soulfire":
 			is_shown = soulfire_show
-			node.modulate = COLOR_SOULFIRE_READY if _soulfire_ready else COLOR_SOULFIRE_IDLE
+			var sf_col : Color = COLOR_SOULFIRE_READY if _soulfire_ready else COLOR_SOULFIRE_IDLE
+			var sf_mat : Material = node.material
+			if sf_mat is ShaderMaterial:
+				# 染色走 replace_color 的 assign_color_1，modulate 保持白色
+				(sf_mat as ShaderMaterial).set_shader_parameter("assign_color_1", sf_col)
+			else:
+				node.modulate = sf_col
 		else:
 			is_shown = base_show and _eval_condition(id, unit)
 		node.visible = is_shown
@@ -258,7 +288,9 @@ func refresh(unit: Node2D, global_visible: bool = true) -> void:
 	for i in range(cnt):
 		var node : TextureRect = _nodes[visible_ids[i]] as TextureRect
 		var x : float = start_x + float(i) * (ICON_SIZE + ICON_GAP)
-		node.position = Vector2(x, ICON_TOP)
+		# ★ 像素游戏：图标位置吸附整数像素。偶数个图标时 start_x 会落在 .5，
+		#   导致纹理采样落在像素边界、描边参差——这里统一 round 到整数。
+		node.position = Vector2(float(roundi(x)), float(roundi(ICON_TOP)))
 
 	# ★ v7.49：不再显示魂火倒数数字（未就绪时连闪电一起隐藏）
 	if is_instance_valid(_number_label):
@@ -292,7 +324,7 @@ func _refresh_abnormal_texts(unit: Node2D, base_show: bool) -> void:
 		var pair : Array = ABNORMAL_TEXT_SPECS[t]
 		lb.text = str(pair[0]) + str(turns)
 		lb.add_theme_color_override("font_color", pair[1])
-		lb.position = Vector2(slot * 11.0, 3) # 与 ICON_TOP 同步下移 3px，保持相对关系
+		lb.position = Vector2(slot * 11.0, 1) # 与 ICON_TOP(4) 保持原来的相对关系（图标上移 2px 同步）
 		lb.visible = true
 		slot += 1
 
