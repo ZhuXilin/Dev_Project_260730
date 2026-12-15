@@ -256,13 +256,8 @@ func _apply_turn_start_regen():
 		#   两条词条同属 turn_regen 类型，由各自 scale_by_attr / attr 决定倍率。
 		var regen_from_affix : float = BuildManager.get_scaled_affix_total(u, "turn_regen") / 100.0
 		var regen_from_set : float = SetBonusManager.get_unit_set_effect_value(u, "turn_regen")
-		var regen_from_cross : float = 0.0
-		var cross_active : Array = SetBonusManager.get_active_cross_bonuses()
-		for entry in cross_active:
-			var b2 : Dictionary = entry["data"]
-			if b2.get("effect", "") == "turn_regen":
-				regen_from_cross = maxf(regen_from_cross, float(b2.get("value", 0.03)))
-		var regen_pct : float = regen_from_affix + maxf(regen_from_set, regen_from_cross)
+		# ★ v8.x：build 无队伍级效果，原交叉套装 turn_regen 已移除
+		var regen_pct : float = regen_from_affix + regen_from_set
 		regen_pct = minf(regen_pct, 0.15)
 		if regen_pct > 0.0:
 			CombatHeal.apply(u, int(u.unit_stats.max_hp * regen_pct))

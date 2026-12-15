@@ -143,6 +143,30 @@ func _make_unit_card(ud: UnitData) -> Control:
 
 	vb.add_child(HSeparator.new())
 
+	# ★ v8.x：三件套（同流派 3 件激活）——列出已激活的三件套名称与描述
+	var set_title := Label.new()
+	set_title.text = "三件套（已激活）"
+	set_title.add_theme_font_size_override("font_size", FS_SMALL)
+	set_title.add_theme_color_override("font_color", _gold_color)
+	vb.add_child(set_title)
+	var active_sets : Array = SetBonusManager.get_active_school_sets(ud)
+	if active_sets.is_empty():
+		var no_set := Label.new()
+		no_set.text = "  ——（同流派 3 件激活）"
+		no_set.add_theme_font_size_override("font_size", FS_SMALL)
+		no_set.add_theme_color_override("font_color", _dim_color)
+		vb.add_child(no_set)
+	else:
+		for s in active_sets:
+			var sl := Label.new()
+			sl.text = "  ◆ %s：%s" % [str(s.get("name", "")), str(s.get("description", ""))]
+			sl.add_theme_font_size_override("font_size", FS_SMALL)
+			sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			sl.add_theme_color_override("font_color", Color(0.95, 0.85, 0.65))
+			vb.add_child(sl)
+
+	vb.add_child(HSeparator.new())
+
 	# 技能格 2：第 1 格 roll / 第 2 格转职，均只读
 	var skill_title := Label.new()
 	skill_title.text = "技能词条（锁定）"

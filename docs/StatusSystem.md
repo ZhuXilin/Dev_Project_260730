@@ -1,6 +1,14 @@
 # 状态系统说明与规则改写表（v7.69）
 
 > **★ v7.69 平衡口径覆盖**：易伤由「受伤 ×1.5 + 减伤归零」改为「受伤 ×1.3 + 目标减伤减半」；灼烧/中毒 DOT 由各 5% maxHP 改为各 3%，且同一目标每回合 DOT 合计封顶 6% maxHP。异常 Build 仍强，但不再压过暴击/守护/吸血。下文历史章节中出现的旧数值以本条为准。
+>
+> **★ v8.x 单位级 Build 覆盖（2026-12-15）**：
+> 1. **易伤降级**：受伤 ×1.3 → **×1.2**，目标减伤减半 → **×0.7**（`VULNERABLE_MULT=1.2`、`VULNERABLE_REDUCTION_FACTOR=0.7`）。
+> 2. **中毒套重做**：不再与吸血套重复。中毒套 tier1 = 中毒附加**禁疗 2 回合** + 中毒持续 +1 回合；tier2 = 中毒附加禁疗 2 回合 + **减速 2 回合** + 持续 +2 回合 + DOT +50%。中毒本身仍**不附带易伤**。
+> 3. **灼烧/冻寒**仍附带易伤（绑定），但数值按上条 ×1.2 / ×0.7。
+> 4. **词条去基础数值**：`attack_flat`/`defense_flat`/`hp_flat`/`flame_damage` 已从词条体系移除，改为 `attack_percent`/`damage_reduction`/`kill_heal_percent`/`burn_target_damage` 等百分比型；词条不再直接改攻击/HP/防御/火焰伤害。
+> 5. **无队伍级效果**：删除 `cross_bonuses` 全队交叉套装与灼烧套「魂火上限」；状态与套装只作用于单个单位。
+> 6. **三件套接线**：霜链/燎原/疫核/血契/处刑/壁垒六条机制型三件套已全部在战斗中生效（见 `SchoolSetEffects.gd`）。
 
 ## 一、架构分工
 
@@ -26,11 +34,11 @@
 | :--- | :--- | :--- | :--- |
 | 灼烧 | `burn` | 施加灼烧（3% maxHP DOT + 易伤） | 信仰 |
 | 冻寒 | `frost` | 施加冻寒（移动 -2 + 易伤） | 智力 |
-| 中毒 | `poison` | 施加中毒（3% maxHP DOT，无易伤） | 信仰 |
+| 中毒 | `poison` | 施加中毒（3% maxHP DOT，无易伤；中毒套可附带禁疗/减速、延长持续） | 信仰 |
 | 出血 | `bleed` | 瞬间掉目标最大生命 15% | 力量 |
 | 眩晕 | `stun` | 跳过行动 2 回合（原「睡眠」已并入） | 智力 |
 | 死亡枯萎 | `death_blight` | 即死 | 信仰 |
-| 易伤 | `vulnerable` | 施加易伤（受伤 ×1.3 + 减伤减半，3 回合） | 信仰 |
+| 易伤 | `vulnerable` | 施加易伤（受伤 ×1.2 + 减伤 ×0.7，3 回合） | 信仰 |
 | 禁疗 | `no_heal` | 施加禁疗（2 回合） | 信仰 |
 | 减速 | `slow` | 施加减速（3 回合） | 智力 |
 
@@ -81,7 +89,7 @@
 **三种异常的定位差异**：
 - 灼烧 = 每回合掉目标 maxHP 3% + 易伤窗口 + 引爆爆发
 - 冻寒 = 控制（移动 -2）+ 易伤窗口 + 碎冰消费（蒸汽爆裂即"火解冻"反制）
-- 中毒 = 每回合掉目标 maxHP 3%（无易伤）+ 降解消费回血
+- 中毒 = 每回合掉目标 maxHP 3%（无易伤；中毒套附带禁疗/减速并延长持续）+ 降解消费回血
 - 同一目标灼烧+中毒同回合 DOT 合计封顶 maxHP 6%（毒爆加成后仍吃上限）
 
 ### 2.3 动态绑定（易伤 / 减速）
@@ -90,10 +98,10 @@
 
 | 状态 | 独立存在 | 被状态触发 | 失效条件 |
 | :--- | :--- | :--- | :--- |
-| 易伤 `vulnerable` | 3 回合 | 灼烧/冻寒/中毒施加时附带，绑定到该异常；圣者被动传入 `rounds` 走独立倒计时 | 源被消费/净化/到期 → 同步失效；多源取最长 |
-| 减速 `slow` | 3 回合（融化 epic+ 传 2） | 支持 `source_status` 绑定 | 同上（`Unit.slow_sources`） |
+| 易伤 `vulnerable` | 3 回合 | 灼烧/冻寒施加时附带，绑定到该异常；圣者被动传入 `rounds` 走独立倒计时 | 源被消费/净化/到期 → 同步失效；多源取最长 |
+| 减速 `slow` | 3 回合（融化 epic+ 传 2） | 支持 `source_status` 绑定；中毒套 tier2 施加中毒时附带（2 回合） | 同上（`Unit.slow_sources`） |
 
-**★ v7.63：圣伤已并入易伤；★ v7.69 平衡下调**——易伤承担「受到伤害 ×1.3」与「目标减伤减半」两个效果，旧的独立 `holy_wound` 状态/字段/模块函数全部删除。减伤不再归零，守护/减伤流在易伤窗口内仍有收益。回合数计算仍走易伤机制（独立 3 回合 / 绑定跟随源）。
+**★ v7.63：圣伤已并入易伤；★ v7.69 平衡下调；★ v8.x 再降级**——易伤承担「受到伤害 ×1.2」与「目标减伤 ×0.7」两个效果，旧的独立 `holy_wound` 状态/字段/模块函数全部删除。减伤不再归零，守护/减伤流在易伤窗口内仍有收益。回合数计算仍走易伤机制（独立 3 回合 / 绑定跟随源）。中毒**不**附带易伤，而是由中毒套按 tier 附带禁疗/减速。
 
 **★ v7.64：状态按来源重构为两类——职业只保留自生，被赋予全走防具 build**
 
@@ -102,7 +110,7 @@
 | 自生（绑职业/技能/转职词条） | 护盾 `shell`、蓄力 `stockpile`、隐藏 `hide` | `pass_shield` / `pass_holy_shield` / `pass_stockpile` / `pass_hide` / 砥石、俯冲技能 |
 | 被赋予（防具 build 触发） | 易伤 `vulnerable`、眩晕 `stun`、禁疗 `no_heal`、减速 `slow` | 四个新增施加词条 + 累积条；异常三件套烧/冻/毒本就 build 驱动 |
 
-旧转职词条「施加状态」效果已改纯数值：`pass_holy_wound`→圣疗（治疗 +25%）、`pass_crush`→破甲（物穿 +15%）、`pass_silence`→咒穿（魔穿 +15%）。飞马俯冲去掉眩晕，改为「伤害 ×1.5 + 自身获得护盾」。新增防具词条：`affix_vulnerable_apply`（破绽/信仰）、`affix_stun_apply`（震击/力量）、`affix_no_heal_apply`（封脉/信仰）、`affix_slow_apply`（凝滞/智力），聚合值作为每次命中累积量，满阈值（基础 100 + 敌方属性/抗性加成）才施加。
+旧转职词条「施加状态」效果已改纯数值：`pass_holy_wound`→圣疗（治疗 +25%）、`pass_crush`→破甲（物理真实伤害 +15%）、`pass_silence`→破魔（魔法真实伤害 +15%）。飞马俯冲去掉眩晕，改为「伤害 ×1.5 + 自身获得护盾」。新增防具词条：`affix_vulnerable_apply`（破绽/信仰）、`affix_stun_apply`（震击/力量）、`affix_no_heal_apply`（封脉/信仰）、`affix_slow_apply`（凝滞/智力），聚合值作为每次命中累积量，满阈值（基础 100 + 敌方属性/抗性加成）才施加。
 
 实现：`StatusManager.has/value` 动态读 `vulnerable_sources` / `slow_sources` 里的源状态，源消失即失效，**无需主动清理**。独立部分才走自己的倒计时。
 
@@ -141,7 +149,7 @@
 
 | 属性 | 颜色 key | 色值 | 增量来源 |
 | :--- | :--- | :--- | :--- |
-| 攻击力 | attr_attack | 红 #f24033 | 当前派生攻击 − 裸属性派生攻击（词条 attack_flat / buff / 遗物） |
+| 攻击力 | attr_attack | 红 #f24033 | 当前派生攻击 − 裸属性派生攻击（词条 attack_percent / buff / 遗物） |
 | 魔力 | attr_magic | 蓝 #4aa8ff | 同上，法系单位走魔力 |
 | 物防 | attr_physdef | 米沙 #d0bd91 | `calculate_reduction(false)` 各分项净和 ×100 |
 | 魔防 | attr_magicdef | 紫 #a666e6 | `calculate_reduction(true)` 各分项净和 ×100 |
@@ -152,7 +160,7 @@
 **这些标记是状态，不是数值增量的自动显示**：14 个 id 注册在 `StatusManager.STATUS_DEFS`，落在 `Unit.stat_status_flags`（技能/词条推导）与 `stat_status_manual`（外部 `StatusManager.apply` 显式施加）两个字典， `UnitStatusIcons._eval_condition` 通过 `StatusManager.has()` 读取。上升显示 `status_up_icon.png`，下降显示 `status_down_icon.png`，不参与任何伤害公式。
 
 激活来源（`StatusManager.refresh_stat_statuses()`，每次头顶图标刷新前从装备重算）：
-- 技能 `effect_params`：`passive_physical_reduction`/`physical_reduction`→物防↑，`passive_magic_reduction`/`magic_reduction`→魔防↑，`attack_flat`→攻击↑（法系转魔力↑），`magic_attack_flat`→魔力↑，`heal_boost`→信仰↑，`lifesteal_percent`→HP↑。
+- 技能 `effect_params`：`passive_physical_reduction`/`physical_reduction`→物防↑，`passive_magic_reduction`/`magic_reduction`→魔防↑，`attack_flat`→攻击↑（法系转魔力↑），`magic_attack_flat`→魔力↑，`heal_boost`/`passive_heal_boost`→信仰↑，`lifesteal_percent`→HP↑。
 - 防具词条：铁壁→物防↑，锋锐→攻击↑，余温→HP↑，恩泽→信仰↑。
 - 负面状态：减速→敏捷↓，易伤/破甲→物防↓、魔防↓。
 - 核心特性光环（v8.x，按当前站位实时查询，与伤害公式同源）：相邻友军壁垒（bulwark）→物防↑；相邻敌方龙威（dragon_might）→攻击↓（敌方法系转魔力↓）。光环数值本身实时算不写字段，但图标由 `_refresh_aura_status_icons()` 在移动完成/撤销/击退后统一触发刷新。
@@ -173,10 +181,10 @@
 | 4 | 蓄力 `stockpile` | `stockpile_ready` | 转职被动，上回合未攻击 | 下回合普攻 ×1.5 | 结算后或攻击时清除 |
 | 5 | 灼烧 `burn` | `abnormal_stacks["灼烧"]` | 灼热之刃累积条、轮回余烬遗物 | 每回合 maxHP 3% DOT + 易伤（绑定）；引爆消费 | 3 回合到期；引爆/致命一击清除；净化不清 |
 | 6 | 冻寒 `frost` | `abnormal_stacks["冻寒"]` | 寒霜累积条、受击反挂、守护反击遗物 | 移动力 -2 + 易伤（绑定）；碎冰消费 | 3 回合到期；碎冰/致命一击清除；净化不清 |
-| 7 | 中毒 `poison` | `abnormal_stacks["中毒"]` | 淬毒累积条、剧毒增殖复制 | 每回合 maxHP 3% DOT（无易伤）；降解消费回血 | 3 回合到期；降解/致命一击清除；净化不清 |
-| 8 | 禁疗 `no_heal` | `no_heal_rounds` | 引爆 epic+ | 治疗回血不生效，吸血/再生不受影响 | 回合结束递减；可净化 |
-| 9 | 减速 `slow` | `abnormal_slow_rounds` + `slow_sources` | 融化 epic+；基础机制支持动态绑定 | 移动力 -1 | 独立 3 回合/绑定跟随源；净化不清 |
-| 10 | 易伤 `vulnerable`（含原圣伤） | `vulnerable_rounds` + `vulnerable_sources` | 防具词条累积触发、烧/冻施加时附带；**圣者被动已改纯数值** | 受到伤害 ×1.3 **且目标减伤减半**，接入主伤害公式，可叠加 | 独立 3 回合/绑定跟随源；可净化 |
+| 7 | 中毒 `poison` | `abnormal_stacks["中毒"]` | 淬毒累积条、剧毒增殖复制；中毒套 tier1/2 附带禁疗（2 回合）、tier2 再附带减速（2 回合）并延长持续 | 每回合 maxHP 3% DOT（无易伤，中毒套按 tier 增伤/延长）；降解消费回血 | 3 回合（中毒套 +1/+2）到期；降解/致命一击清除；净化不清 |
+| 8 | 禁疗 `no_heal` | `no_heal_rounds` | 引爆 epic+；中毒套 tier1/2 施加中毒时附带 2 回合 | 治疗回血不生效，吸血/再生不受影响 | 回合结束递减；可净化 |
+| 9 | 减速 `slow` | `abnormal_slow_rounds` + `slow_sources` | 融化 epic+；中毒套 tier2；霜链三件套；基础机制支持动态绑定 | 移动力 -1 | 独立 3 回合/绑定跟随源；净化不清 |
+| 10 | 易伤 `vulnerable`（含原圣伤） | `vulnerable_rounds` + `vulnerable_sources` | 防具词条累积触发、烧/冻施加时附带；**圣者被动已改纯数值** | 受到伤害 ×1.2 **且目标减伤 ×0.7**，接入主伤害公式，可叠加 | 独立 3 回合/绑定跟随源；可净化 |
 | 11 | 出血 `bleed` | `status_buildup["bleed"]` | 累积条满阈值（敌方力量相关） | 触发瞬间掉最大生命 15% | 触发后累积清零；可净化累积；未刷新则每回合 -25% 阈值 |
 | 12 | 死亡枯萎 `death_blight` | `status_buildup["death_blight"]` | 累积条满阈值（敌方信仰相关）⚠️ **当前无来源，见 2.1 注** | 触发即死 | 触发后累积清零；可净化累积；未刷新则每回合 -25% 阈值 |
 

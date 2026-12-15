@@ -121,6 +121,10 @@
     "rarity": "common",
     "name": "灰烬之拥",
     "description": "全队受伤 -10%，反击伤害 +30%",
+    "effects": {
+      "damage_reduction": 0.1,
+      "counter_damage_bonus": 0.3
+    },
     "flavor": "灰烬之拥。受到的伤害少了，但反击更痛了。\n\n——灰烬记得每一把火。",
     "icon": "relic_038",
     "price": 100.0,
@@ -154,6 +158,9 @@
     "rarity": "common",
     "name": "焚身",
     "description": "全队攻击 +15%",
+    "effects": {
+      "attack_percent": 0.15
+    },
     "flavor": "焚身。攻击时不再需要消耗魂火。\n\n——火焰自己会找燃料。",
     "icon": "relic_045",
     "price": 120.0,
@@ -165,6 +172,10 @@
     "rarity": "common",
     "name": "铁壁",
     "description": "全队物理/魔法减伤 +10%",
+    "effects": {
+      "physical_reduction": 0.1,
+      "magic_reduction": 0.1
+    },
     "flavor": "铁壁。全队防御增加。\n\n——当有人愿意为你站成一堵墙，你才明白铁壁不是墙。",
     "icon": "relic_051",
     "price": 80.0,
@@ -176,6 +187,9 @@
     "rarity": "common",
     "name": "血脉燃烧",
     "description": "全队击杀时治疗 15% 最大 HP",
+    "effects": {
+      "kill_heal_percent": 0.15
+    },
     "flavor": "血脉燃烧。击杀时回血。\n\n——用的别人的血。",
     "icon": "relic_089",
     "price": 100.0,
@@ -283,7 +297,7 @@
   "relic_cycle_ember": {
     "id": "relic_cycle_ember",
     "name": "轮回余烬",
-    "description": "轮回击杀回魂火时，给最近的存活敌人挂灼烧（持续 3 回合，期间效果恒定）。队友的余烬「引爆专精」可引爆这一状态——这是队伍间的乘法联动，不是数值相加。",
+    "description": "轮回击杀回魂火时，给最近的存活敌人挂灼烧（持续 3 回合，期间效果恒定）。队友的灼烧「引爆」词条可引爆这一状态——这是队伍间的乘法联动，不是数值相加。",
     "flavor": "火从死亡里借来一点余温。\n\n它不是为了烧尽谁，而是为了提醒：还有下一场。",
     "icon": "relic_046",
     "rarity": "rare",
@@ -296,7 +310,7 @@
   "relic_guard_frost": {
     "id": "relic_guard_frost",
     "name": "霜铁反噬",
-    "description": "守护反击命中时，给攻击者挂冻寒（持续 3 回合，期间效果恒定）。队友的烈焰「融雪」可引爆这一状态——这是队伍间的乘法联动，不是数值相加。",
+    "description": "守护反击命中时，给攻击者挂冻寒（持续 3 回合，期间效果恒定）。队友的冰冻「碎冰」词条可引爆这一状态——这是队伍间的乘法联动，不是数值相加。",
     "flavor": "盾牌不说话。\n\n它只是让打它的人，慢下来。",
     "icon": "relic_054",
     "rarity": "rare",

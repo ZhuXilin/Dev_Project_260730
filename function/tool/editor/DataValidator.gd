@@ -27,26 +27,33 @@ const VALID_ARMOR_ATTR_KEYS : Array = [
 ## ★ v7.68：三件套行为型效果白名单
 const VALID_SCHOOL_SET_EFFECTS : Array = [
 	"spread_slow_to_adjacent", "spread_burn_to_adjacent", "poison_burst_on_death",
-	"lifesteal_bonus_to_shield", "crit_damage_bonus_and_pierce", "slow_and_counter"
+	"lifesteal_bonus", "crit_damage_bonus_and_pierce", "slow_and_counter"
 ]
-# v5.1 套装 tier1/tier2 + 交叉套装效果白名单
+# v5.1 套装 tier1/tier2 效果白名单
 const VALID_SET_EFFECTS : Array = [
-	"attack_percent", "defense_flat", "move_flat", "hp_flat",
-	"crit_damage", "turn_regen", "damage_lifesteal", "soul_fire_max",
-	"kill_soul_fire", "move_and_defense",
+	"attack_percent", "defense_flat", "move_flat",
+	"crit_damage", "turn_regen", "damage_lifesteal",
+	# ★ v8.x：单位级 Build 效果（队伍级 soul_fire_max / kill_soul_fire 已移除）
+	"burn_target_damage", "burn_damage", "poison_target_damage",
+	"poison_debuff_rounds", "poison_slow_rounds", "poison_duration_bonus", "poison_dot_bonus",
+	"move_and_defense",
 	# ★ v7.52：指定组合套装 / 机制反应 handler
 	"apply_attr_share", "soul_zero_recover",
 	"steam_burst", "poison_proliferation", "frost_seal", "blood_shield",
-	"crit_shatter", "ember_frost"
+	"crit_shatter"
 ]
 
 const VALID_CORE_TRAITS : Array = ["charge", "dragon_might", "bulwark"]
 const VALID_CAP_ATTRS : Array = ["vitality", "strength", "dexterity", "intelligence", "faith"]
 const VALID_AFFIX_TYPES : Array = [
-	"attack_flat", "defense_flat", "hp_flat", "crit_chance", "crit_damage",
+	# ★ v8.x：词条不再提供基础数值（attack_flat / hp_flat / defense_flat / flame_damage 已移除）：
+	#   锋锐→attack_percent、余温→kill_heal_percent、铁壁→damage_reduction、焚身→burn_target_damage、
+	#   蚀骨→poison_target_damage。
+	"attack_percent", "damage_reduction", "kill_heal_percent", "crit_chance", "crit_damage",
 	"lifesteal", "counter", "soul_fire_gain", "heal_boost",
-	"flame_damage", "move_flat", "turn_regen", "start_shield",
-	"physical_penetration", "magic_penetration", "anti_crit",
+	"burn_target_damage", "poison_target_damage", "move_flat", "turn_regen", "start_shield",
+	# ★ v8.x：旧 physical_penetration / magic_penetration 已改为真实伤害（物理/魔法）
+	"physical_true_damage", "magic_true_damage", "anti_crit",
 	# ★ v6.68：异常类词条——真正生效字段是 abnormal 子字典（AbnormalManager.get_profile），
 	#   顶层 type 只用于 AffixManager 分组/去重，校验器白名单需同步收录。
 	"abnormal_burn_apply", "abnormal_burn_consume",
@@ -380,12 +387,21 @@ func _validate_items():
 			if not (attr_v is Dictionary):
 				_warn(fname, "%s.attrs" % item_id, "防具属性必须是 Dictionary")
 			else:
+				var has_plus : bool = false
+				var has_minus : bool = false
 				for ak in (attr_v as Dictionary):
 					if str(ak) not in VALID_ARMOR_ATTR_KEYS:
 						_warn(fname, "%s.attrs.%s" % [item_id, ak], "未知防具属性 key: %s" % str(ak))
 					var av : Variant = (attr_v as Dictionary)[ak]
 					if not (av is int) and not (av is float):
 						_warn(fname, "%s.attrs.%s" % [item_id, ak], "防具属性值必须是数字")
+					elif int(av) > 0:
+						has_plus = true
+					elif int(av) < 0:
+						has_minus = true
+				# ★ v8.x 防具数值口径：有增益必有减益（同一件防具不能全是正面属性）
+				if not has_minus:
+					_warn(fname, "%s.attrs" % item_id, "防具 attrs 没有任何减益项（设计口径：增益一个方向的同时减益另一个方向）")
 
 		var tags : Array = dd.get("tags", [])
 		for i in range(tags.size()):
@@ -429,7 +445,10 @@ const VALID_RELIC_EFFECTS : Array = [
 	# ★ v6.59/v6.62k：老虎机经济遗物 + 出售返还遗物，运行时均已消费
 	"roll_cost_discount", "roll_spin_slower",
 	"roll_high_quality_boost", "roll_school_boost", "roll_school_target",
-	"roll_gold_rebate", "roll_no_price_growth", "relic_sell_rate_bonus"
+	"roll_gold_rebate", "roll_no_price_growth", "relic_sell_rate_bonus",
+	# ★ v8.x：光环并入遗物池（aura_* 条目的 effects，TurnController/CombatManager 消费）
+	"attack_percent", "damage_reduction", "physical_reduction", "magic_reduction",
+	"kill_heal_percent"
 ]
 
 func _validate_relics():
@@ -527,7 +546,7 @@ func _validate_school_sets() -> void:
 			_warn(fname, "school_sets.%s.effect" % sid, "缺少行为效果")
 		elif effect not in VALID_SCHOOL_SET_EFFECTS:
 			_warn(fname, "school_sets.%s.effect" % sid, "未知三件套效果: %s" % effect)
-		for k in ["value", "radius", "lifesteal_bonus", "shield_cap_ratio",
+		for k in ["value", "radius", "lifesteal_bonus",
 				"damage_bonus", "defense_ignore", "slow_rounds", "counter_ratio", "no_heal_rounds"]:
 			if not sd.has(k): continue
 			var v : Variant = sd[k]
@@ -538,11 +557,20 @@ func _validate_school_sets() -> void:
 ## ★ v7.52：机制反应表——trigger / handler 必填，handler 在白名单内
 func _validate_mechanic_reactions() -> void:
 	var fname := "mechanic_reactions.json"
+	# ★ v8.x：requires_affix 必须对应真实存在的词条 type（旧写 burn_apply/poison_apply 恒为 0）
+	var affix_types : Dictionary = {}
+	for aid in _affix_db:
+		var a : Variant = _affix_db[aid]
+		if a is Dictionary:
+			affix_types[str((a as Dictionary).get("type", ""))] = true
 	for rid in _reaction_db:
 		var r : Variant = _reaction_db[rid]
 		if not (r is Dictionary): continue
 		if str((r as Dictionary).get("trigger", "")) == "":
 			_warn(fname, "%s.trigger" % rid, "缺少触发事件")
+		var req_affix : String = str((r as Dictionary).get("requires_affix", ""))
+		if req_affix != "" and not affix_types.has(req_affix):
+			_error(fname, "%s.requires_affix" % rid, "requires_affix 不是任何词条的 type: %s" % req_affix)
 		_validate_set_effect_list(fname, "%s.handler" % rid,
 			[str((r as Dictionary).get("handler", ""))])
 

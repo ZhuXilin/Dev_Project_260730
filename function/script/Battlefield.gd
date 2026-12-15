@@ -169,7 +169,6 @@ func _ready():
 	Globals.is_attack_menu_active = false
 	Globals.is_equip_menu_active = false
 
-	SoulFireManager.reset_boss_penalty()
 	SoulFireManager.current = clampi(GameState.soul_fire_current, 0, SoulFireManager.get_max_carried())
 
 	if not SoulFireManager.soul_fire_changed.is_connected(_on_soul_fire_changed):
@@ -697,9 +696,6 @@ func _exit_tree():
 
 	if TurnManager:
 		TurnManager.set_battle_ready(false)
-
-	if SoulFireManager:
-		SoulFireManager.reset_boss_penalty()
 
 	if SoulFireManager and SoulFireManager.soul_fire_changed.is_connected(_on_soul_fire_changed):
 		SoulFireManager.soul_fire_changed.disconnect(_on_soul_fire_changed)
@@ -1574,6 +1570,11 @@ func _on_request_show_info(unit: Unit):
 	if is_player_team and active_skill_parts.size() > 0:
 		var skill_color : String = _INFO_COLOR_READY if any_skill_ready else _INFO_COLOR_COOLDOWN
 		lines.append("[color=%s]技能: %s[/color]" % [skill_color, ", ".join(active_skill_parts)])
+	# ★ v8.x：初始魂火技能的「常驻被动」单独一行写明效果（slot0 固定装配即生效，不看魂火就绪）。
+	#   敌方单位（同单位数据）同样显示，方便判断为什么打不动/该怎么打。
+	var init_passive_desc : String = TalentManager.get_initial_passive_desc(unit)
+	if init_passive_desc != "":
+		lines.append("常驻被动: " + init_passive_desc)
 	if passive_parts.size() > 0:
 		lines.append("词条: " + ", ".join(passive_parts))
 	# ★ v7.64：攻击相关被动词条（大魔导灭杀/咒术师咒穿/灰烬剑圣吸血）在技能行下方写出效果说明。

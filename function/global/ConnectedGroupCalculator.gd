@@ -3,6 +3,8 @@ extends RefCounted
 
 # ============================================================
 #  ConnectedGroupCalculator — 防具连通组计算
+#  ★ v8.x：Build 无队伍级效果 —— 连通组只用于装备界面的连通高亮/悬停装饰，
+#    不再产出任何战斗数值（原 evaluate_groups 的攻击/防御/HP%/护盾/魂火奖励已移除）。
 # ============================================================
 
 ## 一个"格位"= (unit_index, row)
@@ -151,92 +153,3 @@ static func _union(parent: Dictionary, a: String, b: String):
 	var rb : String = _find(parent, b)
 	if ra != rb:
 		parent[ra] = rb
-
-
-# ============================================================
-#  ★ 评分：连通组 → buff 数值
-# ============================================================
-static func evaluate_groups(groups: Array) -> Dictionary:
-	var result : Dictionary = {
-		"attack_pct": 0.0,
-		"defense_pct": 0.0,
-		"hp_pct": 0.0,
-		"total_groups": groups.size(),
-		"cross_3_groups": 0,
-		"start_shield": 0,       # v5.1 功能奖励：连成组→开局护盾
-		"start_soul_fire": 0,    # v5.1 功能奖励：超级网→开局魂火
-	}
-
-	if groups.is_empty():
-		return result
-
-	var total_attack : float = 0.0
-	var total_defense : float = 0.0
-	var total_hp : float = 0.0
-
-	for g in groups:
-		if g.size() < 2: continue
-		var base_a : float = _group_attack_value(g.size())
-		var base_d : float = _group_defense_value(g.size())
-		var base_h : float = _group_hp_value(g.size())
-
-		# 跨单位倍率
-		var cross_mult : float = 1.0
-		match g.unit_count():
-			2: cross_mult = 1.3
-			3: cross_mult = 2.0
-			4: cross_mult = 2.5
-		if g.unit_count() >= 3 and g.has_double_arrow:
-			cross_mult = 2.5
-
-		total_attack += base_a * cross_mult
-		total_defense += base_d * cross_mult
-		total_hp += base_h * cross_mult
-
-		if g.unit_count() >= 3:
-			result["cross_3_groups"] += 1
-
-	# 多组倍率
-	var multi_mult : float = 1.0
-	match groups.size():
-		2: multi_mult = 1.25
-		3, 4, 5, 6, 7, 8: multi_mult = 1.5
-		_: multi_mult = 1.0
-
-	var final_attack : float = total_attack * multi_mult
-	var final_defense : float = total_defense * multi_mult
-	var final_hp : float = total_hp * multi_mult
-
-	# v5.1：属性封顶从 +30% 降到 +15%，连线从「必修课」降级为「加分项」
-	result["attack_pct"] = minf(final_attack, 15.0) / 100.0
-	result["defense_pct"] = minf(final_defense, 15.0) / 100.0
-	result["hp_pct"] = minf(final_hp, 15.0) / 100.0
-
-	# v5.1：功能奖励——连不上不亏，连上就是白赚
-	if groups.size() >= 1:
-		result["start_shield"] = 2                    # 至少连成 1 组：全队开局 +2 护盾
-	if result["cross_3_groups"] > 0:
-		result["start_soul_fire"] = 1                 # 出现跨 3 单位超级网：开局 +1 魂火
-	return result
-
-
-static func _group_attack_value(n: int) -> float:
-	if n == 2: return 2.0
-	if n == 3: return 5.0
-	if n == 4: return 8.0
-	if n == 5: return 12.0
-	return 15.0
-
-static func _group_defense_value(n: int) -> float:
-	if n == 2: return 1.0
-	if n == 3: return 3.0
-	if n == 4: return 5.0
-	if n == 5: return 8.0
-	return 10.0
-
-static func _group_hp_value(n: int) -> float:
-	if n == 2: return 1.0
-	if n == 3: return 3.0
-	if n == 4: return 5.0
-	if n == 5: return 8.0
-	return 10.0

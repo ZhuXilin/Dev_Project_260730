@@ -9,8 +9,6 @@ const TRIGGER_ON_DEATH := "on_death"
 
 func setup_for_node(_is_boss: bool) -> void:
 	_boss_states.clear()
-	if SoulFireManager:
-		SoulFireManager.reset_boss_penalty()
 
 	for u in UnitManager.unit_list:
 		if not is_instance_valid(u):

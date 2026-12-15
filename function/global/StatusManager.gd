@@ -34,7 +34,7 @@ const FROST : String = "frost"              # 冻寒
 const POISON : String = "poison"            # 中毒
 const NO_HEAL : String = "no_heal"          # 禁疗
 const SLOW : String = "slow"                # 减速
-const VULNERABLE : String = "vulnerable"    # 易伤（受到伤害 ×1.3 + 目标减伤减半，含原圣伤）
+const VULNERABLE : String = "vulnerable"    # 易伤（受到伤害 ×1.2 + 目标减伤 ×0.7）
 
 ## ★ v7.99：属性升降标记状态（头顶箭头图标专用，非数值来源）。
 ##   这些状态由「装备的技能 / 词条 / 常驻效果」激活，不参与伤害公式；
@@ -95,8 +95,10 @@ const STATUS_DEFS : Dictionary = {
 ## 易伤倍率：独立于异常的伤害放大，接入 CombatManager 主伤害公式。
 ## ★ v7.69：从 ×1.5 下调到 ×1.3，且不再清空目标减伤（改为减半），
 ##   避免异常 Build 覆盖暴击/守护/吸血的选择空间。
-const VULNERABLE_MULT : float = 1.3
-const VULNERABLE_REDUCTION_FACTOR : float = 0.5
+## ★ v8.x：灼烧/冻寒施加自带易伤过强，进一步降级为 ×1.2、目标减伤 ×0.7；
+##   中毒不再附带易伤（改走禁疗/减速弱化路线）。
+const VULNERABLE_MULT : float = 1.2
+const VULNERABLE_REDUCTION_FACTOR : float = 0.7
 ## 独立易伤（无绑定源）默认持续 3 回合；被状态触发时则跟随该状态的剩余回合。
 const VULNERABLE_DEFAULT_ROUNDS : int = 3
 
@@ -446,7 +448,8 @@ static func refresh_stat_statuses(unit) -> void:
 				up_atk = true
 			if float(td.get("magic_attack_flat", 0.0)) > 0.0:
 				up_mag = true
-			if float(td.get("heal_boost", 0.0)) > 0.0:
+			if float(td.get("heal_boost", 0.0)) > 0.0 \
+				or float(td.get("passive_heal_boost", 0.0)) > 0.0:
 				up_faith = true
 			if float(td.get("lifesteal_percent", 0.0)) > 0.0:
 				up_hp = true
@@ -457,11 +460,12 @@ static func refresh_stat_statuses(unit) -> void:
 		for slot in (armor_v as Array):
 			if slot == null:
 				continue
-			if (slot as ItemInstance).has_affix("defense_flat"):
+			if (slot as ItemInstance).has_affix("damage_reduction") \
+				or (slot as ItemInstance).has_affix("start_shield"):
 				up_pdef = true
-			if (slot as ItemInstance).has_affix("attack_flat"):
+			if (slot as ItemInstance).has_affix("attack_percent"):
 				up_atk = true
-			if (slot as ItemInstance).has_affix("hp_flat"):
+			if (slot as ItemInstance).has_affix("kill_heal_percent"):
 				up_hp = true
 			if (slot as ItemInstance).has_affix("heal_boost"):
 				up_faith = true

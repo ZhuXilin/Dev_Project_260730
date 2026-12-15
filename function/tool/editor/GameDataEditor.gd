@@ -3026,6 +3026,15 @@ func _apply_relics(ud : UnitData, relic_ids : Array):
 			ud.relic_cycle_kill_burn = int(effects["cycle_kill_burn"])
 		if effects.has("counter_frost"):
 			ud.relic_counter_frost = int(effects["counter_frost"])
+		# ★ v8.x：光环遗物（aura_*）的常驻 effects —— 编辑器模拟/战斗测试单位同步 buff
+		if effects.has("attack_percent"):
+			ud.buff_attack_percent += float(effects["attack_percent"])
+		if effects.has("damage_reduction"):
+			ud.buff_damage_reduction += float(effects["damage_reduction"])
+		if effects.has("physical_reduction"):
+			ud.buff_physical_reduction += float(effects["physical_reduction"])
+		if effects.has("magic_reduction"):
+			ud.buff_magic_reduction += float(effects["magic_reduction"])
 
 
 func _apply_refines(ud : UnitData, refine_ids : Array):

@@ -212,12 +212,6 @@ func get_attackable_targets(unit: Unit) -> Array:
 	return attack_targets
 
 
-func attempt_attack_after_move(unit: Unit):
-	var targets = get_attackable_targets(unit)
-	if targets.size() > 0:
-		await execute_attack(unit, targets[0])
-
-
 func _is_magic_attack(s: UnitData) -> bool:
 	if s == null: return false
 	if s.attack_style == "magic": return true
@@ -234,11 +228,13 @@ func _is_magic_attack(s: UnitData) -> bool:
 ##   soulfire=false  关掉魂火燃烧态减伤（竞技场/模拟器无此系统）
 ##   terrain=false   关掉地形减伤（竞技场/模拟器无格子）
 ##   guard_self=false关掉守护自身减伤（UnitData 本就没有该字段，默认会按 0 处理）
+##   extra_reduction 额外减伤（竞技场/模拟器把套装 defense_flat 折算后传入，避免改写持久 UnitData）
 ## 返回字典：各分项 + total（已 clamp 到 REDUCTION_CAP）。
 func calculate_reduction(defender, is_magic: bool, current_hp: int = -1, opts: Dictionary = {}) -> Dictionary:
 	var use_soulfire : bool = bool(opts.get("soulfire", true))
 	var use_terrain : bool = bool(opts.get("terrain", true))
 	var use_guard_self : bool = bool(opts.get("guard_self", true))
+	var extra_reduction : float = float(opts.get("extra_reduction", 0.0))
 
 	var armor_bonus : float = 0.0
 	var affix_bonus : float = 0.0
@@ -251,9 +247,8 @@ func calculate_reduction(defender, is_magic: bool, current_hp: int = -1, opts: D
 			if d:
 				# ★ v7.69：防具品质只决定词条档，不影响基础防御；旧品质/升级防御倍率已移除。
 				armor_bonus += d.get_defense_points(is_magic) * 0.01
-	# ★ v7.28：守护流派「铁壁」按力量放大（词条值 × 力量 ÷ 10）；非缩放词条保持原值。
-	#   Unit / UnitData 都走统一聚合口，竞技场与模拟器同样吃到守护收益。
-	affix_bonus += BuildManager.get_scaled_affix_total(defender, "defense_flat") * 0.01
+	# ★ v8.x：铁壁改为百分比减伤词条（damage_reduction，按力量缩放），不再加基础防御点数
+	affix_bonus += BuildManager.get_scaled_affix_total(defender, "damage_reduction") * 0.01
 
 	var low_hp_bonus : float = 0.0
 	var relic_reduce : float = _num(defender.get("relic_low_hp_damage_reduce"))
@@ -271,25 +266,14 @@ func calculate_reduction(defender, is_magic: bool, current_hp: int = -1, opts: D
 	# ★ v7.22：圣骑士【披甲】——物理减伤 +25%（常驻被动）
 	if not is_magic and TalentManager.has_passive(defender, "pass_armor"):
 		buff_bonus += float(TalentManager.get_passive_params(defender, "pass_armor").get("physical_reduction", 0.25))
-	# ★ 默认技能【砥石】自带常驻物减（写在 effect_params 里，slot0 固定装配即生效，
-	#   不看魂火就绪——只有爆发那一下硬的话，平时依旧没有"重甲"体感）。
-	if not is_magic and TalentManager.has_passive(defender, "active_taunt"):
-		buff_bonus += float(TalentManager.get_passive_params(defender, "active_taunt").get("passive_physical_reduction", 0.0))
-	# ★ v7.99：法系/信仰单位【初始技能】自带常驻魔减（与重甲【砥石】物减同口径），
-	#   让法师/修女/龙裔形成"怕物理、抗魔法"的单位特色。slot0 固定装配即生效，不看魂火就绪。
-	#   技能 id 从 unit_data.json.base_soul_skill 读，params 写在 talents.json.effect_params。
+	# ★ v8.x：初始魂火技能的「常驻被动减伤」统一从 base_soul_skill 的 effect_params 读取
+	#   （slot0 固定装配即生效，不看魂火就绪；物减只挡物理、魔减只挡魔法）：
+	#   重甲「砥石」物减 35%、枪兵「冲击」物减 20%；法师「陨石球」魔减 35%、牧师「群体治愈」魔减 30%、龙裔「龙息」魔减 30%。
+	#   单位/UnitData（战场/竞技场/模拟器/面板）同源，不再针对某个技能 id 写死。
 	if is_magic:
-		var us = defender.get("unit_stats")
-		# ★ v8.x：UnitData 路径（竞技场/模拟器/装备面板）没有 unit_stats，且 Resource.get() 只吃 1 个参数，
-		#   旧写法 defender.get("base_soul_skill", "") 会直接报错导致整条减伤链中断（修女魔防因此读不到）。
-		var base_skill : String = ""
-		if us != null:
-			base_skill = str(us.base_soul_skill)
-		else:
-			var bs = defender.get("base_soul_skill")
-			base_skill = str(bs) if bs != null else ""
-		if base_skill != "" and TalentManager.has_passive(defender, base_skill):
-			buff_bonus += float(TalentManager.get_passive_params(defender, base_skill).get("passive_magic_reduction", 0.0))
+		buff_bonus += TalentManager.get_initial_passive_float(defender, "passive_magic_reduction")
+	else:
+		buff_bonus += TalentManager.get_initial_passive_float(defender, "passive_physical_reduction")
 	var guard_self_bonus : float = 0.0
 	if use_guard_self:
 		guard_self_bonus = _num(defender.get("guard_self_dr"))
@@ -321,7 +305,7 @@ func calculate_reduction(defender, is_magic: bool, current_hp: int = -1, opts: D
 		shred = _num(defender.get("buff_defense_shred"))
 
 	var total : float = clampf(armor_bonus + affix_bonus + low_hp_bonus + buff_bonus \
-		+ guard_self_bonus + soulfire_bonus + terrain_bonus - shred, 0.0, REDUCTION_CAP)
+		+ guard_self_bonus + soulfire_bonus + terrain_bonus + extra_reduction - shred, 0.0, REDUCTION_CAP)
 	# ★ v7.69：原圣伤已并入【易伤】——目标处于易伤时减伤减半（不再归零），
 	#   保留守护/减伤流派的收益，避免异常 Build 一家独大。
 	# ★ v8.x：只有战场 Unit 才有状态字段；UnitData（竞技场/模拟器/装备面板）跳过，避免属性访问报错。
@@ -347,26 +331,34 @@ func _calc_reduction(defender: Unit, is_magic: bool) -> float:
 	return calculate_reduction(defender, is_magic)["total"]
 
 
-func _calc_penetration(attacker: Unit, is_magic: bool) -> float:
+## ★ v8.x：真实伤害比例（0~1）——替代旧「穿透（物穿/魔穿）」概念。
+##   口径：攻击时额外造成「攻击力 × 真实伤害比例」的真实伤害，**无视减伤**（不参与 (1-减伤) 计算）；
+##   与主伤害同源结算（同样吃暴击倍率 / 易伤 / 冰封加成，同样被护盾与格挡吸收）。
+##   来源：
+##     1) 防具词条 physical_true_damage（破甲，暴击池，按力量缩放）/ magic_true_damage（咒破，冰冻池，按智力缩放）
+##     2) 技能临时效果 effect_params.physical_true_damage / magic_true_damage（temp_*）
+##     3) 转职被动 pass_crush（破甲）/ pass_silence（破魔）
+##     4) 初始魂火技能常驻被动 passive_physical_true_damage / passive_magic_true_damage
+func _calc_true_damage_ratio(attacker: Unit, is_magic: bool) -> float:
 	if attacker == null:
 		return 0.0
-	# 穿透只来自装备词条与技能临时效果；单位固有/升级静态穿透已移除。
-	var affix_pen : float = 0.0
+	var affix_td : float = 0.0
 	if is_magic:
-		affix_pen = attacker.get_total_affix_value_float("magic_penetration")
+		affix_td = attacker.get_scaled_affix_value_float("magic_true_damage")
 	else:
-		affix_pen = attacker.get_total_affix_value_float("physical_penetration")
+		affix_td = attacker.get_scaled_affix_value_float("physical_true_damage")
 
-	var temp_pen : float = attacker.temp_magic_penetration if is_magic else attacker.temp_physical_penetration
+	var temp_td : float = attacker.temp_magic_true_damage if is_magic else attacker.temp_physical_true_damage
 
-	# ★ v7.64：转职被动提供固定穿透（破甲 pass_crush→物穿 / 咒穿 pass_silence→魔穿）
-	var passive_pen : float = 0.0
-	var pen_talent : String = "pass_silence" if is_magic else "pass_crush"
-	var pen_key : String = "magic_penetration" if is_magic else "physical_penetration"
-	if TalentManager.has_passive(attacker, pen_talent):
-		passive_pen = float(TalentManager.get_passive_params(attacker, pen_talent).get(pen_key, 0.0))
+	var passive_td : float = 0.0
+	var td_talent : String = "pass_silence" if is_magic else "pass_crush"
+	var td_key : String = "magic_true_damage" if is_magic else "physical_true_damage"
+	if TalentManager.has_passive(attacker, td_talent):
+		passive_td = float(TalentManager.get_passive_params(attacker, td_talent).get(td_key, 0.0))
+	# ★ v8.x：初始魂火技能常驻真实伤害（斧手「震地」20%、法师「陨石球」15%）
+	passive_td += TalentManager.get_initial_passive_float(attacker, "passive_" + td_key)
 
-	return affix_pen + temp_pen + passive_pen
+	return clampf(affix_td + temp_td + passive_td, 0.0, 1.0)
 
 
 func calculate_damage(attacker: Unit, defender: Unit, is_normal_attack: bool = true) -> int:
@@ -384,13 +376,20 @@ func calculate_damage(attacker: Unit, defender: Unit, is_normal_attack: bool = t
 		var dm : float = float(bt.get("damage_mult", 1.0))
 		if dm > 1.0:
 			total_attack *= dm
+	# ★ v8.x：飞马「俯冲之势」——本回合移动过后伤害 +20%（普攻与技能都吃，鼓励机动打法；站桩打不触发）
+	if attacker is Unit and (attacker as Unit).has_moved:
+		var mv_bonus : float = TalentManager.get_initial_passive_float(attacker, "passive_damage_after_move")
+		if mv_bonus > 0.0:
+			total_attack *= (1.0 + mv_bonus)
 
 	var ignore_def : bool = s.magic_attack.get("ignore_defense", false)
 	var effective_reduction : float = 0.0
+	# ★ v8.x：真实伤害比例——额外造成「攻击力 × 该比例」的无视减伤伤害（替代旧「穿透扣减伤」）。
+	var true_ratio : float = 0.0
 	if not ignore_def:
 		var reduction : float = _calc_reduction(defender, is_magic)
-		var penetration : float = _calc_penetration(attacker, is_magic)
-		effective_reduction = clampf(reduction - penetration, 0.0, 1.0)
+		effective_reduction = clampf(reduction, 0.0, 1.0)
+		true_ratio = _calc_true_damage_ratio(attacker, is_magic)
 
 	# ★ v7.22：普攻专属被动倍率（技能攻击不吃）——神射手【狙击】距离越远伤害越高；
 	#   灰烬劈砍者【蓄力斩】上回合未攻击则本回合×1.5。
@@ -404,14 +403,21 @@ func calculate_damage(attacker: Unit, defender: Unit, is_normal_attack: bool = t
 			var sm : float = float(TalentManager.get_passive_params(attacker, "pass_stockpile").get("stockpile_multiplier", 1.5))
 			total_attack *= sm
 
-	# ★ v7.69：易伤独立状态——受到伤害 ×1.3（可与其他状态叠加）
+	# ★ v7.69：易伤独立状态——受到伤害 ×1.3（★ v8.x：×1.2，可与其他状态叠加）
 	var vuln_mult : float = StatusManager.VULNERABLE_MULT if StatusManager.has(defender, StatusManager.VULNERABLE) else 1.0
-	# ★ v7.68：冰封(frost_target_damage)——对带冻寒目标伤害 +{v}%（按智力缩放）
-	var frost_bonus : float = 0.0
+	# ★ v8.x：对特定异常目标增伤——冰封（冻寒）/ 焚身+灼烧套（灼烧）/ 蚀骨（中毒），全部按百分比，不再有固定附加伤害
+	var target_bonus : float = 0.0
 	if StatusManager.has(defender, StatusManager.FROST):
-		frost_bonus = attacker.get_scaled_affix_value_float("frost_target_damage")
-	var damage_mult : float = vuln_mult * (1.0 + frost_bonus)
-	var damage_raw : float = total_attack * (1.0 - effective_reduction) * damage_mult
+		target_bonus += attacker.get_scaled_affix_value_float("frost_target_damage")
+	if StatusManager.has(defender, StatusManager.BURN):
+		target_bonus += attacker.get_scaled_affix_value_float("burn_target_damage")
+		target_bonus += SetBonusManager.get_unit_set_effect_value(attacker, "burn_target_damage")
+	if StatusManager.has(defender, StatusManager.POISON):
+		target_bonus += attacker.get_scaled_affix_value_float("poison_target_damage")
+	var damage_mult : float = vuln_mult * (1.0 + target_bonus)
+	# ★ v8.x：真实伤害 = 攻击力 × true_ratio（无视减伤）；等价于 atk×(1-减伤)×mult + atk×true_ratio×mult。
+	#   对零减伤目标真伤也全额生效（旧「穿透」在 减伤-穿透<0 时会被截断为 0 收益）。
+	var damage_raw : float = total_attack * (1.0 - effective_reduction + true_ratio) * damage_mult
 	var floor_raw : float = total_attack * MIN_DAMAGE_FLOOR * damage_mult
 	var damage : int = max(1, int(max(damage_raw, floor_raw)))
 	return damage
@@ -432,20 +438,21 @@ func _calculate_damage_ignore_defense(attacker: Unit, defender: Unit, _apply_hea
 
 ## ★ v7.80：所有攻击伤害的统一攻击基数（主战场/竞技场/模拟器/面板/反应共用）。
 ##   口径：派生攻击(基础属性+防具属性+魂火爆发属性+遗物四维，品质已并入 modifier)
-##         + 防具 attack_flat + buff_attack_flat (+ 魔攻时 buff_magic_attack_flat)
-##         × (1 + buff_attack_percent)
+##         + buff_attack_flat (+ 魔攻时 buff_magic_attack_flat)
+##         × (1 + buff_attack_percent + 攻击百分比词条)
 ##         × (1 + 有效力量 × relic_strength_scale_damage)
 ##   不含魂火 damage_mult（该倍率只加普攻，由调用方在技能倍率之外单独处理）。
+##   ★ v8.x：词条不再加基础攻击点数，改为攻击百分比（锋锐 attack_percent）。
 func get_current_attack_base(attacker: Unit) -> float:
 	if attacker == null or attacker.unit_stats == null: return 0.0
 	var s = attacker.unit_stats
 	var total : float = s.compute_attack()
-	for slot in attacker.armor_slots:
-		if slot: total += float(slot.get_affix_value("attack_flat"))
 	total += float(attacker.buff_attack_flat)
 	if _is_magic_attack(s):
 		total += float(attacker.buff_magic_attack_flat)
-	total *= (1.0 + attacker.buff_attack_percent + get_core_aura_attack_penalty(attacker))
+	var atk_pct : float = attacker.buff_attack_percent + get_core_aura_attack_penalty(attacker) \
+		+ BuildManager.get_scaled_affix_total(attacker, "attack_percent") / 100.0
+	total *= (1.0 + atk_pct)
 	if attacker.relic_strength_scale_damage > 0.0:
 		total *= (1.0 + float(s.get_effective_attr("strength")) * attacker.relic_strength_scale_damage)
 	return total
@@ -459,6 +466,8 @@ func _roll_crit(attacker: Unit) -> bool:
 	# ★ v7.22：转职被动【斩杀】——暴击率 +25%（3个转职复用同一词条）
 	if TalentManager.has_passive(attacker, "pass_execute"):
 		chance += float(TalentManager.get_passive_params(attacker, "pass_execute").get("crit_chance", 0.25))
+	# ★ v8.x：初始魂火技能常驻暴击率（剑士「剑心」+15%、弓手「鹰眼」+20%）
+	chance += TalentManager.get_initial_passive_float(attacker, "passive_crit_chance")
 	return randf() < chance
 
 
@@ -623,8 +632,8 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 	var taunt_rounds : int = 0
 	if active_skill_data:
 		var ep0 : Dictionary = active_skill_data.effect_params
-		attacker.temp_physical_penetration = float(ep0.get("physical_penetration", 0.0))
-		attacker.temp_magic_penetration = float(ep0.get("magic_penetration", 0.0))
+		attacker.temp_physical_true_damage = float(ep0.get("physical_true_damage", 0.0))
+		attacker.temp_magic_true_damage = float(ep0.get("magic_true_damage", 0.0))
 		hp_cost_percent = float(ep0.get("hp_cost_percent", 0.0))
 		taunt_rounds = int(ep0.get("taunt_rounds", 0))
 
@@ -654,8 +663,8 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 					or not attacker.get_meta("burst_reset_used", false)
 			attacker.set_meta("burst_reset_pending", once_ok)
 
-	attacker.temp_physical_penetration = 0.0
-	attacker.temp_magic_penetration = 0.0
+	attacker.temp_physical_true_damage = 0.0
+	attacker.temp_magic_true_damage = 0.0
 
 	# ★ v6.80：技能倍率——玩家主动选技能、数字变化在预期内，保留技能本体 damage_mult。
 	#   燃烧额外伤害加成（damage_bonus）、爆发穿甲重算、蓄力重击已移除。
@@ -695,11 +704,27 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 	if is_crit:
 		# ★ v7.52：致命一击条件由机制反应表判定
 		MechanicReactionManager.trigger("crit_hit", attacker, defender)
+		# ★ v8.x：三件套「处刑」——暴击命中易伤/眩晕目标：本次暴伤 +15%、无视 20% 防御（每回合 1 次）
+		var execution_ignore : float = 0.0
+		if SetBonusManager.has_school_set(attacker, "set_execution") \
+				and (StatusManager.has(defender, StatusManager.VULNERABLE) \
+					or StatusManager.has(defender, StatusManager.STUN)):
+			if int(attacker.get_meta("execution_used_turn", -1)) != Globals.current_battle_turn:
+				attacker.set_meta("execution_used_turn", Globals.current_battle_turn)
+				# ★ v8.x：处刑的暴伤加成与无视防御比例按流派主属性（力量）缩放
+				crit_mult += SetBonusManager.get_school_set_value(attacker, "set_execution", "damage_bonus", 0.15)
+				execution_ignore = SetBonusManager.get_school_set_value(attacker, "set_execution", "defense_ignore", 0.2)
+				SignalBus.request_hint_override.emit("处刑 · 暴击撕裂", 0.8)
 		crit_mult = minf(crit_mult, CRIT_DAMAGE_CAP)
 		# 抗暴词条（defender 的 anti_crit 减免暴伤；v7.28 守护流派按力量放大）
 		var anti_crit : float = clampf(BuildManager.get_scaled_affix_total(defender, "anti_crit") / 100.0, 0.0, 0.8)
 		var effective_crit_mult : float = 1.0 + (crit_mult - 1.0) * (1.0 - anti_crit)
 		damage = int(float(damage) * effective_crit_mult)
+		# 处刑：无视 20% 防御（按当前减伤折算为等效增伤）
+		if execution_ignore > 0.0:
+			var red_now : float = clampf(_calc_reduction(defender, _is_magic_attack(attacker.unit_stats)), 0.0, 0.95)
+			if red_now > 0.0:
+				damage = int(float(damage) * (1.0 - red_now * (1.0 - execution_ignore)) / maxf(0.05, 1.0 - red_now))
 		if crit_talent_triggered:
 			# crit天赋破甲20%（写防守方下次受击生效）
 			defender.buff_defense_shred = minf(defender.buff_defense_shred + 0.2, 0.5)
@@ -816,8 +841,8 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 		TalentManager.reset_talent(attacker, "lifesteal")
 
 	# ★ v7.64：三个旧「施加状态」转职词条已改为纯数值被动——不再给敌人挂状态。
-	#   pass_holy_wound→圣疗(治疗强化)、pass_crush→破甲(物穿)、pass_silence→咒穿(魔穿)。
-	#   数值分别在 get_expected_heal_amount / _calc_penetration 读取；
+	#   pass_holy_wound→圣疗(治疗强化)、pass_crush→破甲(物真伤)、pass_silence→破魔(魔真伤)。
+	#   数值分别在 get_expected_heal_amount / _calc_true_damage_ratio 读取；
 	#   易伤/眩晕等「被赋予状态」统一由防具 build 施加词条或累积条触发。
 
 	# ★ v7.22：灰烬吐息者【灰烬火焰】——攻击过的格子下回合还有伤害（内部检查被动）
@@ -1132,6 +1157,9 @@ func _on_kill(attacker: Unit, _defender: Unit) -> bool:
 	if TurnManager and TurnManager.is_battle_ready():
 		TurnManager.call_deferred("check_victory")
 	if not is_instance_valid(attacker): return false
+	# ★ v8.x：记录被击杀者是否带中毒（供三件套「疫核」死亡扩散判定，死亡清理前读取）
+	var victim_had_poison : bool = is_instance_valid(_defender) \
+		and AbnormalManager.get_turns(_defender, AbnormalManager.TYPE_POISON) > 0
 
 	# ★ v7.68：余烬(burn_spread)——击杀时给目标相邻敌人传播灼烧累积
 	var spread_amt : int = int(attacker.get_scaled_affix_value("burn_spread"))
@@ -1197,15 +1225,26 @@ func _on_kill(attacker: Unit, _defender: Unit) -> bool:
 		if slot: bonus_sf += slot.get_affix_value("soul_fire_gain")
 	if bonus_sf > 0: SoulFireManager.add(bonus_sf)
 
-	# v5.1：献祭套装吸血统一走 damage_lifesteal（见 _apply_damage_with_effects），
-	# 旧的 kill_heal 分支已移除，避免命名分裂与重复回血。
+	# ★ v8.x：build 无队伍级效果，原交叉套装 kill_soul_fire 已移除。
 
-	var cross_bonuses : Array = SetBonusManager.get_active_cross_bonuses()
-	for entry in cross_bonuses:
-		var cb : Dictionary = entry.get("data", {})
-		if cb.get("effect", "") == "kill_soul_fire":
-			var val : int = int(cb.get("value", 0))
-			if val > 0: SoulFireManager.add(val)
+	# ★ v8.x：余温（kill_heal_percent）——击杀后按最大 HP 百分比回复自身
+	#   词条 kill_heal_percent 与光环遗物「血脉燃烧」(aura_sacrifice) 同口径叠加。
+	if attacker.hit_points > 0:
+		var kill_heal : float = attacker.get_scaled_affix_value_float("kill_heal_percent") \
+			+ attacker.relic_kill_heal_percent
+		if kill_heal > 0.0:
+			CombatHeal.apply(attacker, maxi(1, int(float(attacker.unit_stats.max_hp) * kill_heal)))
+
+	# ★ v8.x：消耗型光环遗物「轮回流转」(aura_cycle) —— 战场释放后挂在 active_auras 上，
+	#   击杀时按 aura 效果结算（kill_gain_soul_fire → 回魂火）。仅我方单位持有该钩子。
+	if attacker.unit_stats.team_id == 0:
+		for aid in attacker.active_auras:
+			if attacker.active_auras[aid]:
+				_apply_aura_kill_effect(attacker, aid)
+
+	# ★ v8.x：三件套「疫核」——中毒目标死亡时，对周围 2 格敌人施加中毒累积并禁疗
+	if victim_had_poison and is_instance_valid(_defender):
+		SchoolSetEffects.on_poison_target_death(attacker, _defender)
 
 	# ★ v6.33：击杀走 on_kill（配置 kill=3 / 多杀+2 / 触底反弹+1），
 	#   而非 on_hit(1)——后者只是命中收益，旧实现让击杀魂火配置完全失效。
@@ -1276,7 +1315,9 @@ func _apply_aura_kill_effect(attacker : Unit, aura_id : String):
 	match d.get("effect", ""):
 		"kill_gain_soul_fire":
 			var gain : int = int(params.get("soul_fire_gain", 1))
-			SoulFireManager.add(gain)
+			if gain > 0:
+				SoulFireManager.add(gain)
+				SignalBus.request_hint_override.emit("轮回流转 · +%d 魂火" % gain, 0.8)
 		"kill_heal_percent":
 			var pct : float = float(params.get("heal_percent", 0.15))
 			CombatHeal.apply(attacker, int(attacker.unit_stats.max_hp * pct))
@@ -1560,6 +1601,8 @@ func _apply_damage_with_effects(defender: Unit, damage: int, attacker: Unit, is_
 		SignalBus.request_damage_popup.emit(defender.global_position, 0, false, false, false)
 		var shield_name : String = defender.unit_stats.display_name if defender.unit_stats != null and defender.unit_stats.display_name != "" else "单位"
 		SignalBus.request_hint_override.emit("护甲抵挡 · %s 免疫本次物理受击" % shield_name, 0.9)
+		# ★ v8.x：三件套「壁垒」——护盾被物理攻击消耗时，对攻击者减速并反击
+		_trigger_bastion(defender, attacker)
 		return false
 	if defender.unit_stats.team_id == 0 and defender.get_meta("gm_god", false):
 		damage = 0
@@ -1698,9 +1741,17 @@ func _apply_damage_with_effects(defender: Unit, damage: int, attacker: Unit, is_
 			defeated = false
 
 	# ★ v7.27：吸血流——吸血率按信仰缩放（词条值×信仰÷10）
-	var ls_bonus : float = attacker.get_scaled_affix_value_float("lifesteal")
-	if ls_bonus > 0.0 and damage > 0:
-		CombatHeal.apply(attacker, int(damage * ls_bonus))
+	# ★ v8.x：吸血套只保留「攻击造成伤害→回复自身 HP」这一效果（damage_lifesteal）；
+	#   三件套「血契」= 每次攻击的吸血比例额外 +10%（无条件、无次数限制，不做溢出转盾）。
+	#   ★ v8.x：套装吸血与血契同样按流派主属性（信仰）缩放（属性 10 = 基准）。
+	#   三者合并为一次治疗。
+	var blood_pact_bonus : float = 0.0
+	if is_instance_valid(attacker) and SetBonusManager.has_school_set(attacker, "set_blood_pact"):
+		blood_pact_bonus = SetBonusManager.get_school_set_value(attacker, "set_blood_pact", "lifesteal_bonus", 0.1)
+	var ls_total : float = attacker.get_scaled_affix_value_float("lifesteal") \
+		+ SetBonusManager.get_unit_set_effect_value(attacker, "damage_lifesteal") + blood_pact_bonus
+	if ls_total > 0.0 and damage > 0:
+		CombatHeal.apply(attacker, int(damage * ls_total))
 
 	if not defeated and defender.relic_turn_first_hit_regen > 0.0 and not defender.relic_turn_first_hit_regen_used:
 		CombatHeal.apply(defender, int(damage * defender.relic_turn_first_hit_regen))
@@ -1714,12 +1765,6 @@ func _apply_damage_with_effects(defender: Unit, damage: int, attacker: Unit, is_
 		return false
 
 	if defeated and _try_revive(defender): return false
-
-	if damage > 0 and is_instance_valid(attacker):
-		# v5.1：吸血走统一出口（tier 后的值），命名统一为 damage_lifesteal
-		var pct : float = SetBonusManager.get_unit_set_effect_value(attacker, "damage_lifesteal")
-		if pct > 0.0:
-			CombatHeal.apply(attacker, int(damage * pct))
 
 	return defeated
 
@@ -1923,6 +1968,26 @@ func _get_effective_talent_level(unit: Unit, talent_id: String) -> int:
 	return TalentManager.get_talent_level(unit.unit_stats.unit_name, talent_id)
 
 
+## ★ v8.x：三件套「壁垒」——护盾被物理攻击消耗时，对攻击者施加减速并反击（每回合 1 次）。
+func _trigger_bastion(defender: Unit, attacker: Unit) -> void:
+	if not is_instance_valid(defender) or not is_instance_valid(attacker): return
+	if defender.unit_stats.team_id == attacker.unit_stats.team_id: return
+	if not SetBonusManager.has_school_set(defender, "set_bastion"): return
+	if int(defender.get_meta("bastion_used_turn", -1)) == Globals.current_battle_turn: return
+	defender.set_meta("bastion_used_turn", Globals.current_battle_turn)
+	var cfg : Dictionary = SetBonusManager.get_school_set("set_bastion")
+	var slow_rounds : int = maxi(1, int(cfg.get("slow_rounds", 1)))
+	StatusManager.apply(attacker, StatusManager.SLOW, {"rounds": slow_rounds})
+	var cbase : int = calculate_damage(defender, attacker)
+	# ★ v8.x：反击比例按流派主属性（力量）缩放
+	var cdmg : int = maxi(1, int(float(cbase) * SetBonusManager.get_school_set_value(defender, "set_bastion", "counter_ratio", 0.5)))
+	var dead : bool = attacker.apply_damage(cdmg)
+	SignalBus.request_damage_popup.emit(attacker.global_position, cdmg, false, false, false)
+	SignalBus.request_hint_override.emit("壁垒 · 护盾反震 %d" % cdmg, 0.9)
+	if dead and is_instance_valid(attacker):
+		_on_kill(defender, attacker)
+
+
 func _can_counter_attack(attacker: Unit, defender: Unit) -> bool:
 	if not defender.can_counter(): return false
 	# ★ v6.68：被夹击（四周≥2 名攻击方单位）时无法反击
@@ -1942,9 +2007,8 @@ func _execute_counter(attacker: Unit, defender: Unit) -> void:
 	var counter_damage = calculate_damage(defender, attacker)
 	if defender.relic_counter_damage_bonus > 0.0:
 		counter_damage = int(counter_damage * (1.0 + defender.relic_counter_damage_bonus))
-	var counter_bonus : float = 0.0
-	for slot in defender.armor_slots:
-		if slot: counter_bonus += slot.get_affix_value_float("counter")
+	# ★ v8.x：反击词条按敏捷缩放（词条值×敏捷÷10），与描述一致
+	var counter_bonus : float = defender.get_scaled_affix_value_float("counter")
 	counter_damage = int(counter_damage * (1.0 + counter_bonus))
 	if TalentManager.is_talent_ready(defender, "counter_boost"):
 		var level = _get_effective_talent_level(defender, "counter_boost")
@@ -2079,25 +2143,6 @@ func _face_each_other(attacker: Unit, defender: Unit):
 		defender.set_facing_direction(Vector2(-sign(dir.x), 0))
 
 
-func get_unit_attack_stats(unit: Unit) -> Dictionary:
-	var s = unit.unit_stats
-	if s == null or s.weapon_name == "":
-		return {"attack": 0, "magic_attack": 0, "heal_amount": 0,
-			"attack_range": 0, "min_attack_range": 0, "attack_style": "standard"}
-
-	var stats = {
-		"attack": int(get_current_attack_base(unit)),
-		"attack_range": s.attack_range + unit.bonus_attack_range + get_burst_range_bonus(unit),
-		"min_attack_range": s.min_attack_range,
-		"attack_style": s.attack_style,
-	}
-	if s.magic_attack.get("ignore_defense", false):
-		stats["magic_attack"] = int(get_current_attack_base(unit))
-	if not s.heal_effect.is_empty():
-		stats["heal_amount"] = s.heal_effect.get("base_heal", 0)
-	return stats
-
-
 func _calc_staff_heal(attacker: Unit, defender: Unit) -> int:
 	var s = attacker.unit_stats
 	if s.weapon_name == "":
@@ -2135,12 +2180,13 @@ func get_expected_heal_amount(attacker: Unit, defender: Unit) -> int:
 	if attacker.relic_heal_bonus > 0.0:
 		total_heal = int(total_heal * (1.0 + attacker.relic_heal_bonus))
 
-	var heal_affix_bonus : float = 0.0
-	for slot in attacker.armor_slots:
-		if slot: heal_affix_bonus += slot.get_affix_value_float("heal_boost")
+	# ★ v8.x：治疗量词条按信仰缩放（词条值×信仰÷10），与描述一致
+	var heal_affix_bonus : float = attacker.get_scaled_affix_value_float("heal_boost")
 	# ★ v7.64：圣疗 pass_holy_wound 提供固定治疗强化（原圣伤已改为纯数值被动）
 	if TalentManager.has_passive(attacker, "pass_holy_wound"):
 		heal_affix_bonus += float(TalentManager.get_passive_params(attacker, "pass_holy_wound").get("heal_boost", 0.0))
+	# ★ v8.x：牧师「群体治愈」常驻治疗量 +20%
+	heal_affix_bonus += TalentManager.get_initial_passive_float(attacker, "passive_heal_boost")
 	total_heal = int(total_heal * (1.0 + heal_affix_bonus))
 
 	if TalentManager.is_talent_ready(attacker, "heal_boost"):
@@ -2171,9 +2217,7 @@ func execute_emergency_heal(attacker: Unit, target: Unit) -> bool:
 
 	if attacker.relic_heal_bonus > 0.0:
 		heal_amount = int(heal_amount * (1.0 + attacker.relic_heal_bonus))
-	var heal_affix_bonus : float = 0.0
-	for slot in attacker.armor_slots:
-		if slot: heal_affix_bonus += slot.get_affix_value_float("heal_boost")
+	var heal_affix_bonus : float = attacker.get_scaled_affix_value_float("heal_boost")
 	heal_amount = int(heal_amount * (1.0 + heal_affix_bonus))
 
 	# ★ v7.26：回血表现统一走 CombatHeal（急救出音效）
@@ -2195,9 +2239,6 @@ func get_expected_emergency_heal(attacker: Unit, target: Unit) -> int:
 	var heal_amount : int = maxi(1, int(target.unit_stats.max_hp * heal_pct))
 	if attacker.relic_heal_bonus > 0.0:
 		heal_amount = int(heal_amount * (1.0 + attacker.relic_heal_bonus))
-	var affix_bonus : float = 0.0
-	for slot in attacker.armor_slots:
-		if slot:
-			affix_bonus += slot.get_affix_value_float("heal_boost")
+	var affix_bonus : float = attacker.get_scaled_affix_value_float("heal_boost")
 	heal_amount = int(heal_amount * (1.0 + affix_bonus))
 	return heal_amount

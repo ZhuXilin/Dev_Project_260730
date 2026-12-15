@@ -109,6 +109,13 @@ static func get_buildup(unit: Unit, type: String) -> int:
 	return int(unit.status_buildup.get(type, 0))
 
 
+## 累积条中文名（粗粒度进度提示用）
+const TYPE_LABELS : Dictionary = {
+	TYPE_BURN: "灼烧", TYPE_FROST: "冻寒", TYPE_POISON: "中毒",
+	TYPE_BLEED: "出血", TYPE_STUN: "眩晕", TYPE_DEATH_BLIGHT: "死亡枯萎",
+	TYPE_VULNERABLE: "易伤", TYPE_NO_HEAL: "禁疗", TYPE_SLOW: "减速",
+}
+
 ## 累加累积值；满阈值则触发并清零。
 ##   amount   : 本次累积量（由攻击方词条/属性换算）
 ##   source   : 施加者 Unit
@@ -118,12 +125,22 @@ static func add_buildup(unit: Unit, type: String, amount: int, source: Unit) -> 
 		return false
 	if unit.hit_points <= 0:
 		return false
-	var cur : int = get_buildup(unit, type) + amount
+	var prev : int = get_buildup(unit, type)
+	var cur : int = prev + amount
 	unit.status_buildup[type] = cur
 	# ★ v8.x：标记本回合被同类机制刷新过，回合开始时不消退
 	unit.status_buildup_fresh[type] = true
 	var threshold : int = get_threshold(unit, type)
 	if cur < threshold:
+		# ★ v8.x：粗粒度进度反馈——玩家施加方首次把敌方累积推过一半时给一条提示
+		if unit.unit_stats.team_id != 0 and is_instance_valid(source) \
+				and source.unit_stats.team_id == 0 \
+				and prev * 2 < threshold and cur * 2 >= threshold:
+			var dn : String = unit.unit_stats.display_name
+			if dn == "": dn = unit.unit_stats.unit_name
+			if SignalBus.has_signal("request_hint_override"):
+				SignalBus.request_hint_override.emit(
+					"%s 的%s累积过半" % [dn, str(TYPE_LABELS.get(type, type))], 0.7)
 		return false
 	# 触发：清零累积，结算状态效果
 	unit.status_buildup.erase(type)

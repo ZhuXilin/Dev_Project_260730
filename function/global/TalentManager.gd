@@ -189,6 +189,39 @@ static func get_passive_params(unit, talent_id: String) -> Dictionary:
 	return data.effect_params if data else {}
 
 
+## ★ v8.x：初始魂火技能的「常驻被动」参数（slot0 固定装配即生效，不看魂火就绪/爆发）。
+##   同时兼容 Unit（读 unit_stats.base_soul_skill）与 UnitData（直接读 base_soul_skill），
+##   战场 / 竞技场 / 模拟器 / 装备面板同源。未装备初始技能时返回空字典。
+static func get_initial_skill_params(unit) -> Dictionary:
+	if unit == null:
+		return {}
+	var skill_id : String = ""
+	if unit is UnitData:
+		skill_id = str((unit as UnitData).base_soul_skill)
+	else:
+		var us_v : Variant = unit.get("unit_stats")
+		if us_v is UnitData:
+			skill_id = str((us_v as UnitData).base_soul_skill)
+		else:
+			var bs : Variant = unit.get("base_soul_skill")
+			skill_id = str(bs) if bs != null else ""
+	if skill_id == "":
+		return {}
+	return get_passive_params(unit, skill_id)
+
+
+## 初始技能常驻被动里的数值字段（如 passive_physical_reduction / passive_crit_chance），缺省返回 default_value
+static func get_initial_passive_float(unit, key: String, default_value: float = 0.0) -> float:
+	var p : Dictionary = get_initial_skill_params(unit)
+	return float(p.get(key, default_value))
+
+
+## 初始技能常驻被动的面板文案（effect_params.passive_desc）
+static func get_initial_passive_desc(unit) -> String:
+	var p : Dictionary = get_initial_skill_params(unit)
+	return str(p.get("passive_desc", ""))
+
+
 static func is_talent_ready(unit, talent_id: String) -> bool:
 	var inst = get_talent_instance(unit, talent_id)
 	return inst != null and inst.is_ready and inst.is_active

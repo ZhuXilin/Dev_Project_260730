@@ -55,6 +55,12 @@ var _first_crit_this_hit : bool = false  # 本次攻击是否由首攻必暴击�
 var _player_bleed_stacks : int = 0
 var _enemy_bleed_stacks : int = 0
 
+# ★ v8.x：轻量异常（灼烧/中毒/冻寒）——竞技场 1v1 补齐「目标增伤」与套装口径
+var _player_buildup : Dictionary = {}
+var _enemy_buildup : Dictionary = {}
+var _player_status : Dictionary = {}
+var _enemy_status : Dictionary = {}
+
 var _total_damage_dealt : int = 0
 var _total_damage_taken : int = 0
 var _crit_count : int = 0
@@ -121,6 +127,12 @@ func setup(player_data: UnitData, enemy_data: UnitData, crystal_reward: int = 0,
 	# ★ v7.27：简化魂火初始化
 	_player_soul = 1
 	_enemy_soul = 1
+
+	# ★ v8.x：轻量异常状态清零（每场重新累积）
+	_player_buildup.clear()
+	_enemy_buildup.clear()
+	_player_status.clear()
+	_enemy_status.clear()
 
 	# ★ 对齐正式战场：遗物"首攻必暴击"（TurnController.apply_team_buffs 同源）
 	# 每场竞技场战斗重新结算；精炼 relic_attack 时 2 次，否则 1 次
@@ -265,6 +277,10 @@ func _run_battle():
 
 	var turn = 0
 	while _player_hp > 0 and _enemy_hp > 0 and turn < 50:
+		# ★ v8.x：回合开始——轻量异常 DOT + 套装 turn_regen（守护套每回合回复）
+		_arena_tick_turn_start()
+		if _player_hp <= 0 or _enemy_hp <= 0:
+			break
 		await _do_attack(attacker_first, attacker_second)
 		if _player_hp <= 0 or _enemy_hp <= 0:
 			break
@@ -322,6 +338,37 @@ func _run_battle():
 				MusicManager.play_defeat_music()
 		continue_btn.visible = false
 		return_btn.visible = true
+
+
+## ★ v8.x：回合开始——轻量异常 DOT（灼烧/中毒各 3%，合计封顶 6%）+ 套装 turn_regen（守护套）
+func _arena_tick_turn_start():
+	var log_parts : Array = []
+	for is_p in [true, false]:
+		var data : UnitData = _player if is_p else _enemy
+		var statuses : Dictionary = _player_status if is_p else _enemy_status
+		var hp : int = _player_hp if is_p else _enemy_hp
+		if hp <= 0:
+			continue
+		var max_hp : int = maxi(1, data.max_hp)
+		var dname : String = data.display_name if data.display_name != "" else data.unit_name
+		var dot : int = CombatLite.tick_turn_start(max_hp, statuses)
+		if dot > 0:
+			hp = maxi(0, hp - dot)
+			log_parts.append("%s 异常 -%d" % [dname, dot])
+		var regen_pct : float = CombatLite.set_value(data, "turn_regen")
+		if regen_pct > 0.0 and hp > 0:
+			var regen : int = maxi(1, int(float(max_hp) * regen_pct))
+			hp = mini(hp + regen, max_hp)
+			log_parts.append("%s 回复 +%d" % [dname, regen])
+		if is_p:
+			_player_hp = hp
+			if is_instance_valid(player_hp_bar): player_hp_bar.value = _player_hp
+		else:
+			_enemy_hp = hp
+			if is_instance_valid(enemy_hp_bar): enemy_hp_bar.value = _enemy_hp
+	if not log_parts.is_empty():
+		_refresh_hp_labels()
+		log_label.text = "  ".join(log_parts)
 
 
 func _do_attack(attacker: UnitData, defender: UnitData):
@@ -401,6 +448,7 @@ func _do_attack(attacker: UnitData, defender: UnitData):
 	# 竞技场无魂火系统，故不含 SoulFireManager 暴伤；其余加成与正式战场一致
 	var crit_mult : float = CRIT_DAMAGE_MULT
 	crit_mult += _total_affix(attacker, "crit_damage")
+	crit_mult += CombatLite.set_value(attacker, "crit_damage")   # ★ v8.x：暴击套 crit_damage
 	crit_mult += attacker.static_crit_damage_bonus
 	crit_mult += attacker.buff_crit_damage_bonus
 
@@ -415,6 +463,7 @@ func _do_attack(attacker: UnitData, defender: UnitData):
 		crit_mult = base_mult + (lv_crit - 1) * 0.25 \
 			+ attacker.buff_crit_damage_bonus \
 			+ _total_affix(attacker, "crit_damage") \
+			+ CombatLite.set_value(attacker, "crit_damage") \
 			+ attacker.static_crit_damage_bonus
 		is_crit = true
 		crit_talent_triggered = true
@@ -510,6 +559,16 @@ func _do_attack(attacker: UnitData, defender: UnitData):
 		crit_str = "（暴击！）"
 	log_label.text = "%s 攻击 %s%s，造成 %d 伤害" % [atk_name, def_name, crit_str, damage]
 
+	# ★ v8.x：命中后累积轻量异常（满 100 触发灼烧/中毒/冻寒 3 回合）——供后续目标增伤判定
+	var triggered : Array = CombatLite.apply_on_hit(attacker,
+		_player_buildup if is_player_attacker else _enemy_buildup,
+		_enemy_status if is_player_attacker else _player_status)
+	if not triggered.is_empty():
+		var tnames : Array = []
+		for t in triggered:
+			tnames.append(str(CombatLite.STATUS_LABEL.get(t, t)))
+		log_label.text += "  [%s 3回合]" % "/".join(tnames)
+
 	# ---- 吸血（v5.10 对齐正式战场：天赋 + buff 走 CD，词条独立每次生效）----
 	var ls_pct : float = 0.0
 	if _is_talent_ready(attacker, "lifesteal"):
@@ -519,6 +578,8 @@ func _do_attack(attacker: UnitData, defender: UnitData):
 		_reset_talent(attacker, "lifesteal")
 	# 词条吸血不依赖天赋 CD，对齐 CombatManager._apply_damage_with_effects
 	ls_pct += _total_affix(attacker, "lifesteal")
+	# ★ v8.x：吸血套 damage_lifesteal + 三件套「血契」（每次攻击吸血比例额外 +10%）
+	ls_pct += CombatLite.set_value(attacker, "damage_lifesteal") + CombatLite.blood_pact_bonus(attacker)
 	if ls_pct > 0.0:
 		var heal = int(damage * ls_pct)
 		if is_player_attacker:
@@ -536,20 +597,8 @@ func _do_attack(attacker: UnitData, defender: UnitData):
 				enemy_hp_bar.value = _enemy_hp
 				log_label.text += "  [吸血 +%d]" % actual
 
-	# ---- 火焰伤害词条（v5.10 对齐正式战场被动 flame_damage）----
-	var flame_bonus : int = 0
-	for slot in attacker.armor_slots:
-		if slot: flame_bonus += slot.get_affix_value("flame_damage")
-	if flame_bonus > 0:
-		if is_player_attacker:
-			_enemy_hp = maxi(0, _enemy_hp - flame_bonus)
-			enemy_hp_bar.value = _enemy_hp
-			_total_damage_dealt += flame_bonus
-		else:
-			_player_hp = maxi(0, _player_hp - flame_bonus)
-			player_hp_bar.value = _player_hp
-			_total_damage_taken += flame_bonus
-		log_label.text += "  [灼烧 +%d]" % flame_bonus
+	# ★ v8.x：焚身已改为「对灼烧目标伤害 +%」（burn_target_damage），不再追加固定火焰伤害；
+	#   竞技场 1v1 无异常状态系统，故此处不再有附加伤害段。
 
 	# ★ v7.27：旧「烈焰按伤害追加灼烧」觉醒机制已删除
 
@@ -699,12 +748,13 @@ func _calc_damage(attacker: UnitData, defender: UnitData) -> int:
 	# ★ v7.80：品质倍率已并入 modifier，这里直接用 compute_attack()；
 	#   attack 快照也是「属性 × modifier」派生值，不能再按 modifier 二次加成。
 	var total_attack : float = attacker.compute_attack()
-	for slot in attacker.armor_slots:
-		if slot: total_attack += float(slot.get_affix_value("attack_flat"))
 	total_attack += attacker.buff_attack_flat
 	if is_magic:
 		total_attack += attacker.buff_magic_attack_flat
-	total_attack *= (1.0 + attacker.buff_attack_percent)
+	# ★ v8.x：词条不再加基础攻击点数，改为攻击百分比（锋锐 attack_percent）；套装 attack_percent 同乘区
+	total_attack *= (1.0 + attacker.buff_attack_percent
+		+ BuildManager.get_scaled_affix_total(attacker, "attack_percent") / 100.0
+		+ CombatLite.set_value(attacker, "attack_percent"))
 	# ★ v7.27：旧「献祭本回合攻击加成」已删除
 	# ★ v5.10 对齐正式战场：遗物力量缩放伤害
 	if attacker.relic_strength_scale_damage > 0.0:
@@ -715,23 +765,30 @@ func _calc_damage(attacker: UnitData, defender: UnitData) -> int:
 	# ★ v6.91：改取 CombatManager 唯一减伤入口，不再自拼一套。
 	#   竞技场无格子/魂火/守护自身减伤系统，这三项关掉；其余（防具/词条/buff/遗物低血/破甲）同口径。
 	var total_reduction : float = CombatManager.calculate_reduction(
-		defender, is_magic, -1, {"soulfire": false, "terrain": false, "guard_self": false})["total"]
+		defender, is_magic, -1, {
+			"soulfire": false, "terrain": false, "guard_self": false,
+			# ★ v8.x：套装 defense_flat（冰冻/守护套防御点数）折算减伤传入
+			"extra_reduction": CombatLite.set_value(defender, "defense_flat") * 0.01,
+		})["total"]
 
-	# ---- 3. 穿透 ----
-	# 穿透只来自装备词条；单位固有/升级静态穿透已移除。
-	var affix_pen : float = 0.0
-	for slot in attacker.armor_slots:
-		if slot:
-			affix_pen += slot.get_affix_value_float("magic_penetration" if is_magic else "physical_penetration")
-	var total_pen : float = affix_pen
+	# ---- 3. 真实伤害（★ v8.x：替代旧「穿透」）----
+	# 攻击额外造成「攻击力 × 真实伤害比例」的无视减伤伤害；与正式战场同口径。
+	var total_true : float = _total_affix(attacker, "magic_true_damage" if is_magic else "physical_true_damage")
+	# ★ v8.x：初始魂火技能常驻真实伤害（斧手「震地」20%、法师「陨石球」15%），与正式战场同源
+	total_true += TalentManager.get_initial_passive_float(
+		attacker, "passive_magic_true_damage" if is_magic else "passive_physical_true_damage")
 
 	# ---- 4. 伤害结算 ----
-	# ★ v5.11 对齐正式战场：无视防御的攻击（magic_attack.ignore_defense）跳过减伤与穿透，
-	# effective_reduction 直接置 0（对齐 CombatManager 第 214-219 行）
+	# ★ v5.11 对齐正式战场：无视防御的攻击（magic_attack.ignore_defense）跳过减伤与真伤，
+	# effective_reduction 与真伤比例直接置 0（对齐 CombatManager.calculate_damage）
 	var ignore_def : bool = attacker.magic_attack.get("ignore_defense", false)
-	var effective_reduction : float = 0.0 if ignore_def else clampf(total_reduction - total_pen, 0.0, 1.0)
-	var damage_raw : float = total_attack * (1.0 - effective_reduction)
-	var floor_raw : float = total_attack * MIN_DAMAGE_FLOOR
+	var effective_reduction : float = 0.0 if ignore_def else clampf(total_reduction, 0.0, 1.0)
+	var true_ratio : float = 0.0 if ignore_def else clampf(total_true, 0.0, 1.0)
+	# ★ v8.x：目标增伤——对灼烧/中毒/冻寒目标 +%（焚身/蚀骨/冰封词条 + 灼烧套 burn_target_damage）
+	var defender_status : Dictionary = _enemy_status if defender == _enemy else _player_status
+	var target_bonus : float = CombatLite.target_bonus(attacker, defender_status)
+	var damage_raw : float = total_attack * (1.0 - effective_reduction + true_ratio) * (1.0 + target_bonus)
+	var floor_raw : float = total_attack * MIN_DAMAGE_FLOOR * (1.0 + target_bonus)
 	var damage : int = max(1, int(max(damage_raw, floor_raw)))
 
 	return max(1, damage)
@@ -751,6 +808,8 @@ func _roll_crit(attacker: UnitData) -> bool:
 	var chance : float = _total_affix(attacker, "crit_chance")
 	if TalentManager.has_passive(attacker, "pass_execute"):
 		chance += float(TalentManager.get_passive_params(attacker, "pass_execute").get("crit_chance", 0.25))
+	# ★ v8.x：初始魂火技能常驻暴击率（剑士「剑心」+15%、弓手「鹰眼」+20%）
+	chance += TalentManager.get_initial_passive_float(attacker, "passive_crit_chance")
 	return randf() < chance
 
 

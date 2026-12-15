@@ -336,8 +336,8 @@ func _rebuild_equip_list() -> void:
 		return
 	for c in _equip_list.get_children():
 		c.queue_free()
-	# 注意：ItemManager.get_armors() 有类型声明 bug（Array[ItemData] 返回 Array），
-	# 这里改用 get_all_item_ids + get_item_data 绕过，避免 SCRIPT ERROR 导致装备列表空。
+	# ★ v8.x：ItemManager.get_armors() 的返回类型 bug 已修（get_items_by_type 内部改为 Array[ItemData]），
+	# 这里的 get_all_item_ids + get_item_data 写法继续保留（不依赖解锁表，行为等价）。
 	var armors: Array = []
 	for iid in ItemManager.get_all_item_ids():
 		var d: ItemData = ItemManager.get_item_data(iid)

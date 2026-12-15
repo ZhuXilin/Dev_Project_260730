@@ -5,6 +5,9 @@ class_name ItemInstance
 @export var count: int = 1
 @export var upgrade_level: int = 0
 @export var affixes: Array = []
+## ★ v8.x：实例品质（common/rare/epic/legendary）——roll 时由品质曲线决定，与模板 data.quality 解耦。
+##   空串表示旧存档/旧路径未写入，回退到 ItemData.quality。品质决定词条档与机制 Lv 上限。
+@export var quality: String = ""
 
 # ============================================================
 #  ★ 新增：本实例的具体方向（Direction.Value 枚举值）
@@ -12,6 +15,14 @@ class_name ItemInstance
 #  重 roll 时改这个字段，不动 ItemData
 # ============================================================
 @export var direction: int = 0
+
+
+## 取本实例的实际品质：实例自带优先，缺省回退模板品质。
+func get_quality() -> String:
+	if quality != "":
+		return quality
+	var d : ItemData = ItemManager.get_item_data(item_id)
+	return d.quality if d != null and d.quality != "" else "common"
 
 
 func has_affix(affix_type: String) -> bool:
@@ -69,6 +80,7 @@ func duplicate_instance() -> ItemInstance:
 	inst.upgrade_level = upgrade_level
 	inst.affixes = affixes.duplicate(true)
 	inst.direction = direction
+	inst.quality = quality
 	return inst
 
 

@@ -3,7 +3,7 @@
     "name": "蒸汽爆裂",
     "trigger": "burn_applied",
     "handler": "steam_burst",
-    "requires_affix": "burn_apply",
+    "requires_affix": "abnormal_burn_apply",
     "target_stack": "冻寒",
     "enabled": true,
     "description": "灼烧施加命中带冻寒的敌人：冻寒汽化，十字范围溅射伤害"
@@ -12,7 +12,7 @@
     "name": "剧毒增殖",
     "trigger": "burn_applied",
     "handler": "poison_proliferation",
-    "requires_affix": "poison_apply",
+    "requires_affix": "abnormal_poison_apply",
     "target_stack": "中毒",
     "enabled": true,
     "description": "灼烧施加命中带中毒的敌人：中毒层复制到相邻敌人"

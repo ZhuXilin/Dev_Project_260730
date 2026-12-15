@@ -37,7 +37,8 @@ static func on_burn_applied(attacker: Unit, defender: Unit) -> void:
 	if not _valid_pair(attacker, defender):
 		return
 	# 带词条即触发：有灼烧施加聚合值 + 目标有冻寒
-	var burn_power : float = attacker.get_scaled_affix_value("burn_apply")
+	# ★ v8.x：词条 type 口径为 abnormal_burn_apply（旧写 burn_apply 恒为 0，反应永不触发）
+	var burn_power : float = attacker.get_scaled_affix_value("abnormal_burn_apply")
 	if burn_power <= 0.0:
 		return
 	if AbnormalManager.get_turns(defender, AbnormalManager.TYPE_FROST) <= 0:
@@ -72,7 +73,8 @@ static func on_burn_applied(attacker: Unit, defender: Unit) -> void:
 static func on_burn_applied_poison(attacker: Unit, defender: Unit) -> void:
 	if not _valid_pair(attacker, defender):
 		return
-	var poison_power : float = attacker.get_scaled_affix_value("poison_apply")
+	# ★ v8.x：词条 type 口径为 abnormal_poison_apply（旧写 poison_apply 恒为 0，反应永不触发）
+	var poison_power : float = attacker.get_scaled_affix_value("abnormal_poison_apply")
 	if poison_power <= 0.0:
 		return
 	if AbnormalManager.get_turns(defender, AbnormalManager.TYPE_POISON) <= 0:
@@ -129,23 +131,6 @@ static func on_crit_hit(attacker: Unit, defender: Unit) -> void:
 	AbnormalManager.clear_type(defender, t)
 	StatusManager.apply(defender, StatusManager.STUN, {"rounds": 1, "show_hint": true})
 	_hint("%s！暴击震碎 %s，%s 眩晕 1 回合" % [REACTION_EXECUTE, t, defender.unit_stats.display_name])
-
-
-## ============ R6 余烬霜燃（焚天战铠传说特质）============
-## 触发：引爆灼烧结算时，目标仍带冻寒，且攻击者装备焚天战铠。
-## 机制：高温引爆寒霜 → 追加一次火焰伤害；不消耗冻寒，不引发反应链。
-## 强度：固定满层系数，不随冻寒剩余回合递减。
-static func on_burn_detonate_frost(attacker: Unit, defender: Unit, bonus_percent: float = 0.8) -> void:
-	if not _valid_pair(attacker, defender):
-		return
-	if AbnormalManager.get_turns(defender, AbnormalManager.TYPE_FROST) <= 0:
-		return
-	var atk : float = CombatManager.get_current_attack_base(attacker)
-	var extra : int = maxi(1, int(atk * float(AbnormalManager.FULL_SCALE) * maxf(bonus_percent, 0.1)))
-	SignalBus.request_damage_popup.emit(defender.global_position, extra, false, false, false)
-	if defender.apply_damage(extra):
-		CombatManager._on_kill(attacker, defender)
-	_hint("余烬霜燃！%s 的冻寒助燃，追加 %d 火焰伤害" % [defender.unit_stats.display_name, extra])
 
 
 ## ============ 工具 ============

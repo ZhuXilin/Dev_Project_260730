@@ -196,6 +196,13 @@ func apply_team_buffs() -> void:
 			unit.buff_magic_reduction += float(def_bonus) * 0.01
 		unit.buff_magic_attack_flat += int(relic_stats.get("magic_attack", 0))
 
+		# ★ v8.x：防具 attrs 里的 max_hp（含正负）此前只进面板、不进战斗血量；
+		#   现在开战前统一并入 max_hp，并记入 battle_temp_hp_bonus 便于战后回滚。
+		var armor_hp : int = int(s.get_armor_modifier_bonus().get("max_hp", 0))
+		if armor_hp != 0:
+			s.max_hp = maxi(1, s.max_hp + armor_hp)
+			unit.battle_temp_hp_bonus += armor_hp
+
 		var hp_delta = s.max_hp - old_max
 		if hp_delta > 0: unit.hit_points += hp_delta
 		if unit.hit_points > s.max_hp: unit.hit_points = s.max_hp
@@ -212,6 +219,15 @@ func apply_team_buffs() -> void:
 		# ★ v6.70 方案A 钩子遗物：只在已有流派钩子上挂异常，不新增按钮。
 		unit.relic_cycle_kill_burn = int(relic_effects.get("cycle_kill_burn", 0))
 		unit.relic_counter_frost = int(relic_effects.get("counter_frost", 0))
+		# ★ v8.x：光环并入遗物池（relic_data.json 的 aura_* 条目自带 effects），
+		#   与普通遗物走同一条 get_global_relic_effects() → 单位字段/buff 链路。
+		#   常驻型光环：焚身(attack_percent) / 灰烬之拥(damage_reduction + counter_damage_bonus 已在上方)
+		#              / 铁壁(physical_reduction + magic_reduction) / 血脉燃烧(kill_heal_percent)
+		unit.buff_attack_percent += float(relic_effects.get("attack_percent", 0.0))
+		unit.buff_damage_reduction += float(relic_effects.get("damage_reduction", 0.0))
+		unit.buff_physical_reduction += float(relic_effects.get("physical_reduction", 0.0))
+		unit.buff_magic_reduction += float(relic_effects.get("magic_reduction", 0.0))
+		unit.relic_kill_heal_percent = float(relic_effects.get("kill_heal_percent", 0.0))
 
 		if unit.relic_first_attack_crit_available:
 			unit.relic_first_attack_crit_remaining = 2 if GameState.is_relic_equipped_and_refined("relic_attack") else 1
@@ -232,12 +248,13 @@ func apply_team_buffs() -> void:
 	_apply_aura_buffs()
 	_apply_affix_buffs()
 	_apply_set_bonuses()
-	_apply_cross_bonuses()
+	# ★ v8.x：build 无队伍级效果，原 _apply_cross_bonuses 已移除
 	# ★ v7.66：融合战斗开始效果已移除
 	_apply_core_trait_auras()
 
-	# ★ v5.0：防具连通组（最后应用，因为需要所有基础值已就位）
-	_apply_connected_group_buffs()
+	# ★ v8.x：防具连通组不再提供任何战斗数值（Build 无队伍级效果）；
+	#   原 _apply_connected_group_buffs（攻击/防御/HP%/开局护盾/魂火）已移除。
+	#   ConnectedGroupCalculator 仅保留给装备界面做连通高亮装饰。
 
 
 func _sync_auras_to_units() -> void:
@@ -272,30 +289,21 @@ func _apply_aura_passive(unit : Unit, aura_id : String) -> void:
 
 
 func _apply_affix_buffs() -> void:
+	# ★ v8.x：词条不再提供基础数值（攻击/HP/防御/移动），只保留机制与百分比/减伤类。
+	#   护盾（start_shield）：开局真给一层物理护盾（StatusManager.SHELL），并附带少量物魔减伤。
 	for unit in UnitManager.unit_list:
 		if unit.unit_stats.team_id != 0: continue
-		# ★ v7.28：统一走缩放词条聚合（守护护盾随力量 / 余温 HP 随信仰 / 疾行保持原值）
-		var hp_bonus : int = int(BuildManager.get_scaled_affix_total(unit, "hp_flat"))
-		var move_bonus : int = int(BuildManager.get_scaled_affix_total(unit, "move_flat"))
 		var shield : int = int(BuildManager.get_scaled_affix_total(unit, "start_shield"))
-		if hp_bonus > 0:
-			unit.unit_stats.max_hp += hp_bonus
-			unit.battle_temp_hp_bonus += hp_bonus
-			unit.hit_points += hp_bonus
-			unit.update_hp_label()
-		if move_bonus > 0:
-			unit.unit_stats.move_range += move_bonus
-			unit.battle_temp_move_bonus += move_bonus
-			unit.remaining_move += move_bonus
 		if shield > 0:
+			StatusManager.apply(unit, StatusManager.SHELL, {"show_hint": true})
 			unit.buff_physical_reduction += float(shield) * 0.01
 			unit.buff_magic_reduction += float(shield) * 0.01
 
 
 func _apply_set_bonuses() -> void:
 	# v5.1：套装效果统一从 SetBonusManager 出口读取，tier 判定已在该处完成。
-	# 这里只落地「即时 buff 型」效果；turn_regen / damage_lifesteal / soul_fire_max
-	# 分别由 TurnManager / CombatManager / SoulFireManager 各自读取。
+	# 这里只落地「即时 buff 型」效果；turn_regen / damage_lifesteal / 灼烧/中毒强化
+	# 分别由 TurnManager / CombatManager / AbnormalManager 各自读取（全部单位级）。
 	for unit in UnitManager.unit_list:
 		if unit.unit_stats.team_id != 0: continue
 		for e in SetBonusManager.get_unit_set_effects(unit):
@@ -313,29 +321,6 @@ func _apply_set_bonuses() -> void:
 					unit.unit_stats.move_range += int(value)
 					unit.battle_temp_move_bonus += int(value)
 					unit.remaining_move += int(value)
-				"hp_flat":
-					unit.unit_stats.max_hp += int(value)
-					unit.battle_temp_hp_bonus += int(value)
-					unit.hit_points += int(value)
-					unit.update_hp_label()
-
-
-func _apply_cross_bonuses():
-	var active : Array = SetBonusManager.get_active_cross_bonuses()
-	if active.is_empty(): return
-	for entry in active:
-		var b : Dictionary = entry["data"]
-		var effect : String = b.get("effect", "")
-		var value : Variant = b.get("value", 0)
-		for unit in UnitManager.unit_list:
-			if unit.unit_stats.team_id != 0: continue
-			match effect:
-				"attack_percent": unit.buff_attack_percent += float(value)
-				"hp_flat":
-					unit.unit_stats.max_hp += int(value)
-					unit.battle_temp_hp_bonus += int(value)
-					unit.hit_points += int(value)
-					unit.update_hp_label()
 
 
 ## ★ v8.x：核心特性范围光环（壁垒/龙威）改由 CombatManager 按当前站位实时计算，
@@ -420,78 +405,6 @@ func _refresh_aura_range_highlights() -> void:
 			specs.append({"origin": unit.grid_cell, "dirs": dirs,
 				"color": UnitStatusIcons.get_attr_range_color("attr_attack"), "id": "dragon_might_%d" % unit.get_instance_id()})
 	_bf.highlight_manager.show_aura_ranges(specs)
-
-
-# ============================================================
-#  ★ v5.0：防具连通组 buff
-# ============================================================
-## 说明：
-##   - 按 GameState.party 的顺序构造 slots（保持玩家在 EquipmentConfig 里定的"插槽顺序"）
-##   - 死掉/未出场的单位占位空槽（保持行对齐，跨单位连通自然断开）
-##   - 战场单位的 armor_slots 用实时数据（事件可能改变装备）
-##   - 连通 buff 独立轨：只加攻击% / 防御% / HP%，不与遗物/精炼/套装叠乘
-func _apply_connected_group_buffs():
-	if GameState.party.is_empty(): return
-
-	# 1. 构造 slots：按 party 顺序，死掉的占空
-	var slots : Array = []
-	for i in range(GameState.party.size()):
-		var pu : UnitData = GameState.party[i]
-		var battle_unit : Unit = null
-		for u in UnitManager.unit_list:
-			if not is_instance_valid(u): continue
-			if u.unit_stats.team_id != 0: continue
-			if u.unit_stats.unit_name == pu.unit_name \
-					and u.unit_stats.display_name == pu.display_name:
-				battle_unit = u
-				break
-
-		if battle_unit == null or battle_unit.hit_points <= 0:
-			var empty_slots : Array = []
-			for j in range(pu.max_armor_slots):
-				empty_slots.append(null)
-			slots.append(empty_slots)
-		else:
-			slots.append(battle_unit.armor_slots)
-
-	# 2. 计算连通组
-	var groups : Array = ConnectedGroupCalculator.compute_groups(slots)
-	if groups.is_empty(): return
-
-	var bonus : Dictionary = ConnectedGroupCalculator.evaluate_groups(groups)
-
-	# v5.1：功能奖励——超级网开局 +1 魂火（全队一次，不是每单位）
-	var sf_bonus : int = int(bonus.get("start_soul_fire", 0))
-	if sf_bonus > 0:
-		SoulFireManager.add(sf_bonus)
-	var shield_bonus : int = int(bonus.get("start_shield", 0))
-
-	# 3. 应用到所有活着的我方单位
-	for u in UnitManager.unit_list:
-		if not is_instance_valid(u): continue
-		if u.unit_stats.team_id != 0: continue
-		if u.hit_points <= 0: continue
-
-		u.buff_attack_percent += bonus["attack_pct"]
-		u.buff_physical_reduction += bonus["defense_pct"]
-		u.buff_magic_reduction += bonus["defense_pct"]
-
-		var hp_bonus : int = int(u.unit_stats.max_hp * bonus["hp_pct"])
-		if hp_bonus > 0:
-			u.unit_stats.max_hp += hp_bonus
-			u.battle_temp_hp_bonus += hp_bonus
-			u.hit_points = mini(u.hit_points + hp_bonus, u.unit_stats.max_hp)
-			u.update_hp_label()
-
-		# v5.1：连通组功能奖励——连成组则开局 +N 护盾（走减伤率通道，与 start_shield 词条同源）
-		if shield_bonus > 0:
-			u.buff_physical_reduction += float(shield_bonus) * 0.01
-			u.buff_magic_reduction += float(shield_bonus) * 0.01
-
-	print("[连通组] 组数=%d，跨三=%d，攻击+%.1f%% 防御+%.1f%% HP+%.1f%%，护盾+%d 魂火+%d" % [
-		bonus["total_groups"], bonus["cross_3_groups"],
-		bonus["attack_pct"] * 100, bonus["defense_pct"] * 100, bonus["hp_pct"] * 100,
-		shield_bonus, sf_bonus])
 
 
 # ============================================================

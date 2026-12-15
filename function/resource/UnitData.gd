@@ -481,6 +481,7 @@ static func _item_instance_to_dict(inst: ItemInstance) -> Dictionary:
 		"item_id": inst.item_id,
 		"count": inst.count,
 		"upgrade_level": inst.upgrade_level,
+		"quality": inst.quality,
 		"affixes": inst.affixes.duplicate(true),
 		"direction": inst.direction,
 	}
@@ -494,12 +495,17 @@ static func _dict_to_item_instance(d: Dictionary) -> ItemInstance:
 	inst.item_id = item_id
 	inst.count = d.get("count", 1)
 	inst.upgrade_level = d.get("upgrade_level", 0)
+	inst.quality = str(d.get("quality", ""))
 	var af : Variant = d.get("affixes", [])
 	if af is Array:
 		inst.affixes.clear()
 		for a in af:
 			if a is Dictionary:
-				inst.affixes.append({"id": a.get("id", ""), "value": int(a.get("value", 0))})
+				# ★ v8.x：保留词条品质档（epic+/legendary 额外效果依赖它，旧实现会丢）
+				var entry : Dictionary = {"id": a.get("id", ""), "value": int(a.get("value", 0))}
+				if a.has("quality"):
+					entry["quality"] = str(a.get("quality", ""))
+				inst.affixes.append(entry)
 	inst.direction = int(d.get("direction", 0))
 	return inst
 

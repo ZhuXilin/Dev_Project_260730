@@ -50,11 +50,39 @@ func get_affix_count_for_quality(quality: String) -> int:
 	return int(QUALITY_AFFIX_COUNT.get(quality, 0))
 
 
-func format_description(affix_id: String, value: int) -> String:
+## ★ v8.x：词条描述。
+##   unit 为空 → 静态描述（数值为档位原值，文案自带「（随X放大）」提示依赖属性）；
+##   unit 非空 → 按该单位有效属性把 {v} 换算成实际生效值，并写出依赖关系：
+##     · 带 {v} 的词条： 「吸血 +7.5%（信仰 5：15×5÷10）」
+##     · 无 {v} 的施加/消费词条：「攻击施加灼烧（智力 12：×1.2 → 54）」
+##   这样玩家在防具面板上能直接看到哪条词条吃哪个属性、当前实际生效多少。
+func format_description(affix_id: String, value: int, unit = null) -> String:
 	var d : Dictionary = get_affix(affix_id)
 	if d.is_empty():
 		return affix_id
-	return str(d.get("description", "")).replace("{v}", str(value))
+	var desc : String = str(d.get("description", ""))
+	if unit == null or not bool(d.get("scale_by_attr", false)):
+		return desc.replace("{v}", str(value))
+	var attr : String = str(d.get("attr", ""))
+	var ud : UnitData = BuildManager._unit_data_of(unit)
+	if attr == "" or ud == null:
+		return desc.replace("{v}", str(value))
+	var attr_val : int = ud.get_effective_attr(attr)
+	var attr_cn : String = str(UIConst.ATTR_LABELS.get(attr, attr))
+	var scaled : float = float(value) * float(attr_val) / 10.0
+	var eff_txt : String = _fmt_scaled(scaled)
+	# 去掉静态文案里的「（随X放大）」，换成实际的属性值与换算
+	desc = desc.replace("（随%s放大）" % attr_cn, "")
+	if desc.contains("{v}"):
+		desc = desc.replace("{v}", eff_txt)
+		return "%s（%s %d：%d×%d÷10）" % [desc, attr_cn, attr_val, value, attr_val]
+	return "%s（%s %d：×%.1f → %s）" % [desc, attr_cn, attr_val, float(attr_val) / 10.0, eff_txt]
+
+
+func _fmt_scaled(v: float) -> String:
+	if is_equal_approx(v, round(v)):
+		return str(int(round(v)))
+	return "%.1f" % v
 
 
 ## v5.1：两阶段抽取——先「标签专属池」，再用「通用池」补满。
@@ -62,7 +90,9 @@ func format_description(affix_id: String, value: int) -> String:
 ## 同时低品质/冷门标签不会因为专属池不足而开天窗。
 ## ★ v6.54：allowed_schools 非空时，只允许这些流派的词条（专精防具锁定池）；
 ##   否则回退用 item_tags 匹配。空 tag 词条仍作通用池补位。
-func roll_affixes(quality: String, item_tags: Array, allowed_schools: Array = []) -> Array:
+## ★ v8.x：exclude_ids——单位已拥有的同 id 词条排除出池（避免同流派多件重复浪费）；
+##   排除后池为空则退回原池，保证不会开天窗。
+func roll_affixes(quality: String, item_tags: Array, allowed_schools: Array = [], exclude_ids: Array = []) -> Array:
 	var count : int = get_affix_count_for_quality(quality)
 	if count <= 0:
 		return []
@@ -93,6 +123,24 @@ func roll_affixes(quality: String, item_tags: Array, allowed_schools: Array = []
 
 	tagged_pool.shuffle()
 	universal_pool.shuffle()
+
+	# ★ v8.x：排除单位已拥有的同 id 词条（池被排空时保留原池，避免开天窗）
+	if not exclude_ids.is_empty():
+		var blocked : Dictionary = {}
+		for e in exclude_ids:
+			blocked[str(e)] = true
+		var ft : Array = []
+		for aid in tagged_pool:
+			if not blocked.has(aid):
+				ft.append(aid)
+		var fu : Array = []
+		for aid in universal_pool:
+			if not blocked.has(aid):
+				fu.append(aid)
+		if not ft.is_empty():
+			tagged_pool = ft
+		if not fu.is_empty():
+			universal_pool = fu
 
 	# ★ v7.68：每件防具只抽 1 条词条；有标签防具优先吃本流派词条池，
 	#   空标签词条（tags=[]）作为通用池补位。

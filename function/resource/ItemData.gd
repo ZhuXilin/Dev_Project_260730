@@ -23,9 +23,6 @@ class_name ItemData
 @export var min_attack_range: int = 1
 @export var modifier: Dictionary = {}
 
-@export var physical_penetration: float = 0.0
-@export var magic_penetration: float = 0.0
-
 @export var armor_type: String = "medium"
 ## ★ v7.69：防具基础防御（整数点，1 点 = 1% 减伤，不乘品质倍率；品质只决定词条档）。
 @export var physical_defense: int = 0

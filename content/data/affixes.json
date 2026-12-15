@@ -19,22 +19,23 @@
     "type": "anti_crit"
   },
   "affix_attack_flat": {
-    "description": "攻击 +{v}（固定点数）",
+    "attr": "strength",
+    "description": "攻击 +{v}%（随力量放大）",
     "id": "affix_attack_flat",
     "min_quality": "common",
     "name": "锋锐",
     "quality_values": {
-      "common": 1,
-      "epic": 3,
-      "legendary": 4,
-      "rare": 2
+      "common": 5,
+      "epic": 9,
+      "legendary": 11,
+      "rare": 7
     },
-    "scale_by_attr": false,
+    "scale_by_attr": true,
     "school": "暴击",
     "tags": [
       "暴击"
     ],
-    "type": "attack_flat"
+    "type": "attack_percent"
   },
   "affix_bleed_apply": {
     "attr": "faith",
@@ -162,7 +163,7 @@
   },
   "affix_crit_chance": {
     "attr": "strength",
-    "description": "暴击率 +{v}%（力/敏取高）",
+    "description": "暴击率 +{v}%（随力量放大）",
     "id": "affix_crit_chance",
     "min_quality": "common",
     "name": "锐眼",
@@ -200,41 +201,41 @@
   },
   "affix_defense_flat": {
     "attr": "strength",
-    "description": "防御 +{v}（随力量放大）",
+    "description": "受到伤害 -{v}%（随力量放大）",
     "id": "affix_defense_flat",
     "min_quality": "common",
     "name": "铁壁",
     "quality_values": {
-      "common": 2,
-      "epic": 4,
-      "legendary": 5,
-      "rare": 3
+      "common": 4,
+      "epic": 8,
+      "legendary": 10,
+      "rare": 6
     },
     "scale_by_attr": true,
     "school": "守护",
     "tags": [
       "守护"
     ],
-    "type": "defense_flat"
+    "type": "damage_reduction"
   },
   "affix_flame_damage": {
     "attr": "intelligence",
-    "description": "额外火焰伤害 +{v}（随智力放大）",
+    "description": "对灼烧目标伤害 +{v}%（随智力放大）",
     "id": "affix_flame_damage",
     "min_quality": "common",
     "name": "焚身",
     "quality_values": {
-      "common": 2,
-      "epic": 4,
-      "legendary": 5,
-      "rare": 3
+      "common": 5,
+      "epic": 12,
+      "legendary": 15,
+      "rare": 8
     },
     "scale_by_attr": true,
     "school": "灼烧",
     "tags": [
       "灼烧"
     ],
-    "type": "flame_damage"
+    "type": "burn_target_damage"
   },
   "affix_frost_apply": {
     "abnormal": {
@@ -343,41 +344,41 @@
   },
   "affix_hp_flat": {
     "attr": "faith",
-    "description": "最大 HP +{v}（随信仰放大）",
+    "description": "击杀后回复 {v}% 最大 HP（随信仰放大）",
     "id": "affix_hp_flat",
     "min_quality": "common",
     "name": "余温",
     "quality_values": {
-      "common": 3,
-      "epic": 6,
-      "legendary": 8,
-      "rare": 5
+      "common": 6,
+      "epic": 10,
+      "legendary": 13,
+      "rare": 8
     },
     "scale_by_attr": true,
     "school": "吸血",
     "tags": [
       "吸血"
     ],
-    "type": "hp_flat"
+    "type": "kill_heal_percent"
   },
   "affix_lifesteal": {
     "attr": "faith",
-    "description": "吸血 +{v}%（随信仰放大）",
+    "description": "对中毒目标伤害 +{v}%（随信仰放大）",
     "id": "affix_lifesteal",
     "min_quality": "common",
     "name": "蚀骨",
     "quality_values": {
       "common": 5,
-      "epic": 15,
-      "legendary": 20,
-      "rare": 10
+      "epic": 12,
+      "legendary": 15,
+      "rare": 8
     },
     "scale_by_attr": true,
     "school": "中毒",
     "tags": [
       "中毒"
     ],
-    "type": "lifesteal"
+    "type": "poison_target_damage"
   },
   "affix_no_heal_apply": {
     "attr": "faith",
@@ -392,13 +393,15 @@
       "rare": 35
     },
     "scale_by_attr": true,
-    "school": "通用",
-    "tags": [],
+    "school": "中毒",
+    "tags": [
+      "中毒"
+    ],
     "type": "no_heal_apply"
   },
   "affix_pierce_magic": {
     "attr": "intelligence",
-    "description": "魔法穿透 +{v}%（随智力放大）",
+    "description": "魔法真实伤害 +{v}%（随智力放大）",
     "id": "affix_pierce_magic",
     "min_quality": "common",
     "name": "咒破",
@@ -413,11 +416,11 @@
     "tags": [
       "冰冻"
     ],
-    "type": "magic_penetration"
+    "type": "magic_true_damage"
   },
   "affix_pierce_physical": {
     "attr": "strength",
-    "description": "物理穿透 +{v}%（随力量放大）",
+    "description": "物理真实伤害 +{v}%（随力量放大）",
     "id": "affix_pierce_physical",
     "min_quality": "common",
     "name": "破甲",
@@ -432,7 +435,7 @@
     "tags": [
       "暴击"
     ],
-    "type": "physical_penetration"
+    "type": "physical_true_damage"
   },
   "affix_poison_apply": {
     "abnormal": {
@@ -522,7 +525,7 @@
   },
   "affix_start_shield": {
     "attr": "strength",
-    "description": "开局获得 {v} 点护盾（随力量放大）",
+    "description": "开局获得护盾（免疫一次物理受击），物魔减伤 +{v}%（随力量放大）",
     "id": "affix_start_shield",
     "min_quality": "common",
     "name": "护盾",
@@ -553,12 +556,14 @@
     },
     "scale_by_attr": true,
     "school": "守护",
-    "tags": [],
+    "tags": [
+      "守护"
+    ],
     "type": "stun_apply"
   },
   "affix_vulnerable_apply": {
     "attr": "strength",
-    "description": "攻击施加易伤（力/信取高）",
+    "description": "攻击施加易伤（随力量放大）",
     "id": "affix_vulnerable_apply",
     "min_quality": "common",
     "name": "破绽",
@@ -569,8 +574,10 @@
       "rare": 35
     },
     "scale_by_attr": true,
-    "school": "通用",
-    "tags": [],
+    "school": "暴击",
+    "tags": [
+      "暴击"
+    ],
     "type": "vulnerable_apply"
   }
 }

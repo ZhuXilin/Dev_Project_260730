@@ -96,13 +96,6 @@ static func is_stockpiled(unit) -> bool:
 	return _valid(unit) and bool(unit.stockpile_ready)
 
 
-## 蓄力消耗（伤害倍率结算后调用，清除本回合的蓄力状态）。
-static func consume_stockpile(unit) -> void:
-	if not _valid(unit) or not bool(unit.stockpile_ready): return
-	unit.stockpile_ready = false
-	_refresh(unit)
-
-
 # ============================================================
 #  内部工具
 # ============================================================

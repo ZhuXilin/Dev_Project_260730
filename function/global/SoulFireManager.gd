@@ -32,7 +32,6 @@ var MULTI_KILL_BONUS : int = 2
 
 var current : int = 0
 var altar_level : int = 0
-var _boss_penalty : int = 0
 
 # ★ 我方单位阵亡时的魂火补偿
 var ALLY_DEATH_GAIN : int = 5
@@ -61,18 +60,10 @@ func _load_config():
 
 func get_max_carried() -> int:
 	var base : int = MAX_CARRIED_LEVELS[clampi(altar_level, 0, MAX_CARRIED_LEVELS.size() - 1)]
-	# ★ v6.72：每日祝福已删除，不再有 soul_fire_max 加成
-
-	var flame_bonus : int = 0
-	if _has_eternal_flame():
-		flame_bonus = 5
-	# ★ v7.28：魂火上限套装已随流派重构迁到「灼烧」（旧「余烬」标签已不存在）
-	var set_bonus : int = int(SetBonusManager.get_team_tag_effect_value("灼烧", "soul_fire_max"))
-	base += maxi(flame_bonus, set_bonus)
-
+	# ★ v8.x：build 不再有队伍级效果，原灼烧套「魂火上限」已移除（改为单位级灼烧强化）
 	if StoryManager.get_affinity("soul_keeper") >= 10:
 		base += 1
-	return maxi(0, base - _boss_penalty)
+	return maxi(0, base)
 
 
 func get_initial_soul_fire() -> int:
@@ -166,26 +157,6 @@ func get_skill_lack(unit) -> int:
 	return min_lack
 
 
-## ★ v6.74 废弃：燃烧通用移动 +1 已移除，移动改为单位 burn_trait.move_bonus_override。
-##   保留 API 返回 0 兼容旧调用；实际移动加成在 Unit.get_total_move_range() 里读 burn_trait。
-func get_move_bonus() -> int:
-	return 0
-
-## ★ v6.74 废弃：燃烧通用溅射 50% 已移除（理解成本高），改为单位 burn_trait 差异化强化。
-##   保留 API 返回 0 兼容旧调用。
-func get_splash_percent() -> float:
-	return 0.0
-
-## ★ v6.62z：删除枯竭暴伤——低魂火/归零不提供任何额外增益。
-##   保留 API 返回 0 供旧调用点兼容；余烬「耗尽必暴」走 CombatManager 的独立机制。
-func get_crit_damage_bonus() -> float:
-	return 0.0
-
-# ★ v5.0：删除 DEPLETED 的受伤放大，始终 1.0
-func get_damage_taken_mult() -> float:
-	return 1.0
-
-
 func can_spend(amount: int) -> bool:
 	return current >= amount
 
@@ -237,7 +208,6 @@ func settle() -> int:
 
 func reset_for_new_run():
 	current = get_initial_soul_fire()
-	_boss_penalty = 0
 	GameState.soul_fire_current = current
 	_emit_changes()
 
@@ -294,40 +264,24 @@ func on_kill(kill_count: int = 1) -> int:
 
 
 # ============================================================
-#  回合开始钩子（保留空实现以兼容 TurnManager 调用）
+#  回合开始钩子
 # ============================================================
-func tick_turn_start(_units: Array) -> void:
-	pass
-
-
-func _has_eternal_flame() -> bool:
-	for u in GameState.party:
-		if u.is_dead: continue
-		for slot in u.armor_slots:
-			if slot and slot.item_id == "eternal_flame":
-				return true
-	return false
-
-
-# ============================================================
-#  Boss 三形态：临时上限惩罚
-# ============================================================
-func add_boss_penalty(amount: int) -> void:
-	_boss_penalty += amount
-	current = mini(current, get_max_carried())
-	_emit_changes()
-	print("[SoulFire] Boss 惩罚 +%d，本场上限 → %d" % [amount, get_max_carried()])
-
-
-func reset_boss_penalty() -> void:
-	if _boss_penalty != 0:
-		print("[SoulFire] 清除 Boss 上限惩罚（-%d）" % _boss_penalty)
-	_boss_penalty = 0
-	_emit_changes()
-
-
-func get_boss_penalty() -> int:
-	return _boss_penalty
+## ★ v8.x：消耗型光环遗物「薪火相传」(aura_ember) —— 战场释放后挂在 active_auras 上，
+##   我方回合开始时全队 +1 魂火。同一 aura 即使多个单位持有也只结算一次（队伍级只给一份）。
+func tick_turn_start(units: Array) -> void:
+	var granted : Dictionary = {}
+	for u in units:
+		if not is_instance_valid(u): continue
+		if u.unit_stats == null or u.unit_stats.team_id != 0 or u.hit_points <= 0: continue
+		for aid in u.active_auras:
+			if not u.active_auras[aid] or granted.has(aid): continue
+			var d : Dictionary = AuraManager.get_aura(aid)
+			if str(d.get("effect", "")) != "turn_start_gain_soul_fire": continue
+			granted[aid] = true
+			var gain : int = int(d.get("params", {}).get("soul_fire_gain", 1))
+			if gain > 0:
+				add(gain)
+				SignalBus.request_hint_override.emit("薪火相传 · +%d 魂火" % gain, 0.8)
 
 
 func _emit_changes():

@@ -32,7 +32,8 @@ func refresh():
 	var kind : String = _hover_ref.get("kind", "")
 	var id : String = _hover_ref.get("id", "")
 	match kind:
-		"item":   show_item(id)
+		"item":
+			show_item(id, _hover_ref.get("affixes", []), false, _hover_ref.get("unit", null))
 		"relic":  on_relic_hover_entered(id)
 		"talent": on_talent_hover_entered(id)
 		"aura":   show_aura(id)
@@ -141,8 +142,9 @@ func show_unit(unit : UnitData):
 # ============================================================
 #  show_item（v6.38：词条默认折叠，v5 连通组参数已移除）
 # ============================================================
-func show_item(item_id: String, affixes: Array = [], _detailed: bool = false):
-	_hover_ref = {"kind": "item", "id": item_id}
+## ★ v8.x：unit 非空（悬停已装备防具时传入该单位）→ 词条与套装数值按该单位属性换算并写出依赖关系
+func show_item(item_id: String, affixes: Array = [], _detailed: bool = false, unit = null):
+	_hover_ref = {"kind": "item", "id": item_id, "affixes": affixes, "unit": unit}
 
 	var relic_data : Dictionary = RelicManager.get_relic_data(item_id)
 	if not relic_data.is_empty():
@@ -199,13 +201,20 @@ func show_item(item_id: String, affixes: Array = [], _detailed: bool = false):
 		if attrs_text != "":
 			stats_arr.append("属性: %s" % attrs_text)
 		stats_arr.append("三件套：同流派 3 件激活")
+		var set_hint : String = _build_set_hint(data, unit)
+		if set_hint != "":
+			stats_arr.append(set_hint)
 		# ★ v7.91：词条直接展开显示（不再折叠成「点击查看详细」）——
 		#   hover 时已装备防具会把实例词条传进来，玩家应能一眼看到实际数值。
 		#   _detailed 参数保留兼容旧调用（下划线前缀表未使用），但不再影响展示。
+		# ★ v8.x：带单位上下文时写出「词条名：描述（依赖属性 属性值：换算）」，实际生效值直接可见。
 		if not affixes.is_empty():
 			stats_arr.append("—— 词条 ——")
 			for a in affixes:
-				stats_arr.append("· " + AffixManager.format_description(str(a.get("id", "")), int(a.get("value", 0))))
+				var aid : String = str(a.get("id", ""))
+				var aval : int = int(a.get("value", 0))
+				var aname : String = str(AffixManager.get_affix(aid).get("name", aid))
+				stats_arr.append("· %s：%s" % [aname, AffixManager.format_description(aid, aval, unit)])
 
 	_show_raw(data.name, type_str, desc, "", "\n".join(stats_arr), data.icon, name_color)
 
@@ -213,8 +222,8 @@ func show_item(item_id: String, affixes: Array = [], _detailed: bool = false):
 # ============================================================
 #  兼容入口（v5 曾传连通组参数，v6.38 起连通组已从玩家层移除，忽略后两参）
 # ============================================================
-func on_button_hover_entered_with_link(item_id: String, _group_size: int, _unit_count: int, affixes: Array = []):
-	show_item(item_id, affixes)
+func on_button_hover_entered_with_link(item_id: String, _group_size: int, _unit_count: int, affixes: Array = [], unit = null):
+	show_item(item_id, affixes, false, unit)
 
 
 func show_relic(data: Dictionary, item_id: String = ""):
@@ -307,24 +316,59 @@ func _format_attr_map(attr_map) -> String:
 	for k in (attr_map as Dictionary):
 		var key : String = str(k)
 		var label : String = str(ATTR_DISPLAY_NAMES.get(key, key))
-		parts.append("%s+%s" % [label, str((attr_map as Dictionary)[k])])
+		# ★ v8.x：防具属性可正可负（有增益也有减益），负数显示为「-N」
+		var v : int = int((attr_map as Dictionary)[k])
+		if v >= 0:
+			parts.append("%s+%d" % [label, v])
+		else:
+			parts.append("%s-%d" % [label, absi(v)])
 	return " / ".join(parts)
 
 
-func _build_set_hint(data : ItemData) -> String:
+## ★ v8.x：unit 非空时在套装行末尾注明「当前属性 → 数值倍率」，玩家一眼看出哪些生效/生效多少
+func _build_set_hint(data : ItemData, unit = null) -> String:
 	if data.tags.is_empty(): return ""
 	var parts : Array = []
 	for tag in data.tags:
 		var b : Dictionary = SetBonusManager.get_bonus(tag)
-		if b.is_empty(): continue
-		var line : String = "【%s】%s" % [tag, b.get("description", "")]
-		# v5.1：质变条件提示（2 件中含史诗及以上即可触发强化）
-		var t2_desc : String = str(b.get("tier2_description", ""))
-		if t2_desc != "":
-			line += "\n    ★ 质变（2件含史诗+）：" + t2_desc
-		parts.append(line)
+		if not b.is_empty():
+			var line : String = "【%s】%s" % [tag, b.get("description", "")]
+			line += _set_scale_note(str(tag), unit)
+			# ★ v8.x：质变条件提示（3 件中含史诗及以上即可触发强化）
+			var t2_desc : String = str(b.get("tier2_description", ""))
+			if t2_desc != "":
+				line += "\n    ★ 质变（3件含史诗+）：" + t2_desc
+			parts.append(line)
+		# ★ v8.x：三件套行为型词条（同流派 3 件激活）——名称 + 描述 + 限制
+		var ss : Dictionary = SetBonusManager.get_school_set_by_school(str(tag))
+		if not ss.is_empty():
+			var line2 : String = "◆ 三件套【%s】%s" % [str(ss.get("name", "")), str(ss.get("description", ""))]
+			var limit_txt : String = str(ss.get("limit", ""))
+			if limit_txt != "":
+				line2 += "（%s）" % limit_txt
+			# ★ v8.x：只有带「比例型」数值的三件套（血契/处刑/壁垒）才受属性缩放，才标依赖备注
+			for k in SetBonusManager.SCALED_SCHOOL_SET_KEYS:
+				if ss.has(k):
+					line2 += _set_scale_note(str(tag), unit)
+					break
+			parts.append(line2)
 	if parts.is_empty(): return ""
-	return "--- 套装（同单位 2 件激活）---\n" + "\n".join(parts)
+	return "--- 套装（同单位 3 件激活）---\n" + "\n".join(parts)
+
+
+## ★ v8.x：套装数值的依赖属性备注——「（当前信仰 5 → 数值 ×0.5）」
+func _set_scale_note(school : String, unit) -> String:
+	if unit == null:
+		return ""
+	var attr : String = SetBonusManager.get_school_attr(school)
+	if attr == "":
+		return ""
+	var ud : UnitData = BuildManager._unit_data_of(unit)
+	if ud == null:
+		return ""
+	var attr_val : int = ud.get_effective_attr(attr)
+	var attr_cn : String = str(ATTR_DISPLAY_NAMES.get(attr, attr))
+	return "（当前%s %d → 数值 ×%.1f）" % [attr_cn, attr_val, float(attr_val) / 10.0]
 
 func show_in_zone(text: String):
 	if _info_ui: _info_ui.show_info({"name": "", "desc": text})

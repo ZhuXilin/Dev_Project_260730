@@ -146,7 +146,12 @@ func _format_attr_map(attr_map) -> String:
 	for k in (attr_map as Dictionary):
 		var key : String = str(k)
 		var label : String = str(ATTR_DISPLAY_NAMES.get(key, key))
-		parts.append("%s+%s" % [label, str((attr_map as Dictionary)[k])])
+		# ★ v8.x：防具属性可正可负（有增益也有减益），负数显示为「-N」
+		var v : int = int((attr_map as Dictionary)[k])
+		if v >= 0:
+			parts.append("%s+%d" % [label, v])
+		else:
+			parts.append("%s-%d" % [label, absi(v)])
 	return " / ".join(parts)
 
 

@@ -702,7 +702,7 @@ func _on_place(ud: UnitData, slot_idx: int = -1) -> void:
 	var quality := str(_current.get("quality", "common"))
 	var affixes : Array = _current.get("affixes", [])
 	var _school : String = str(_current.get("school", ""))
-	var affix_text : String = _affix_summary(affixes)
+	var affix_text : String = _affix_summary(affixes, ud)
 	var mechs : Array = BuildManager.get_unit_mechanisms(ud)
 
 	# 点击槽位当前流派
@@ -712,12 +712,17 @@ func _on_place(ud: UnitData, slot_idx: int = -1) -> void:
 		if slot_inst != null:
 			slot_school = BuildManager.get_school_of_instance(slot_inst)
 
-	# 空槽 → 直接落位到该空槽，无取舍，不弹面板
-	# ★ v7.94：玩家明确点了空槽就一定可落位（同流派也在新槽生成独立实例，不并入旧槽）。
-	#   旧版用 `used < slots`（流派数<槽数）做门槛，导致重甲第2槽这种"流派已满但还有空槽"
-	#   的情况被误挡，进而走并入/覆盖面板——正是"第二槽放不进"的根因之一。
+	# 空槽 → 落位到该槽，无取舍，不弹面板
+	# ★ v8.x：落位规则统一——空槽点【同流派】= 并入（count+1、按 cap 升 Lv、不占新槽）；
+	#   只有【新流派】才在该空槽生成独立实例。与 _preview_placement 的「并入 → N 件」口径一致。
 	if slot_idx >= 0 and slot_idx < ud.armor_slots.size() and slot_school == "":
-		_do_apply_armor(ud, item_id, quality, affixes, slot_idx)
+		var new_school : String = str(_current.get("school", ""))
+		if new_school == "":
+			new_school = BuildManager.get_school_of_affixes(affixes, item_id)
+		if new_school != "" and BuildManager.has_school(ud, new_school):
+			_do_apply_armor(ud, item_id, quality, affixes)
+		else:
+			_do_apply_armor(ud, item_id, quality, affixes, slot_idx)
 		return
 
 	# ★ v7.100：点击【已占用槽】→ 简单 confirm 问是否替换该防具。
@@ -758,7 +763,7 @@ func _show_capped_choice(ud: UnitData, slot_idx: int, school: String, affixes: A
 	if _inject_used_this_session:
 		inject_text = "本场已用过替换，本次只能返还金币"
 	var a_detail : String = "退回本次抽取花费 %dG（该流派已达上限）" % refund_gold
-	var b_detail : String = inject_text + "：" + _affix_summary(affixes)
+	var b_detail : String = inject_text + "：" + _affix_summary(affixes, ud)
 	var refund_cb := func():
 		_refund_capped_roll(refund_gold)
 	var inject_cb := func():
@@ -798,18 +803,17 @@ func _refund_capped_roll(amount: int) -> void:
 	_refresh()
 
 
-func _affix_summary(affixes: Array) -> String:
+## ★ v8.x：词条摘要统一为「名称：描述（含依赖属性与实际生效值）」，不再只给异常词条展开；
+##   unit 非空时按该单位属性换算（落位确认/替换词条时都能看到给谁生效多少）。
+func _affix_summary(affixes: Array, unit = null) -> String:
 	var parts : Array = []
 	for a in affixes:
 		if not (a is Dictionary):
 			continue
-		var d : Dictionary = AffixManager.get_affix(str(a.get("id", "")))
-		var label : String = str(d.get("name", a.get("id", "?")))
-		# ★ v6.62x：异常词条用「名称（一句话描述）」，其他词条保持「名称+数值」
-		if d.has("abnormal"):
-			parts.append("%s（%s）" % [label, AffixManager.format_description(str(a.get("id", "")), int(a.get("value", 0)))])
-		else:
-			parts.append("%s+%s" % [label, str(a.get("value", ""))])
+		var aid : String = str(a.get("id", ""))
+		var d : Dictionary = AffixManager.get_affix(aid)
+		var label : String = str(d.get("name", aid if aid != "" else "?"))
+		parts.append("%s：%s" % [label, AffixManager.format_description(aid, int(a.get("value", 0)), unit)])
 	return " / ".join(parts) if not parts.is_empty() else "无词条"
 
 
@@ -820,10 +824,19 @@ func _on_merge_cancelled() -> void:
 
 
 func _do_apply_armor(ud: UnitData, item_id: String, quality: String, affixes: Array = [], slot_idx: int = -1) -> void:
-	# ★ v7.94：slot_idx>=0 表示玩家点了具体空槽——强制落到该槽，同流派不并入旧槽
+	# ★ v7.94：slot_idx>=0 表示玩家点了具体空槽（仅新流派走这里）；同流派由 _on_place 走并入
 	var result := BuildManager.apply_armor(ud, item_id, quality, "", affixes, slot_idx)
 	match str(result.get("result", "")):
-		"awaken", "merge", "plain":
+		"merge":
+			# ★ v8.x：同流派已达上限（Lv 未提升）→ 弹「返还金币 / 替换词条」二选一
+			if bool(result.get("capped", false)):
+				SoundManager.play_get_item_sound()
+				_show_capped_choice(ud, slot_idx, str(result.get("school", "")), affixes)
+				return
+			SoundManager.play_get_item_sound()
+			_set_current({})
+			_refresh()
+		"awaken", "plain":
 			SoundManager.play_get_item_sound()
 			_set_current({})
 			_refresh()

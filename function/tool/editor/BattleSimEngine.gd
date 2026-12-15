@@ -49,6 +49,12 @@ var _e_auto_revive : bool = false
 var _p_turn_first_hit_used : bool = false
 var _e_turn_first_hit_used : bool = false
 
+# ★ v8.x：轻量异常状态（灼烧/中毒/冻寒）——供目标增伤与套装口径（与竞技场同源 CombatLite）
+var _p_buildup : Dictionary = {}
+var _e_buildup : Dictionary = {}
+var _p_status : Dictionary = {}
+var _e_status : Dictionary = {}
+
 var _manual_triggers : Dictionary = {"p": [], "e": []}
 
 var talent_mode : String = "auto"
@@ -95,6 +101,10 @@ func run(p : UnitData, e : UnitData) -> Array:
 	_p_combo_count = 0
 	_e_combo_target = ""
 	_e_combo_count = 0
+	_p_buildup.clear()
+	_e_buildup.clear()
+	_p_status.clear()
+	_e_status.clear()
 
 	_add("[b]═══ 战斗开始 ═══[/b]")
 	_add("%s [color=cyan](HP %d)[/color]  VS  %s [color=red](HP %d)[/color]" % [
@@ -122,6 +132,9 @@ func run(p : UnitData, e : UnitData) -> Array:
 		_e_turn_first_hit_used = false
 
 		_add("[b]─── 回合 %d ───[/b]" % turn)
+		# ★ v8.x：回合开始——轻量异常 DOT + 套装 turn_regen
+		_sim_tick_turn_start()
+		if _php <= 0 or _ehp <= 0: break
 
 		_do_attack(first, second, false)
 		if _php <= 0 or _ehp <= 0: break
@@ -176,6 +189,9 @@ func _do_attack(atk : UnitData, dfd : UnitData, is_counter : bool):
 
 	# ---------- 基础伤害 ----------
 	var dmg : int = _calc_damage(atk, dfd)
+	var target_bonus : float = CombatLite.target_bonus(atk, _status_of(dfd))
+	if target_bonus > 0.0:
+		_add("[color=orange]目标增伤 +%.0f%%[/color]" % (target_bonus * 100.0))
 	if damage_mult != 1.0:
 		dmg = int(dmg * damage_mult)
 		_add("[color=yellow]%s 触发【%s】 伤害×%.2f[/color]" % [_display(atk), skill_name, damage_mult])
@@ -201,7 +217,9 @@ func _do_attack(atk : UnitData, dfd : UnitData, is_counter : bool):
 
 	# ---------- 暴击 ----------
 	var is_crit : bool = false
-	var crit_mult : float = CRIT_DAMAGE_MULT + atk.buff_crit_damage_bonus
+	# ★ v8.x：暴击套 crit_damage 套装效果并入暴伤基数
+	var set_crit_dmg : float = CombatLite.set_value(atk, "crit_damage")
+	var crit_mult : float = CRIT_DAMAGE_MULT + atk.buff_crit_damage_bonus + set_crit_dmg
 	var first_atk_crit : bool = (_p_first_attack_crit if is_p_atk else _e_first_attack_crit)
 
 	if force_crit:
@@ -214,7 +232,7 @@ func _do_attack(atk : UnitData, dfd : UnitData, is_counter : bool):
 		_add("  [color=#DDA0DD][遗物] 首击必暴[/color]")
 	elif talent_mode == "auto" and _try_consume_talent(atk, is_p_atk, "crit"):
 		var lv_crit = _get_talent_level(atk, "crit")
-		crit_mult = 2.0 + (lv_crit - 1) * 0.5 + atk.buff_crit_damage_bonus
+		crit_mult = 2.0 + (lv_crit - 1) * 0.5 + atk.buff_crit_damage_bonus + set_crit_dmg
 		is_crit = true
 		_add("  [color=yellow]暴击词条！倍率 %.1f[/color]" % crit_mult)
 	else:
@@ -273,6 +291,14 @@ func _do_attack(atk : UnitData, dfd : UnitData, is_counter : bool):
 	_add("  [color=cyan]%s HP %d[/color] | [color=red]%s HP %d[/color]" % [
 		_display(_p), _php, _display(_e), _ehp])
 
+	# ★ v8.x：命中后累积轻量异常（满 100 触发灼烧/中毒/冻寒 3 回合）——供后续目标增伤判定
+	var triggered : Array = CombatLite.apply_on_hit(atk, _buildup_of(atk), _status_of(dfd))
+	if not triggered.is_empty():
+		var tnames : Array = []
+		for t in triggered:
+			tnames.append(str(CombatLite.STATUS_LABEL.get(t, t)))
+		_add("  [color=orange]%s 陷入 %s（3 回合）[/color]" % [_display(dfd), "/".join(tnames)])
+
 	# ---------- 消耗主动技能 ----------
 	if skill_id != "":
 		_add("  [color=yellow]消耗主动技能 %s[/color]" % skill_name)
@@ -298,6 +324,15 @@ func _do_attack(atk : UnitData, dfd : UnitData, is_counter : bool):
 		if is_p_atk: _php = mini(_php + heal, _p.max_hp)
 		else: _ehp = mini(_ehp + heal, _e.max_hp)
 		_add("  [color=green]吸血 +%d[/color]" % heal)
+
+	# ★ v8.x：套装吸血（吸血套 damage_lifesteal）+ 三件套「血契」（每次攻击吸血比例额外 +10%）
+	var set_ls : float = CombatLite.set_value(atk, "damage_lifesteal") + CombatLite.blood_pact_bonus(atk)
+	if set_ls > 0.0 and dmg > 0:
+		var set_heal : int = int(float(dmg) * set_ls)
+		if set_heal > 0:
+			if is_p_atk: _php = mini(_php + set_heal, _p.max_hp)
+			else: _ehp = mini(_ehp + set_heal, _e.max_hp)
+			_add("  [color=green]套装吸血 +%d[/color]" % set_heal)
 
 	# ---------- 词条：double_attack ----------
 	if talent_mode == "auto" and _try_consume_talent(atk, is_p_atk, "double_attack") \
@@ -475,33 +510,33 @@ func _calc_reduction(dfd : UnitData, is_magic : bool) -> float:
 	# ★ v6.91：改取 CombatManager 唯一减伤入口，不再自拼一套。
 	#   模拟器无格子/地形、无魂火燃烧态与守护自身减伤，这三项关掉。
 	#   模拟器血量由引擎维护（_php/_ehp），通过 current_hp 覆盖，否则低血遗物判定会用错血量。
+	# ★ v8.x：套装 defense_flat（冰冻/守护套防御点数）折算减伤传入
 	var dfd_hp : int = _ehp if dfd == _e else _php
 	return CombatManager.calculate_reduction(
-		dfd, is_magic, dfd_hp, {"soulfire": false, "terrain": false, "guard_self": false})["total"]
+		dfd, is_magic, dfd_hp, {
+			"soulfire": false, "terrain": false, "guard_self": false,
+			"extra_reduction": CombatLite.set_value(dfd, "defense_flat") * 0.01,
+		})["total"]
 
 
-func _calc_penetration(atk : UnitData, is_magic : bool) -> float:
-	# 与 CombatManager._calc_penetration 对齐：仅来自装备词条（模拟器无技能临时穿透）
-	var pen : float = 0.0
-	for slot in atk.armor_slots:
-		if slot:
-			pen += slot.get_affix_value_float("magic_penetration" if is_magic else "physical_penetration")
-	return pen
+func _calc_true_damage_ratio(atk : UnitData, is_magic : bool) -> float:
+	# 与 CombatManager._calc_true_damage_ratio 对齐：仅来自装备词条（模拟器无技能临时真伤/被动真伤）
+	# ★ v8.x：真实伤害词条按挂靠属性缩放（物理×力量/10，魔法×智力/10），替代旧「穿透」。
+	return BuildManager.get_scaled_affix_total(atk, "magic_true_damage" if is_magic else "physical_true_damage") / 100.0
 
 
 func _calc_total_attack(atk : UnitData) -> float:
 	# ★ v7.80：与 CombatManager.get_current_attack_base 对齐；品质倍率已并入 modifier。
 	#   attack 已是 compute_attack() 快照，不能再按 modifier 二次加成，否则属性被双算。
 	var total : float = atk.compute_attack()
-	# 词条裸加攻击与正式战斗一致
-	for slot in atk.armor_slots:
-		if slot:
-			total += float(slot.get_affix_value("attack_flat"))
 	# 编辑器模拟特有的临时 buff（正式战斗由 TurnController/AuraManager 写入）
 	total += atk.buff_attack_flat
 	if _is_magic_attack(atk):
 		total += atk.buff_magic_attack_flat
-	total *= (1.0 + atk.buff_attack_percent)
+	# ★ v8.x：词条不再加基础攻击点数，改为攻击百分比（锋锐 attack_percent）；套装 attack_percent 同乘区
+	total *= (1.0 + atk.buff_attack_percent
+		+ BuildManager.get_scaled_affix_total(atk, "attack_percent") / 100.0
+		+ CombatLite.set_value(atk, "attack_percent"))
 	# 遗物力量×伤害在 _do_attack 中单独结算（带日志），此处不重复叠加
 	return total
 
@@ -513,11 +548,13 @@ func _calc_damage(atk : UnitData, dfd : UnitData) -> int:
 	var is_magic : bool = _is_magic_attack(atk)
 	var ignore_def : bool = atk.magic_attack.get("ignore_defense", false)
 	var effective_reduction : float = 0.0
+	var true_ratio : float = 0.0
 	if not ignore_def:
-		effective_reduction = clampf(
-			_calc_reduction(dfd, is_magic) - _calc_penetration(atk, is_magic), 0.0, 1.0)
-	var damage_raw : float = total * (1.0 - effective_reduction)
-	var floor_raw : float = total * MIN_DAMAGE_FLOOR
+		effective_reduction = clampf(_calc_reduction(dfd, is_magic), 0.0, 1.0)
+		# ★ v8.x：真实伤害——额外造成「攻击力 × 真伤比例」的无视减伤伤害（替代旧「穿透扣减伤」）
+		true_ratio = _calc_true_damage_ratio(atk, is_magic)
+	var damage_raw : float = total * (1.0 - effective_reduction + true_ratio) * (1.0 + CombatLite.target_bonus(atk, _status_of(dfd)))
+	var floor_raw : float = total * MIN_DAMAGE_FLOOR * (1.0 + CombatLite.target_bonus(atk, _status_of(dfd)))
 	return max(1, int(max(damage_raw, floor_raw)))
 
 
@@ -573,5 +610,52 @@ func _log_buffs(u : UnitData, _side : String):
 	if u.relic_counter_frost > 0: parts.append("霜铁反噬×%d" % u.relic_counter_frost)
 	if u.buff_attack_percent > 0.0: parts.append("攻%.0f%%" % (u.buff_attack_percent*100))
 	if u.buff_damage_reduction > 0.0: parts.append("减伤%.0f%%" % (u.buff_damage_reduction*100))
+	# ★ v8.x：套装（tier1/tier2 静态效果）与三件套展示
+	for e in SetBonusManager.get_unit_set_effects(u):
+		var eff : String = str(e.get("effect", ""))
+		var val : float = float(e.get("value", 0.0))
+		match eff:
+			"attack_percent": parts.append("套装攻+%.0f%%" % (val * 100.0))
+			"crit_damage": parts.append("套装暴伤+%.0f%%" % (val * 100.0))
+			"damage_lifesteal": parts.append("套装吸血%.0f%%" % (val * 100.0))
+			"defense_flat": parts.append("套装防+%d" % int(val))
+			"turn_regen": parts.append("套装回血%.0f%%" % (val * 100.0))
+			"burn_target_damage": parts.append("对灼烧+%.0f%%" % (val * 100.0))
+			"poison_target_damage": parts.append("对中毒+%.0f%%" % (val * 100.0))
+	for s in SetBonusManager.get_active_school_sets(u):
+		parts.append("三件套·%s" % str(s.get("name", "")))
 	if parts.size() > 0:
 		_add("[color=#DDA0DD]%s: %s[/color]" % [_display(u), ", ".join(parts)])
+
+
+## ★ v8.x：轻量异常状态查询（按单位取各自累积条/状态字典）
+func _buildup_of(u : UnitData) -> Dictionary:
+	return _p_buildup if u == _p else _e_buildup
+
+
+func _status_of(u : UnitData) -> Dictionary:
+	return _p_status if u == _p else _e_status
+
+
+## ★ v8.x：回合开始——轻量异常 DOT（灼烧/中毒 3%，合计封顶 6%）+ 套装 turn_regen
+func _sim_tick_turn_start():
+	for is_p in [true, false]:
+		var data : UnitData = _p if is_p else _e
+		var statuses : Dictionary = _p_status if is_p else _e_status
+		var hp : int = _php if is_p else _ehp
+		if hp <= 0:
+			continue
+		var max_hp : int = maxi(1, data.max_hp)
+		var dot : int = CombatLite.tick_turn_start(max_hp, statuses)
+		if dot > 0:
+			hp = maxi(0, hp - dot)
+			_add("  [color=orange]%s 异常持续伤害 -%d[/color]" % [_display(data), dot])
+		var regen_pct : float = CombatLite.set_value(data, "turn_regen")
+		if regen_pct > 0.0 and hp > 0:
+			var regen : int = maxi(1, int(float(max_hp) * regen_pct))
+			hp = mini(hp + regen, max_hp)
+			_add("  [color=green]%s 套装回复 +%d[/color]" % [_display(data), regen])
+		if is_p:
+			_php = hp
+		else:
+			_ehp = hp

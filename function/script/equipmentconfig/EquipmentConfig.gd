@@ -526,14 +526,17 @@ func _on_armor_hover_entered(item_id: String, unit_idx: int, slot_idx: int):
 		_restore_all_armor_styles()
 
 	# ★ v5.1：从队伍实例读取该防具实际 roll 出的词条（词条挂在实例上，不在 ItemData 上）
+	# ★ v8.x：同时把所属单位传下去，让词条/套装按该单位属性换算并写出依赖关系
 	var affixes_snapshot : Array = []
+	var hover_unit : UnitData = null
 	if unit_idx >= 0 and unit_idx < party.size():
 		var ud : UnitData = party[unit_idx]
+		hover_unit = ud
 		if ud and slot_idx >= 0 and slot_idx < ud.armor_slots.size():
 			var worn : ItemInstance = ud.armor_slots[slot_idx]
 			if worn and worn.affixes:
 				affixes_snapshot = worn.affixes.duplicate(true)
-	_detail.on_button_hover_entered_with_link(item_id, group_size, unit_count, affixes_snapshot)
+	_detail.on_button_hover_entered_with_link(item_id, group_size, unit_count, affixes_snapshot, hover_unit)
 
 func _on_armor_hover_exited():
 	_detail.on_button_hover_exited()
@@ -2772,6 +2775,7 @@ static func _clone_item_inst(src: ItemInstance) -> ItemInstance:
 	inst.upgrade_level = src.upgrade_level
 	inst.affixes = src.affixes.duplicate(true)
 	inst.direction = src.direction
+	inst.quality = src.quality
 	return inst
 
 static func _clone_inst_array(src: Array) -> Array:

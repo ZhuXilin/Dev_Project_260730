@@ -37,6 +37,7 @@ var stockpile_ready : bool = false
 var hide_ready : bool = false
 var attacked_this_round : bool = false
 ## ★ v7.69：易伤——受到伤害 ×1.3 + 目标减伤减半（原圣伤已并入），可与其他状态叠加。
+##   ★ v8.x：降级为受到伤害 ×1.2 + 目标减伤 ×0.7（见 StatusManager 常量）。
 ##   vulnerable_rounds      : 独立易伤的剩余回合（无源时自己倒数，默认 3）。
 ##   vulnerable_sources     : 绑定的源状态 id 列表（如 burn/frost/poison/slow）；
 ##                            源在则易伤在、源消失则易伤自动失效，多源取最长剩余回合。
@@ -90,9 +91,9 @@ var school_sacrifice_attack_bonus : float = 0.0
 ## 余烬：魂火耗尽后的下一次攻击必暴，魂火恢复后自动重置
 var ember_crit_consumed : bool = false
 
-# ---- v4.7 临时穿透 ----
-var temp_physical_penetration : float = 0.0
-var temp_magic_penetration : float = 0.0
+# ---- v8.x 技能临时真实伤害（替代旧「临时穿透」）----
+var temp_physical_true_damage : float = 0.0
+var temp_magic_true_damage : float = 0.0
 
 # ---- v4.7 暴击削防 ----
 var buff_defense_shred : float = 0.0
@@ -126,6 +127,8 @@ var relic_auto_revive_available: bool = false
 ## ★ v6.70 方案A 钩子遗物：轮回击杀后给最近敌人施加灼烧；守护反击后给攻击者施加冻寒（均为 3 回合）。
 var relic_cycle_kill_burn : int = 0
 var relic_counter_frost : int = 0
+## ★ v8.x：光环遗物「血脉燃烧」(aura_sacrifice) —— 击杀时按最大 HP 百分比回复自身。
+var relic_kill_heal_percent : float = 0.0
 
 var relic_first_attack_crit_remaining : int = 0
 var relic_first_spell_free_remaining : int = 0
@@ -429,6 +432,7 @@ func reset_relic_effects():
 	relic_auto_revive_available = false
 	relic_cycle_kill_burn = 0
 	relic_counter_frost = 0
+	relic_kill_heal_percent = 0.0
 	relic_first_attack_crit_remaining = 0
 	relic_first_spell_free_remaining = 0
 	relic_low_hp_threshold = 0.3
@@ -635,6 +639,7 @@ func restore_from_unit_data(data: UnitData, cell: Vector2i):
 			inst.item_id = slot.item_id
 			inst.count = slot.count
 			inst.upgrade_level = slot.upgrade_level
+			inst.quality = slot.quality
 			inst.affixes = slot.affixes.duplicate(true)
 			armor_slots.append(inst)
 		else:
@@ -1234,8 +1239,8 @@ func reset_combat_buffs():
 	buff_attack_flat = 0
 	buff_magic_attack_flat = 0
 	buff_defense_flat = 0
-	temp_physical_penetration = 0.0
-	temp_magic_penetration = 0.0
+	temp_physical_true_damage = 0.0
+	temp_magic_true_damage = 0.0
 	buff_defense_shred = 0.0
 	charge_stacks = 0
 	active_auras.clear()

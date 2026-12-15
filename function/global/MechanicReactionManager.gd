@@ -4,7 +4,7 @@ extends Node
 #  MechanicReactionManager — 数据驱动的机制反应表
 #  反应条件从 mechanic_reactions.json 读取，判定只做一次；
 #  具体表现由 ElementalReactions 的 handler 实现，避免在事件点堆 if。
-#  与 SetBonusManager.cross_bonuses 的区别：这里是「事件触发的规则改变」，
+#  与套装（SetBonusManager）的区别：这里是「事件触发的规则改变」，
 #  那里是「装备数量触发的属性加成」。
 # ============================================================
 
@@ -28,10 +28,6 @@ func load_reactions() -> void:
 		return
 	_reactions = data
 	print("[MechanicReactionManager] 加载 %d 个机制反应" % _reactions.size())
-
-
-func get_reaction(id: String) -> Dictionary:
-	return _reactions.get(id, {})
 
 
 ## 战斗事件统一入口。extra 用于 heal_overflow 的溢出量等数值参数。
@@ -84,7 +80,8 @@ func _conditions_met(r: Dictionary, attacker, defender, extra: int) -> bool:
 	return true
 
 
-func _dispatch(handler: String, r: Dictionary, attacker, defender, extra: int) -> void:
+## ★ v8.x：r 仅保留在签名里供后续 handler 扩展（当前 handler 不读参数），加下划线避免未用参数告警
+func _dispatch(handler: String, _r: Dictionary, attacker, defender, extra: int) -> void:
 	match handler:
 		"steam_burst":
 			ElementalReactions.on_burn_applied(attacker, defender)
@@ -96,8 +93,5 @@ func _dispatch(handler: String, r: Dictionary, attacker, defender, extra: int) -
 			ElementalReactions.on_heal_overflow(attacker, defender, extra)
 		"crit_shatter":
 			ElementalReactions.on_crit_hit(attacker, defender)
-		"ember_frost":
-			ElementalReactions.on_burn_detonate_frost(
-				attacker, defender, float(r.get("bonus_percent", 0.8)))
 		_:
 			push_warning("[MechanicReactionManager] 未知 handler: " + handler)

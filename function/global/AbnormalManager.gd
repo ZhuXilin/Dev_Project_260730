@@ -212,14 +212,25 @@ static func _apply_status(unit: Unit, type: String, source: Unit,
 		level: int, quality: String) -> void:
 	if not is_instance_valid(unit) or not ALL_TYPES.has(type):
 		return
+	# ★ v8.x：中毒套（3件/质变）——施加中毒时附带弱化状态（禁疗/减速）并延长持续回合
+	var turns : int = STATUS_DURATION
+	if type == TYPE_POISON and is_instance_valid(source):
+		var no_heal_rounds : int = int(SetBonusManager.get_unit_set_effect_value(source, "poison_debuff_rounds"))
+		var slow_rounds : int = int(SetBonusManager.get_unit_set_effect_value(source, "poison_slow_rounds"))
+		var extra_turns : int = int(SetBonusManager.get_unit_set_effect_value(source, "poison_duration_bonus"))
+		turns += maxi(0, extra_turns)
+		if no_heal_rounds > 0:
+			StatusManager.apply(unit, StatusManager.NO_HEAL, {"rounds": no_heal_rounds})
+		if slow_rounds > 0:
+			StatusManager.apply(unit, StatusManager.SLOW, {"rounds": slow_rounds})
 	unit.abnormal_stacks[type] = {
-		"turns": STATUS_DURATION,
+		"turns": turns,
 		"source": source,
 		"level": maxi(0, level),
 		"quality": quality,
 	}
-	# ★ v7.61：灼烧/冻寒施加成功附带易伤（×1.5），动态绑定到该异常；
-	#   中毒不再附带易伤（保留纯 5% DOT + 降解消费）。
+	# ★ v7.61：灼烧/冻寒施加成功附带易伤，动态绑定到该异常；
+	#   中毒不附带易伤（中毒套改为「禁疗/减速弱化 + 多回合掉血」的专属路线）。
 	var bind_id : String = ""
 	match type:
 		TYPE_BURN:  bind_id = StatusManager.BURN
@@ -279,7 +290,11 @@ static func tick_dot(unit: Unit) -> void:
 			var src : Unit = e.get("source", null) as Unit
 			var ratio : float = float(DOT_MAX_HP_RATIO[t])
 			if t == TYPE_POISON and is_instance_valid(src):
-				ratio *= (1.0 + src.get_scaled_affix_value_float("poison_damage"))
+				ratio *= (1.0 + src.get_scaled_affix_value_float("poison_damage")
+					+ SetBonusManager.get_unit_set_effect_value(src, "poison_dot_bonus"))
+			# ★ v8.x：灼烧套（质变）——灼烧持续伤害 +30%
+			if t == TYPE_BURN and is_instance_valid(src):
+				ratio *= (1.0 + SetBonusManager.get_unit_set_effect_value(src, "burn_damage"))
 			dmg = float(unit.unit_stats.max_hp) * ratio
 			raw_sum += dmg
 		events.append({"type": t, "entry": e, "damage": dmg, "source": e.get("source", null)})
@@ -363,9 +378,13 @@ static func consume_on_attack(attacker: Unit, defender: Unit) -> int:
 			# 碎冰封印条件由机制反应表判定
 			if t == TYPE_FROST and defender.hit_points > 0:
 				MechanicReactionManager.trigger("frost_consumed", attacker, defender)
+				# ★ v8.x：三件套「霜链」——消费冻寒后相邻敌人减速
+				SchoolSetEffects.on_frost_consumed(attacker, defender)
 			# 传说特质「余烬霜燃」——引爆灼烧时借冻寒追加火伤
 			if t == TYPE_BURN and defender.hit_points > 0:
 				MechanicReactionManager.trigger("burn_detonate", attacker, defender)
+				# ★ v8.x：三件套「燎原」——引爆灼烧后相邻敌人灼烧累积
+				SchoolSetEffects.on_burn_consumed(attacker, defender)
 			# legendary 融雪：融化后刷新灼烧
 			if t == TYPE_FROST and q == "legendary":
 				_apply_status(defender, TYPE_BURN, attacker, lvl, "legendary")
@@ -382,27 +401,3 @@ static func consume_on_attack(attacker: Unit, defender: Unit) -> int:
 ## 治疗（走禁疗检查）：禁疗期间不生效。
 static func _heal_unit(unit: Unit, amount: int) -> void:
 	CombatHeal.apply(unit, amount, true)
-
-
-## 找同队中「当前 HP 比例最低且存活」的队友（魂火汲取治疗目标）。
-static func find_lowest_hp_ally(unit: Unit) -> Unit:
-	if not is_instance_valid(unit):
-		return null
-	var best : Unit = null
-	var best_ratio : float = 2.0
-	for u in UnitManager.unit_list:
-		if not is_instance_valid(u) or u.hit_points <= 0:
-			continue
-		if u.unit_stats.team_id != unit.unit_stats.team_id:
-			continue
-		var ratio : float = float(u.hit_points) / float(maxi(1, u.unit_stats.max_hp))
-		if ratio < best_ratio:
-			best_ratio = ratio
-			best = u
-	return best
-
-
-## 异常类型是否生效（三种异常均全场景生效）。
-## _arena_mode 保留参数位兼容旧调用方；不再区分竞技场/战场。
-static func is_type_active(type: String, _arena_mode: bool) -> bool:
-	return ALL_TYPES.has(type)

@@ -57,8 +57,8 @@ func load_items():
 		item.min_attack_range = dict.get("min_attack_range", 1)
 		item.modifier = dict.get("modifier", {})
 
-		item.physical_penetration = float(dict.get("physical_penetration", 0.0))
-		item.magic_penetration = float(dict.get("magic_penetration", 0.0))
+		# ★ v8.x：旧 ItemData.physical_penetration / magic_penetration 字段已删除
+		#   （防具模板从未使用，穿透概念已由「真实伤害」词条取代）。
 
 		item.armor_type = dict.get("armor_type", "medium")
 		item.physical_defense = int(dict.get("physical_defense", 0))
@@ -113,7 +113,9 @@ func get_item_data(item_id: String) -> ItemData:
 
 
 func get_items_by_type(item_type: String) -> Array[ItemData]:
-	var result = []
+	# ★ v8.x：返回类型是 Array[ItemData]，未声明类型的 result 会在运行时抛
+	#   「Trying to return a value of type "Array" from a function whose return type is "Array[ItemData]"」。
+	var result: Array[ItemData] = []
 	for item_id in _item_db:
 		var data = _item_db[item_id]
 		if data.type == item_type and Globals.is_item_unlocked(item_id):
@@ -134,6 +136,8 @@ func create_instance_with_affixes(item_id: String) -> ItemInstance:
 	inst.count = 1
 	# ★ v7.31：升级层级（普通/金/钻）由防具定义注入实例，与稀有度解耦，只乘防御数值
 	inst.upgrade_level = data.upgrade_tier
+	# ★ v8.x：实例品质跟随模板品质（商店/奖励路径不经过 roll 曲线时以模板为准）
+	inst.quality = data.quality
 	if data.type == "armor":
 		# ★ v7.68：每件防具 1 个词条槽；商店/奖励/落位实例都从这里取同一组词条。
 		inst.affixes = AffixManager.roll_affixes(data.quality, data.tags)

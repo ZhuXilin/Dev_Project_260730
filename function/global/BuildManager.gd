@@ -34,12 +34,6 @@ const SCHOOLS: Dictionary = {
 }
 const SCHOOL_ORDER: Array = ["暴击", "吸血", "冰冻", "灼烧", "中毒", "守护"]
 
-## 流派 → 挂靠属性（倍率统一按 词条值 × 该属性 ÷ 10 计算）
-const SCHOOL_ATTR: Dictionary = {
-	"暴击": "strength", "吸血": "faith", "冰冻": "intelligence",
-	"灼烧": "intelligence", "中毒": "faith", "守护": "strength",
-}
-
 ## ============================================================
 ##  流派机制 Lv 上限 + 技能流派倾向（原共鸣已删除，v6.72）
 ## ============================================================
@@ -90,7 +84,6 @@ const FALLBACK_ROLL_UPGRADE_COSTS: Array = [150, 350, 650, 1000, 1400]
 const FALLBACK_ROLL_COST_FLOOR: int = 30
 ## ★ v8.x：每场战斗首次防具 roll 固定 40G（不参与 60+25n 递增）
 const FIRST_ROLL_COST: int = 40
-const FALLBACK_MERGE_COST: int = 200
 
 var _econ: Dictionary = {}
 var _shop: Dictionary = {}
@@ -192,6 +185,24 @@ func reset_unit_build(unit: UnitData) -> void:
 
 func get_quality_cap(quality: String) -> int:
 	return int(QUALITY_CAP.get(quality, 1))
+
+
+## 品质字符串 → 档位索引（0 common / 1 rare / 2 epic / 3 legendary）
+func _quality_index(q: String) -> int:
+	return maxi(0, ["common", "rare", "epic", "legendary"].find(q))
+
+
+## ★ v8.x：并入更高品质防具时，把该流派代表件的品质同步抬升（供三件套质变判定与 UI 展示）。
+func _upgrade_school_representative_quality(unit: UnitData, school: String, quality: String) -> void:
+	if unit == null or quality == "":
+		return
+	var target_q : int = _quality_index(quality)
+	for slot in unit.armor_slots:
+		var inst : ItemInstance = slot as ItemInstance
+		if inst != null and get_school_of_instance(inst) == school:
+			if target_q > _quality_index(inst.get_quality()):
+				inst.quality = quality
+			return
 
 
 func get_mechanic_lv_text(school: String, level: int) -> String:
@@ -387,11 +398,6 @@ func get_scaled_affix_total(unit, affix_type: String) -> float:
 	return total
 
 
-## 流派挂靠属性名（供 UI / 消费方读取）
-func get_school_attr(school: String) -> String:
-	return str(SCHOOL_ATTR.get(school, "strength"))
-
-
 # ============================================================
 #  ★ v6.34：Lv 阈值质变（B2）——Lv2/Lv4 解锁定性能力，而非纯数值。
 #   战斗层各钩子通过 has_breakthrough(unit, school, key) 读取。
@@ -411,27 +417,6 @@ func has_breakthrough(unit, school: String, key: String) -> bool:
 		"crit_execute", "leech_renew", "frost_shatter", "burn_wildfire", "poison_deep", "guard_renew":
 			return lv >= BREAKTHROUGH_LV4
 	return false
-
-
-## 取某单位所有已解锁的质变 key（供 UI 展示）
-func get_breakthroughs(unit, school: String) -> Array:
-	var eff := get_effective_school_level(unit, school)
-	var keys: Array = []
-	if eff <= 0:
-		return keys
-	var all: Dictionary = {
-		"暴击": ["crit_focus", "crit_execute"],
-		"吸血": ["leech_surge", "leech_renew"],
-		"冰冻": ["frost_pierce", "frost_shatter"],
-		"灼烧": ["burn_pierce", "burn_wildfire"],
-		"中毒": ["poison_pierce", "poison_deep"],
-		"守护": ["guard_fortify", "guard_renew"],
-	}
-	for k in all.get(school, []):
-		if has_breakthrough(unit, school, k):
-			keys.append(k)
-	return keys
-
 
 
 ## BuildViewer / 提示统一文案（v6.72：共鸣 +1 已删除，只显示防具机制 Lv）
@@ -516,20 +501,49 @@ func _inject_affixes_to_school(unit: UnitData, school: String, affixes: Array) -
 	return added
 
 
+## ★ v8.x：同单位重复词条防呆——新防具词条若与该单位已有词条同 id，
+##   则用同一防具标签池重抽一条未拥有的（避免同流派多件重复、收益归零）。
+func _dedupe_affixes_for_unit(unit: UnitData, affixes: Array, quality: String, item_id: String) -> Array:
+	if unit == null or affixes.is_empty():
+		return affixes
+	var owned : Dictionary = {}
+	for slot in unit.armor_slots:
+		var inst : ItemInstance = slot as ItemInstance
+		if inst == null:
+			continue
+		for a in inst.affixes:
+			if a is Dictionary:
+				owned[str((a as Dictionary).get("id", ""))] = true
+	var has_dup : bool = false
+	for a in affixes:
+		if a is Dictionary and owned.has(str((a as Dictionary).get("id", ""))):
+			has_dup = true
+			break
+	if not has_dup:
+		return affixes
+	var idata : ItemData = ItemManager.get_item_data(item_id)
+	var tags : Array = idata.tags if idata != null else []
+	var rerolled : Array = AffixManager.roll_affixes(quality, tags, [], owned.keys())
+	return rerolled if not rerolled.is_empty() else affixes
+
+
 func apply_armor(unit: UnitData, item_id: String, quality: String, forced_school: String = "", affixes: Array = [], target_slot: int = -1) -> Dictionary:
 	# ★ v7.94：target_slot>=0 表示玩家明确点了某个【空槽】落位——此时必须把防具实例写进该槽，
 	#   即便同流派也生成独立实例，不能并入旧槽（否则玩家点了空槽却"没反应"）。
 	#   典型场景：重甲初始 1 槽（中毒已封顶），第二天 +1 空槽，roll 到中毒流派防具点第二槽，
 	#   旧逻辑走 merge 只并入第一槽且因封顶无提升，第二槽始终为空。
+	# ★ v8.x：落位规则统一——调用方只在「新流派」时传 target_slot；同流派统一走下方并入（count+1）。
 	if target_slot >= 0 and unit != null:
 		return _apply_armor_to_slot(unit, item_id, quality, affixes, target_slot)
 
 	# ★ v6.53：流派由词条决定（词条即流派）；fallback 防具 tag 兼容熔铸专属等无词条件
 	var school := forced_school if forced_school != "" else get_school_of_affixes(affixes, item_id)
 	var cap := get_quality_cap(quality)
+	# ★ v8.x：同单位重复词条防呆（新件不抽已拥有的同 id 词条）
+	affixes = _dedupe_affixes_for_unit(unit, affixes, quality, item_id)
 	if school == "" or not unit:
 		# ★ v6.55：无流派防具也要占物理槽，满槽时拒绝（否则越界后战斗被裁掉）
-		if _append_armor_instance(unit, item_id, affixes):
+		if _append_armor_instance(unit, item_id, affixes, quality):
 			return {"result": "plain", "school": "", "level": 0, "cap": cap, "replaced": ""}
 		return {"result": "full", "school": "", "level": 0, "cap": cap, "replaced": ""}
 
@@ -547,7 +561,11 @@ func apply_armor(unit: UnitData, item_id: String, quality: String, forced_school
 		entry["count"] = count
 		entry["cap"] = new_cap
 		entry["level"] = level
+		# ★ v8.x：记录同流派并入过的最高品质档（供三件套质变判定，即使该件被并入未落实例）
+		entry["max_quality"] = maxi(int(entry.get("max_quality", 0)), _quality_index(quality))
 		mechs[school] = entry
+		# ★ v8.x：并入更高品质防具时，把该流派代表件品质同步抬升（上限/词条档按代表件呈现）
+		_upgrade_school_representative_quality(unit, school, quality)
 		# ★ v6.62z：封顶判定改为「Lv 未真正提升」。cap 已取 max(旧cap, 新cap)，
 		#   高品质防具强化低品质槽时 cap 提升、Lv 可继续升——这种不算封顶，照常强化。
 		var level_raised : bool = level > old_level
@@ -568,8 +586,8 @@ func apply_armor(unit: UnitData, item_id: String, quality: String, forced_school
 	if used >= slots or used_phys >= slots:
 		return {"result": "full", "school": school, "level": 0, "cap": cap, "replaced": ""}
 
-	mechs[school] = {"level": 1, "cap": cap, "count": 1}
-	if not _append_armor_instance(unit, item_id, affixes):
+	mechs[school] = {"level": 1, "cap": cap, "count": 1, "max_quality": _quality_index(quality)}
+	if not _append_armor_instance(unit, item_id, affixes, quality):
 		# 写入失败则回滚机制，避免出现"机制已觉醒但没有防具"的口径脱节
 		mechs.erase(school)
 		return {"result": "full", "school": school, "level": 0, "cap": cap, "replaced": ""}
@@ -589,14 +607,17 @@ func _apply_armor_to_slot(unit: UnitData, item_id: String, quality: String, affi
 	if unit.armor_slots[target_slot] != null:
 		return {"result": "full", "school": "", "level": 0, "cap": cap, "replaced": ""}
 
+	var school := get_school_of_affixes(affixes, item_id)
+	# ★ v8.x：同单位重复词条防呆
+	affixes = _dedupe_affixes_for_unit(unit, affixes, quality, item_id)
 	var inst := ItemInstance.new()
 	inst.item_id = item_id
 	inst.count = 1
+	inst.quality = quality
 	if not affixes.is_empty():
 		inst.affixes = affixes.duplicate()
 	unit.armor_slots[target_slot] = inst
 
-	var school := get_school_of_affixes(affixes, item_id)
 	if school == "" or not is_school(school):
 		return {"result": "plain", "school": "", "level": 0, "cap": cap, "replaced": ""}
 
@@ -611,9 +632,10 @@ func _apply_armor_to_slot(unit: UnitData, item_id: String, quality: String, affi
 		entry["count"] = count
 		entry["cap"] = new_cap
 		entry["level"] = mini(count, new_cap)
+		entry["max_quality"] = maxi(int(entry.get("max_quality", 0)), _quality_index(quality))
 		mechs[school] = entry
 	else:
-		mechs[school] = {"level": 1, "cap": cap, "count": 1}
+		mechs[school] = {"level": 1, "cap": cap, "count": 1, "max_quality": _quality_index(quality)}
 	build_changed.emit(unit.unit_name)
 	SignalBus.build_awakened.emit(unit, school, 1, get_school_color(school))
 	return {"result": "awaken", "school": school, "level": 1, "cap": cap, "replaced": ""}
@@ -645,13 +667,35 @@ func overwrite_at_slot(unit: UnitData, slot_idx: int, school_to_remove: String, 
 		if sinst and get_school_of_instance(sinst) == school_to_remove:
 			unit.armor_slots[i] = null
 	var new_school : String = get_school_of_affixes(affixes, item_id)
+	# ★ v8.x：同单位重复词条防呆
+	affixes = _dedupe_affixes_for_unit(unit, affixes, quality, item_id)
+	var same_school : bool = new_school != "" and new_school == school_to_remove
 	mechs.erase(school_to_remove)
 	if new_school != "":
-		mechs[new_school] = {"level": lvl, "cap": cap, "count": count}
+		if same_school:
+			# ★ v8.x：同流派替换 = 件数 +1（按 cap 升 Lv），不再原地踏步
+			var count2 : int = maxi(1, int(old.get("count", 1))) + 1
+			lvl = mini(count2, cap)
+			count = count2
+			mechs[new_school] = {"level": lvl, "cap": cap, "count": count,
+				"max_quality": maxi(int(old.get("max_quality", 0)), _quality_index(quality))}
+		elif mechs.has(new_school):
+			# ★ v8.x：替换成另一件已拥有的流派 → 并入该流派（件数 +1）
+			var e2 : Dictionary = mechs[new_school] if mechs[new_school] is Dictionary else {}
+			var cap2 : int = maxi(int(e2.get("cap", 1)), get_quality_cap(quality))
+			var c2 : int = int(e2.get("count", 1)) + 1
+			lvl = mini(c2, cap2)
+			count = c2
+			cap = cap2
+			mechs[new_school] = {"level": lvl, "cap": cap2, "count": c2,
+				"max_quality": maxi(int(e2.get("max_quality", 0)), _quality_index(quality))}
+		else:
+			mechs[new_school] = {"level": lvl, "cap": cap, "count": count, "max_quality": _quality_index(quality)}
 	# 把新防具（带新词条）放进玩家点击的那个槽
 	var inst := ItemInstance.new()
 	inst.item_id = item_id
 	inst.count = 1
+	inst.quality = quality
 	if not affixes.is_empty():
 		inst.affixes = affixes.duplicate()
 	if slot_idx >= 0 and slot_idx < unit.armor_slots.size():
@@ -664,40 +708,18 @@ func overwrite_at_slot(unit: UnitData, slot_idx: int, school_to_remove: String, 
 	return {"result": "overwrite", "school": new_school, "level": lvl, "cap": cap, "replaced": school_to_remove}
 
 
-func overwrite_school(unit: UnitData, school_to_remove: String, item_id: String, quality: String, forced_school: String = "") -> Dictionary:
-	if not unit:
-		return {"result": "full", "school": "", "level": 0, "replaced": ""}
-	var mechs: Dictionary = _ensure_mechanisms(unit)
-	if not mechs.has(school_to_remove):
-		return apply_armor(unit, item_id, quality, forced_school)
-	mechs.erase(school_to_remove)
-	# ★ v6.34：同步移除 armor_slots 中属于被覆盖流派的防具实例，
-	#   否则 SetBonusManager 按 armor_slots 统计 tag 时，被覆盖的流派仍在贡献套装/词条，
-	#   造成"机制视图已删、底层数据还在"的口径脱节。
-	for i in range(unit.armor_slots.size() - 1, -1, -1):
-		var slot_v = unit.armor_slots[i]
-		if slot_v == null:
-			continue
-		var slot_inst: ItemInstance = slot_v as ItemInstance
-		if slot_inst and get_school_of_instance(slot_inst) == school_to_remove:
-			unit.armor_slots[i] = null
-	build_changed.emit(unit.unit_name)
-	var applied := apply_armor(unit, item_id, quality, forced_school)
-	applied["replaced"] = school_to_remove
-	return applied
-
-
 ## 把防具实例塞进底层 armor_slots（供战斗层读属性 / 词条）。
 ## ★ v6.55 修复"落第二槽后防具掉了"：绝不越界 append 到 max_armor_slots 之外。
 ##   旧实现无空位就 append 到第3位，玩家可见槽只显示前2个，
 ##   进战斗时 Unit.restore_from_unit_data 的 pop_back 把第3件裁掉、同步后永久丢失。
 ## 返回 bool：true=写入成功，false=槽位已满拒绝写入。
-func _append_armor_instance(unit: UnitData, item_id: String, affixes: Array = []) -> bool:
+func _append_armor_instance(unit: UnitData, item_id: String, affixes: Array = [], quality: String = "") -> bool:
 	if not unit:
 		return false
 	var inst := ItemInstance.new()
 	inst.item_id = item_id
 	inst.count = 1
+	inst.quality = quality
 	# ★ v6.53：落位时带上 roll 出的词条（词条即流派，且词条数值要生效）
 	if not affixes.is_empty():
 		inst.affixes = affixes.duplicate()
@@ -729,13 +751,6 @@ const LEVEL_CAP: int = 6   ## 单位等级上限（UI 显示 / 升级封顶统�
 ## 升到下一级所需经验（按当前等级递增）
 func exp_to_next_level(current_level: int) -> int:
 	return 60 + maxi(0, current_level - 1) * 40
-
-
-## 到下一级还差多少经验（UI 显示用；满级返回 0）
-func exp_to_next_remaining(unit: UnitData) -> int:
-	if unit == null or unit.level >= LEVEL_CAP:
-		return 0
-	return maxi(0, exp_to_next_level(unit.level) - unit.experience)
 
 
 ## v6.61：战后额外经验已移除——经验唯一来源是击杀（grant_kill_exp）。
@@ -818,29 +833,6 @@ func build_skill_pool(unit_names: Array) -> Array:
 					and _skill_cost_allowed_for_unit(data.id, key):
 				pool.append(data.id)
 	return pool
-
-
-## 某技能能被给定单位列表中的几个单位装备
-func compatible_count_for(talent_id: String, unit_names: Array) -> int:
-	var units: Array = _compatible_units_of(talent_id)
-	var n: int = 0
-	for uname in unit_names:
-		var key := UnitDataManager.normalize_unit_key(str(uname))
-		if key in units:
-			n += 1
-	return n
-
-
-## 高兼容优先的技能池：优先返回能被多个剩余单位装备的技能，
-## 让轮盘转出的每张卡天然有多个落点，避免"技能—单位 1 对 1"。
-## min_cover=2 表示只收兼容≥2个单位的技能；不足时由调用方降级补单兼容技能。
-func build_skill_pool_ranked(unit_names: Array, min_cover: int = 2) -> Array:
-	var all := build_skill_pool(unit_names)
-	var ranked: Array = []
-	for sid in all:
-		if compatible_count_for(str(sid), unit_names) >= min_cover:
-			ranked.append(str(sid))
-	return ranked
 
 
 ## 某单位可装备的全部主动技能 id（随机打乱，增加每局变化）
@@ -1235,19 +1227,6 @@ func get_upgrade_cost(quality_level: int) -> int:
 	return int(costs[quality_level])
 
 
-func get_max_quality_level() -> int:
-	return maxi(0, int(_shop.get("max_level", 5)))
-
-
-func get_merge_cost() -> int:
-	# 单例方法无法读 _forge，走实例接口；保留静态兜底
-	return FALLBACK_MERGE_COST
-
-
-func get_merge_cost_instance() -> int:
-	return int(_forge.get("craft_cost", FALLBACK_MERGE_COST))
-
-
 ## 按品质权重表抽一个品质；quality_level 为 0..5 级
 func roll_quality(quality_level: int) -> String:
 	var lv := clampi(quality_level, 0, _quality_weights.size() - 1)
@@ -1299,24 +1278,31 @@ func _owned_school_set() -> Dictionary:
 					owned[school_name] = true
 	return owned
 
+## ★ v8.x：队伍各流派当前件数（同流派并入计数累加），用于软保底判断「未满 3 件」。
+func _school_progress_counts() -> Dictionary:
+	var counts: Dictionary = {}
+	for u in GameState.get_party_units():
+		if u == null:
+			continue
+		for s in get_unit_mechanisms(u):
+			if s is Dictionary:
+				var school_name : String = str((s as Dictionary).get("school", ""))
+				if school_name != "":
+					counts[school_name] = int(counts.get(school_name, 0)) + int((s as Dictionary).get("count", 1))
+	return counts
+
 func roll_armor(quality_level: int) -> Dictionary:
 	var quality := roll_quality(quality_level)
+	# ★ v8.x：防具模板 data.quality 固定为 common（基础数值与品质解耦），
+	#   品质由品质曲线 roll 出并写入实例（ItemInstance.quality）——
+	#   旧逻辑按 data.quality 过滤候选导致非 common 池为空、品质永远退回 common。
 	var candidates: Array = []
 	for iid in ItemManager.get_all_item_ids():
 		var data: ItemData = ItemManager.get_item_data(iid)
 		if not data:
 			continue
-		if (data.type == "armor" or data.equipment_slot == "armor") and data.quality == quality:
-			if str(data.id).begins_with("melt_"):
-				continue
+		if (data.type == "armor" or data.equipment_slot == "armor") and not str(data.id).begins_with("melt_"):
 			candidates.append(iid)
-	if candidates.is_empty():
-		# 该品质无防具时降级到 common 池
-		for iid in ItemManager.get_all_item_ids():
-			var d: ItemData = ItemManager.get_item_data(iid)
-			if d and (d.type == "armor" or d.equipment_slot == "armor") and not str(d.id).begins_with("melt_"):
-				candidates.append(iid)
-		quality = "common"
 	if candidates.is_empty():
 		return {}
 	# ★ v6.70 方案E：软保底——连续 N 次未出新流派时，给"队伍尚未觉醒流派"的防具加权。
@@ -1324,6 +1310,8 @@ func roll_armor(quality_level: int) -> Dictionary:
 	var weighted: Array = []
 	var pity_active: bool = _is_pity_window() and _armor_no_new_school_streak >= _pity_armor_miss_threshold
 	var owned_schools: Dictionary = _owned_school_set()
+	# ★ v8.x：软保底目标与套装目标对齐——未拥有 或 已拥有但未满 3 件的流派都算「有成长空间」
+	var school_counts: Dictionary = _school_progress_counts()
 	if pity_active:
 		for iid in candidates:
 			var d: ItemData = ItemManager.get_item_data(iid)
@@ -1333,7 +1321,7 @@ func roll_armor(quality_level: int) -> Dictionary:
 			var pool_tags: Array = d.tags
 			var fresh: bool = false
 			for t in pool_tags:
-				if is_school(str(t)) and not owned_schools.has(str(t)):
+				if is_school(str(t)) and int(school_counts.get(str(t), 0)) < 3:
 					fresh = true
 					break
 			if fresh:
@@ -1348,6 +1336,8 @@ func roll_armor(quality_level: int) -> Dictionary:
 		item_id = str(weighted[randi() % weighted.size()])
 	var idata : ItemData = ItemManager.get_item_data(item_id)
 	# ★ v7.68：每件防具 1 个词条槽，品质决定词条档 C/R/E/L；流派优先由词条 tags 判定。
+	# ★ v8.x：词条池 = 该防具流派标签对应的词条池（当前 build 的词条随机出现），
+	#   不传 allowed_schools，避免「异常词条永远优先」导致其余流派词条永远抽不到。
 	var affixes : Array = []
 	if idata != null and idata.type == "armor":
 		affixes = AffixManager.roll_affixes(quality, idata.tags)
