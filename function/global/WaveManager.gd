@@ -127,33 +127,22 @@ func _build_groups_by_target(wave_map: Dictionary, target_total: int):
 
 	_type_total_waves = maxi(1, mini(preplaced_waves, target_total))
 
-	# ★ 场景敌人全挤在 wave1（没配 wave_idx）但节点启用了多波时，
-	#   把已有敌人轮流均摊到启用波次；不再造空组、也不随机增援。
+	# ★ 场景敌人全挤在 wave1（没配 wave_idx）但节点启用了多波时：
+	#   所有预置敌人都算首发，后续波次用空组走动态增援。
+	#   旧实现把敌人均摊/推迟到第 2 波，导致没配波次的地图（如 map_normal03）
+	#   开局有敌人被藏起来，看起来像"骑兵没加载"。
 	if preplaced_waves == 1 and target_total > 1:
 		var all_units : Array = (groups[0] as Array).duplicate()
-		if all_units.size() >= target_total:
-			var split : Array = []
-			for wi in range(target_total):
-				split.append([])
-			# ★ Boss 固定锁定第 1 波：均摊前先挑出来，避免 Boss 被甩到后续波次
-			#   导致开场只剩杂兵（"Boss 对话后消失"）。
-			var rest : Array = []
-			for u in all_units:
-				if _is_boss_unit(u):
-					(split[0] as Array).append(u)
-					u.set_meta("wave", 1)
-				else:
-					rest.append(u)
-			# 第 1 波已被 Boss 占用，其余敌人从第 2 波开始均摊，避免末尾空组刷随机增援
-			var rest_waves : int = maxi(1, target_total - 1)
-			for i in range(rest.size()):
-				var gi : int = 1 + (i % rest_waves)
-				(split[gi] as Array).append(rest[i])
-			groups = split
-			var counts : Array = []
-			for g in split: counts.append((g as Array).size())
-			print("[Wave] 场景敌人未分波，按启用波次均摊到 %d 波：各波 %s 个" % [
-				target_total, str(counts)])
+		for u in all_units:
+			if is_instance_valid(u):
+				u.set_meta("wave", 1)
+		groups = [all_units]
+		for wi in range(1, target_total):
+			groups.append([])
+		var counts : Array = []
+		for g in groups: counts.append((g as Array).size())
+		print("[Wave] 场景敌人未分波：全部 %d 个作为首发，后续 %d 波走动态增援（各波 %s）" % [
+			all_units.size(), target_total - 1, str(counts)])
 
 	_type_total_waves = mini(groups.size(), target_total)
 

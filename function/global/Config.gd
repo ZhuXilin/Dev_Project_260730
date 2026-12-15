@@ -97,13 +97,25 @@ const PATHS : Dictionary = {
 #  team_id: 0 = 我方(PLAYER)，1 = 敌方(ENEMY)
 # ============================================================
 
+## 魂火标记的【识别源色】：spritesheet 中人工涂的 #e7281c 像素。
+## 注意：这是 shader 用来匹配像素的 target_color_3，不是最终显示色。
+const SOULFIRE_MARKER_SOURCE_COLOR : Color = Color(0.9059, 0.1569, 0.1098) # #e7281c
+
+## 魂火标记亮色（技能可用时呼吸闪烁的峰值色）：魂火橙，与原魂火激活图标同色号。
+const SOULFIRE_MARKER_ON_COLOR : Color = Color(0.9098, 0.4902, 0.2667) # #e87d44
+
 ## spritesheet 原图待替换的源色（亮蓝主色 + 肉色辅色）
 ## shader 实时替换与像素级染色两条路径共用同一组源色与容差
 const SPRITESHEET_TARGET := {
 	"primary":   Color(0.1216, 0.2196, 0.9373), # #1F38EF 原图亮蓝
 	"secondary": Color(1.0,    0.7490, 0.6863), # #FFBFAF 原图肉色
 	"tolerance": 0.05,
+	# ★ 魂火状态标记：spritesheet 中用 #e7281c 涂的像素，运行时按技能可用性改色。
+	"soulfire_marker": SOULFIRE_MARKER_SOURCE_COLOR,
 }
+
+## 魂火技能不可用（含无技能）时标记像素的颜色。
+const SOULFIRE_MARKER_OFF_COLOR : Color = Color(0, 0, 0, 1)
 
 ## 敌我各一组 spritesheet 显示色
 ## secondary = 高亮偏白部分；黑色（描边/轮廓）不命中源色匹配，天然保持原样
@@ -176,6 +188,7 @@ func get_tinted_texture(src: Texture2D, team_id: int = 0) -> Texture2D:
 
 	var src_p : Color = SPRITESHEET_TARGET["primary"]
 	var src_s : Color = SPRITESHEET_TARGET["secondary"]
+	var src_m : Color = SPRITESHEET_TARGET["soulfire_marker"]
 	var tol : float = float(SPRITESHEET_TARGET["tolerance"])
 	var dst : Dictionary = get_team_colors(team_id)
 	var dst_p : Color = dst["primary"]
@@ -191,7 +204,11 @@ func get_tinted_texture(src: Texture2D, team_id: int = 0) -> Texture2D:
 			# 黑色不命中源色（亮蓝/肉色）的容差匹配，天然不被替换
 			var d1 : float = Vector3(px.r - src_p.r, px.g - src_p.g, px.b - src_p.b).length()
 			var d2 : float = Vector3(px.r - src_s.r, px.g - src_s.g, px.b - src_s.b).length()
-			if d1 < tol:
+			var dm : float = Vector3(px.r - src_m.r, px.g - src_m.g, px.b - src_m.b).length()
+			if dm < tol:
+				# 不走 shader 的 UI 预览没有技能状态上下文，统一按“不可用”显示黑色。
+				img.set_pixel(x, y, Color(SOULFIRE_MARKER_OFF_COLOR.r, SOULFIRE_MARKER_OFF_COLOR.g, SOULFIRE_MARKER_OFF_COLOR.b, px.a))
+			elif d1 < tol:
 				img.set_pixel(x, y, Color(dst_p.r, dst_p.g, dst_p.b, px.a))
 			elif d2 < tol:
 				img.set_pixel(x, y, Color(dst_s.r, dst_s.g, dst_s.b, px.a))

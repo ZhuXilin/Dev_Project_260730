@@ -587,6 +587,9 @@ func _apply_shader_to_sprite(sprite: CanvasItem, team_id: int):
 	mat.shader = shader
 	mat.set_shader_parameter("target_color_1", Config.SPRITESHEET_TARGET["primary"])
 	mat.set_shader_parameter("target_color_2", Config.SPRITESHEET_TARGET["secondary"])
+	# 编辑器预览不表达魂火技能态，标记像素按不可用（黑色）显示。
+	mat.set_shader_parameter("target_color_3", Config.SPRITESHEET_TARGET["soulfire_marker"])
+	mat.set_shader_parameter("assign_color_3", Config.SOULFIRE_MARKER_OFF_COLOR)
 	var colors : Dictionary = Config.get_team_colors(team_id)
 	mat.set_shader_parameter("assign_color_1", colors["primary"])
 	mat.set_shader_parameter("assign_color_2", colors["secondary"])

@@ -237,6 +237,23 @@ func refresh_burst_ready_icon() -> void:
 	StatusManager.refresh_stat_statuses(self)
 	if status_icons != null and is_instance_valid(status_icons):
 		status_icons.refresh(self, _burst_icon_visible)
+	# ★ 魂火状态改由 spritesheet 标记像素表达，随同一刷新链更新颜色。
+	_refresh_soulfire_marker()
+
+
+## 根据魂火技能可用性给 spritesheet 的 #e7281c 标记像素换色：
+## 可用 → shader 内在魂火橙与黑色之间慢速呼吸闪烁；不可用/无技能 → 常亮黑色。
+func _refresh_soulfire_marker() -> void:
+	if _color_material == null or not is_instance_valid(_color_material):
+		return
+	var lack : int = SoulFireManager.get_skill_lack(self)
+	var ready : bool = (lack == 0)
+	var marker_color : Color = Config.SOULFIRE_MARKER_OFF_COLOR
+	if ready:
+		# 峰值色为魂火橙，闪烁交给 shader 的 soulfire_pulse 完成。
+		marker_color = Config.SOULFIRE_MARKER_ON_COLOR
+	_color_material.set_shader_parameter("assign_color_3", marker_color)
+	_color_material.set_shader_parameter("soulfire_pulse", ready)
 
 
 ## Tab 开关：与血条同步显示/隐藏全部头顶图标
@@ -976,6 +993,8 @@ func update_color():
 	# ★ 与竞技场/地图摆放同一组 Config 色彩参数（主色+副色）
 	mat.set_shader_parameter("target_color_1", Config.SPRITESHEET_TARGET["primary"])
 	mat.set_shader_parameter("target_color_2", Config.SPRITESHEET_TARGET["secondary"])
+	# ★ 魂火标记像素的源色固定为 #e7281c，实际显示色由 _refresh_soulfire_marker 决定。
+	mat.set_shader_parameter("target_color_3", Config.SPRITESHEET_TARGET["soulfire_marker"])
 
 	var color1 : Color
 	var color2 : Color
@@ -992,6 +1011,7 @@ func update_color():
 	mat.set_shader_parameter("assign_color_2", color2)
 	animated_sprite.material = mat
 	_color_material = mat
+	_refresh_soulfire_marker()
 	_apply_empowered_outline()  # ★ v7.51：描边必须挂在最终材质上（此处之后不能再换 material）
 	# ★ v6.72h-P0：转职身份外观色调（soulfire_identity.json advanced_overrides.tint）
 	var tint_hex : String = ""

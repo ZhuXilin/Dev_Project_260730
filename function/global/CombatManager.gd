@@ -753,6 +753,11 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 		if not skill_has_area9:
 			await _apply_passive_aoe(attacker, defender, damage)
 
+	# ★ 技能自生状态（砥石/俯冲的护甲）是命中收益，目标被击杀也要照常获得。
+	#   放在击杀分支之前，避免击杀分支提前 return 把自生状态吞掉。
+	if active_skill_data and bool(active_skill_data.effect_params.get("grant_shell", false)):
+		StatusManager.apply(attacker, StatusManager.SHELL, {"show_hint": true})
+
 	if defeated:
 		# ★ v7.45：灰烬火焰——击杀/boss 复活分支都会提前 return，跳过下方第 715 行的投放。
 		#   这里先投放，保证"攻击过的格子"在目标死亡后仍留下火焰；取击退/变形前的当前格，
@@ -800,10 +805,7 @@ func execute_attack(attacker: Unit, defender: Unit, forced_skill_id: String = ""
 					e.taunt_by = attacker
 					e.taunt_rounds_left = taunt_rounds
 		# ★ v7.65：单位技能只影响战场数据/自生状态——技能给敌人挂眩晕的通用入口已删除，
-		#   被赋予状态统一走防具 build 词条/机制反应。技能仅保留自生效果（护甲：砥石/俯冲）。
-		var sep : Dictionary = active_skill_data.effect_params
-		if bool(sep.get("grant_shell", false)):
-			StatusManager.apply(attacker, StatusManager.SHELL, {"show_hint": true})
+		#   被赋予状态统一走防具 build 词条/机制反应。技能自生护甲已在击杀分支前结算。
 		_settle_active_skill(attacker, active_skill_id, active_skill_data)
 
 	if has_skill and TalentManager.is_talent_ready(attacker, "lifesteal"):
@@ -1654,8 +1656,6 @@ func _apply_damage_with_effects(defender: Unit, damage: int, attacker: Unit, is_
 				return true
 		# 施加端：按累积条给目标施加异常（放在消费之后，避免刚上的异常被自己立刻引爆吃掉）
 		AbnormalManager.apply_from_attack(attacker, defender)
-		# 受击端：冰冻流「寒霜」按累积条给攻击方上冻寒
-		AbnormalManager.apply_frost_on_hit(defender, attacker)
 		# ★ v7.62：出血/眩晕/死亡枯萎累积（由技能/敌人配置 status_apply_on_hit 提供）
 		for buid : String in attacker.status_apply_on_hit.keys():
 			StatusBuildupManager.add_buildup(defender, buid,
@@ -1683,6 +1683,12 @@ func _apply_damage_with_effects(defender: Unit, damage: int, attacker: Unit, is_
 				else:
 					SignalBus.request_hint_override.emit("★ 枯萎之息 · %s 死亡枯萎累积中" % dname, 1.2)
 		_apply_status_affixes(attacker, defender)
+
+	# ★ 受击端「寒霜」给攻击方上冻寒：这属于攻击方命中收益，目标被击杀也不能吞掉。
+	#   单独放在 defeated 判断之外；消费端引爆仍只在目标存活时走上面的分支。
+	if trigger_abnormal and damage > 0 and is_instance_valid(attacker) \
+			and defender.unit_stats.team_id != attacker.unit_stats.team_id:
+		AbnormalManager.apply_frost_on_hit(defender, attacker)
 
 	if BossMechanicManager and BossMechanicManager.has_method("process_damage_phase"):
 		var phase_result: Dictionary = BossMechanicManager.process_damage_phase(defender, attacker, damage, old_hp)

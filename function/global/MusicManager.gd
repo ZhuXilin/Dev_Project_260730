@@ -34,12 +34,15 @@ var _final_music_active : bool = false
 #  生命周期
 # ============================================================
 func _ready():
+	# 升级弹窗会暂停整棵树；音乐必须不受暂停影响，否则 chip 曲会断。
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	_load_config()
 	_setup_player()
 	_sync_volume_from_global()
 
 	# chip 播放器
 	_chip_player = ChipMusicPlayer.new()
+	_chip_player.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(_chip_player)
 
 	# 扫描 chip JSON

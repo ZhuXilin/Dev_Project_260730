@@ -195,6 +195,9 @@ func _apply_team_shader(sprite: AnimatedSprite2D, team_id: int) -> ShaderMateria
 	mat.shader = shader
 	mat.set_shader_parameter("target_color_1", Config.SPRITESHEET_TARGET["primary"])
 	mat.set_shader_parameter("target_color_2", Config.SPRITESHEET_TARGET["secondary"])
+	# 魂火标记在竞技场不参与技能状态，统一按不可用显示黑色。
+	mat.set_shader_parameter("target_color_3", Config.SPRITESHEET_TARGET["soulfire_marker"])
+	mat.set_shader_parameter("assign_color_3", Config.SOULFIRE_MARKER_OFF_COLOR)
 	var colors : Dictionary = Config.get_team_colors(team_id)
 	mat.set_shader_parameter("assign_color_1", colors["primary"])
 	mat.set_shader_parameter("assign_color_2", colors["secondary"])

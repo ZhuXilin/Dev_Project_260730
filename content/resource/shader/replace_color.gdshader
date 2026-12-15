@@ -5,6 +5,12 @@ shader_type canvas_item;
 // 全部运行时调用点都会显式 set_shader_parameter 覆盖，此处仅作编辑器预览兜底
 uniform vec3 target_color_1 : source_color = vec3(0.1216, 0.2196, 0.9373);
 uniform vec3 target_color_2 : source_color = vec3(1.0, 0.7490, 0.6863);
+// ★ 魂火状态标记像素：spritesheet 里人工涂的 #e7281c（源色）。
+//   技能可用时显示色由调用方设为魂火橙，并在橙色与黑色之间做呼吸闪烁；不可用时设成纯黑。
+uniform vec3 target_color_3 : source_color = vec3(0.9059, 0.1569, 0.1098); // #e7281c
+uniform vec3 assign_color_3 : source_color = vec3(0.9059, 0.1569, 0.1098);
+uniform bool soulfire_pulse = false;
+uniform float soulfire_pulse_speed : hint_range(0.1, 8.0) = 2.0; // 周期约 3.1 秒，慢速呼吸
 uniform vec3 assign_color_1 : source_color = vec3(0.0549, 0.2235, 0.6549); // 我方主色 #0e39a7
 uniform vec3 assign_color_2 : source_color = vec3(0.9137, 0.8118, 0.8196); // 我方副色 #e9cfd1（高亮偏白）
 uniform float tolerance : hint_range(0.0, 0.5) = 0.05;
@@ -46,12 +52,21 @@ void fragment() {
 	vec3 final_color = pixel_color;
 	float final_alpha = tex_color.a;
 
+	// 魂火标记呼吸：在黑色与 assign_color_3 之间平滑往复，不突变、不刺眼。
+	vec3 marker_color = assign_color_3;
+	if (soulfire_pulse) {
+		float pulse = 0.5 + 0.5 * sin(TIME * soulfire_pulse_speed);
+		marker_color = mix(vec3(0.0), assign_color_3, pulse);
+	}
+
 	// ---- 颜色替换（半透明边缘也替换；黑色不命中源色容差，天然保留）----
 	if (final_alpha > 0.05) {
 		if (distance(pixel_color, target_color_1) < tolerance) {
 			final_color = assign_color_1;
 		} else if (distance(pixel_color, target_color_2) < tolerance) {
 			final_color = assign_color_2;
+		} else if (distance(pixel_color, target_color_3) < tolerance) {
+			final_color = marker_color;
 		}
 	}
 

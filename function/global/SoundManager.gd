@@ -21,6 +21,8 @@ var _chip_slot_map: Dictionary = {}      # slot_name -> json_path
 
 
 func _ready():
+	# 升级弹窗暂停整棵树时，音效（尤其 chip 音效）仍需正常播完。
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	_load_config()
 	_setup_players()
 	_setup_chip_pool()
@@ -53,6 +55,7 @@ func _setup_chip_pool():
 	_chip_players.clear()
 	for i in range(CHIP_POOL_SIZE):
 		var p := ChipMusicPlayer.new()
+		p.process_mode = Node.PROCESS_MODE_ALWAYS
 		add_child(p)
 		_chip_players.append(p)
 

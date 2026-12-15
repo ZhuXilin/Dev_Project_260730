@@ -1099,8 +1099,14 @@ func _play_level_up_ritual(unit_name: String, new_level: int) -> void:
 			break
 	var world_pos : Vector2 = target.global_position if target != null else Vector2.ZERO
 
-	# 音效立即播（复用 get_item，无需单独 sound 槽）
+	# 升级音效播完再把背景曲接回来；弹窗会暂停整棵树，音乐节点已设为 ALWAYS。
+	MusicManager.pause_and_save()
 	SoundManager.play_get_item_sound()
+	var stinger_len : float = 0.8
+	if SoundManager.config != null and SoundManager.config.get_item != null:
+		stinger_len = maxf(0.25, SoundManager.config.get_item.get_length())
+	await get_tree().create_timer(stinger_len, true, false, true).timeout
+	MusicManager.resume_saved()
 	# 0.25 秒真实时间停顿，不受倍速影响
 	await get_tree().create_timer(0.25, true, false, true).timeout
 	if not is_inside_tree():
@@ -1155,6 +1161,8 @@ func _drain_level_up_queue() -> void:
 	})
 	popup.closed.connect(_on_level_up_popup_closed)
 	tree.root.add_child(popup)
+	# 明确置顶：层级 128 已是模态层，再放到 root 末尾确保压住同层的回合/结算 UI。
+	tree.root.move_child(popup, tree.root.get_child_count() - 1)
 	_level_up_popup = popup
 	# 战场自绘光标在暂停期间不会跟随鼠标，留着会和系统光标「双影」，直接藏掉
 	if cursor != null:
@@ -2014,7 +2022,8 @@ func _wait_for_ui_clear(timeout_ms: int = 5000) -> void:
 	# ★ 核心修改：去除对 Globals.is_transitioning 的判断，只等待真正需要玩家交互的 UI
 	# 因为 is_transitioning 是 TurnController 接下来要自己处理的状态，不能用来阻塞自己
 	while Globals.is_dialogue_active or Globals.is_item_get_popup_active \
-			or Globals.level_up_performing_count > 0:
+			or Globals.level_up_performing_count > 0 \
+			or (_level_up_popup != null and is_instance_valid(_level_up_popup)):
 		if not is_inside_tree():
 			return
 		if Time.get_ticks_msec() - start > timeout_ms:
@@ -2025,9 +2034,14 @@ func _wait_for_ui_clear(timeout_ms: int = 5000) -> void:
 			if Globals.is_dialogue_active:
 				DialogueManager.reset()
 			Globals.is_dialogue_active = false
-			Globals.is_item_get_popup_active = false
-			Globals.level_up_performing_count = 0   # ★ v6.58：超时兜底，避免胜利永久被卡
-			break
+		Globals.is_item_get_popup_active = false
+		Globals.level_up_performing_count = 0   # ★ v6.58：超时兜底，避免胜利永久被卡
+		# 升级弹窗若还开着，强关并走正常关闭链，避免树一直 paused。
+		if _level_up_popup != null and is_instance_valid(_level_up_popup):
+			_level_up_popup.hide()
+			_level_up_popup.queue_free()
+			_on_level_up_popup_closed()
+		break
 		await get_tree().process_frame
 
 
@@ -2035,6 +2049,7 @@ func _is_any_ui_active() -> bool:
 	return (
 		Globals.is_dialogue_active or
 		Globals.is_item_get_popup_active or
+		(_level_up_popup != null and is_instance_valid(_level_up_popup)) or
 		Globals.is_fading or
 		Globals.is_transitioning or
 		Globals.is_performing_action

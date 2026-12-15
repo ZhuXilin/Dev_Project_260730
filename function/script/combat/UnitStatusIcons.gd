@@ -2,8 +2,9 @@ class_name UnitStatusIcons
 extends Node2D
 
 ## ★ v7.23：单位头顶状态图标统一管理器。
-##   把所有头顶图标（魂火闪电 + 状态图标）的显示/隐藏、颜色、排列集中到一处，
+##   把所有头顶状态图标的显示/隐藏、颜色、排列集中到一处，
 ##   数据驱动——后续新增图标只需在 ICON_SPECS 加一项 + 在 _eval_condition 加一条。
+##   ★ 魂火技能激活图标已取消：状态改由单位 spritesheet 里的 #e7281c 标记像素表达。
 ##
 ##   挂在 Unit.tscn 的 AbnormalIcons 节点下，由 Unit 调用 refresh(unit, global_visible)。
 ##   ★ v7.58：灼烧/冻寒的剩余回合文字标记（焰N/霜N，N=剩余回合）也并入本模块统一显示，
@@ -14,7 +15,7 @@ extends Node2D
 ##   这样 1 texel = 1 逻辑像素（窗体 2× 放大后 2 物理像素），描边有独立像素空间，
 ##   不会挤占本体、也不会在非整数倍缩放下贴着本体边缘抖动。
 const ICON_SIZE : float = 8.0          # 绘制区边长（8×8 纹理，1:1 显示）
-const ICON_GAP : float = 1.0           # 图标间距
+const ICON_GAP : float = -1.0          # 图标间距（8×8 纹理本体约 6×6，微重叠让图标看起来紧凑相连）
 const ICON_TOP : float = 4.0           # 图标纵向偏移（原 6，整体上移 2px）
 ## 图标组中心的局部 x：配合 Unit.tscn 里 AbnormalIcons.position.x = -6，
 ## 组中心落在全局 x=0，即单位图片的中线（竖向居中）。与单个图标宽度无关。
@@ -35,8 +36,6 @@ static var ABNORMAL_TEXT_SPECS : Dictionary = {}
 ## ★ v7.98：异常显示名（取自配置 abnormal_texts），与头顶文字开关无关，供信息面板使用
 static var _status_display_names : Dictionary = {}
 
-static var COLOR_SOULFIRE_READY : Color = Color(0.9098, 0.4902, 0.2667)
-static var COLOR_SOULFIRE_IDLE : Color = Color(1, 1, 1, 1)
 static var COLOR_SHELL : Color = Color(0.35, 0.65, 1.0, 1.0)
 static var COLOR_POISON : Color = Color(0.45, 0.80, 0.30, 1.0)
 static var COLOR_PALE : Color = Color(0.75, 0.75, 0.75, 1.0)
@@ -69,8 +68,6 @@ static func ensure_config_loaded() -> void:
 	var cfg : Dictionary = parsed as Dictionary
 	var colors : Dictionary = cfg.get("colors", {})
 	_colors = colors
-	COLOR_SOULFIRE_READY = _color_of(colors, "soulfire_ready", COLOR_SOULFIRE_READY)
-	COLOR_SOULFIRE_IDLE = _color_of(colors, "soulfire_idle", COLOR_SOULFIRE_IDLE)
 	COLOR_SHELL = _color_of(colors, "shell", COLOR_SHELL)
 	COLOR_POISON = _color_of(colors, "poison", COLOR_POISON)
 	COLOR_PALE = _color_of(colors, "pale", COLOR_PALE)
@@ -148,7 +145,6 @@ static func _fallback_specs() -> void:
 		"burn": {"texture": "res://content/images/ui/statusicon/status_burn_icon.png", "color": COLOR_RED_BURN, "order": 9, "hint": "灼烧"},
 		"bleed": {"texture": "res://content/images/ui/statusicon/status_blooding_icon.png", "color": _pal_or("流血", COLOR_PALE), "order": 10, "hint": "出血（累积满瞬掉 15% 最大生命）"},
 		"death_blight": {"texture": "res://content/images/ui/statusicon/status_dying_icon.png", "color": _pal_or("死亡枯萎", COLOR_PALE), "order": 11, "hint": "死亡枯萎（累积满即死）"},
-		"soulfire": {"texture": "res://content/images/ui/statusicon/status_soulfire_icon.png", "color": COLOR_SOULFIRE_IDLE, "order": 99, "hint": "魂火技能"},
 	}
 
 var _unit : Node2D = null
@@ -156,8 +152,6 @@ var _built : bool = false               # 节点是否已创建（避免重复�
 var _nodes : Dictionary = {}            # id -> TextureRect
 var _number_label : Label = null
 var _global_visible : bool = true       # Tab 开关（与血条同开关）
-var _soulfire_ready : bool = false
-var _soulfire_lack : int = 0
 
 ## ★ v7.62：异常持续回合文字标记（焰N/霜N/伤N，N=剩余回合）已从 status_icons.json 读取。
 ##   中毒走 ICON_SPECS 的绿色图标；易伤/减速是独立状态，读取路径不同，见 _refresh_abnormal_texts。
@@ -243,19 +237,9 @@ func refresh(unit: Node2D, global_visible: bool = true) -> void:
 	_unit = unit
 	_global_visible = global_visible
 	var alive : bool = _is_alive(unit)
-	var is_player : bool = unit.unit_stats != null and unit.unit_stats.team_id == 0
-	# ★ v7.34：状态图标（眩晕/护盾/易伤/隐藏/蓄力/减速/冻寒/中毒/灼烧）敌我双方都要显示——
-	#   敌方被上盾/眩晕等，玩家都需要在头顶看到状态；
-	#   只有魂火倒数（↯N）是我方专属（敌方不持有魂火）。
+	# ★ 魂火技能状态已改由单位 spritesheet 中的 #e7281c 标记像素表达，
+	#   头顶不再显示魂火激活图标；这里只保留异常状态图标。
 	var base_show : bool = alive and global_visible
-
-	# ★ v7.49：魂火图标简化——只有技能就绪（魂火够）才显示黄色闪电；
-	#   未就绪（魂火不足）时图标和倒数数字一律不显示，无技能同样隐藏（仅我方）。
-	var lack : int = SoulFireManager.get_skill_lack(unit)
-	var has_skill : bool = lack >= 0
-	_soulfire_ready = has_skill and lack == 0
-	_soulfire_lack = maxi(0, lack)
-	var soulfire_show : bool = base_show and is_player and _soulfire_ready
 
 	# 逐图标求值 + 排列
 	var visible_ids : Array[String] = []
@@ -263,18 +247,7 @@ func refresh(unit: Node2D, global_visible: bool = true) -> void:
 		var node : TextureRect = _nodes.get(id, null) as TextureRect
 		if node == null:
 			continue
-		var is_shown : bool = false
-		if id == "soulfire":
-			is_shown = soulfire_show
-			var sf_col : Color = COLOR_SOULFIRE_READY if _soulfire_ready else COLOR_SOULFIRE_IDLE
-			var sf_mat : Material = node.material
-			if sf_mat is ShaderMaterial:
-				# 染色走 replace_color 的 assign_color_1，modulate 保持白色
-				(sf_mat as ShaderMaterial).set_shader_parameter("assign_color_1", sf_col)
-			else:
-				node.modulate = sf_col
-		else:
-			is_shown = base_show and _eval_condition(id, unit)
+		var is_shown : bool = base_show and _eval_condition(id, unit)
 		node.visible = is_shown
 		if is_shown:
 			visible_ids.append(id)

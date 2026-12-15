@@ -466,6 +466,7 @@ var doc = {
   selBounds:{x:0,y:0,w:0,h:0},
   floating:null, floatCanvas:null, floatDirty:false,
   grid:{w:32,h:32}, guides:[], fileName:'',
+  pngHandle:null,
   preciseCx:null, preciseCy:null
 };
 var view = { zoom:6, panX:200, panY:100 };
@@ -896,6 +897,7 @@ function newDoc(w,h){
   doc.hasSelection = false; doc.selBounds = {x:0,y:0,w:0,h:0};
   doc.floating=null; doc.floatCanvas=null;
   doc.guides=[]; doc.preciseCx=null; doc.preciseCy=null;
+  doc.pngHandle=null; doc.fileName='';
   doc.imageDirty=true; animPreviewDirty=true;
   _previewMask = null; highlightColor = null;
   _highlightMask = null; _highlightDirty = false;
@@ -4635,6 +4637,27 @@ function download(blob,name){
   document.body.appendChild(a); a.click();
   setTimeout(function(){ document.body.removeChild(a); URL.revokeObjectURL(url); },100);
 }
+function writeBlobToHandle(handle, blob, fallbackName){
+  var write = function(){
+    handle.createWritable().then(function(w){ return w.write(blob).then(function(){ return w.close(); }); })
+      .then(function(){
+        doc.fileName = handle.name;
+        setStatus((currentLang==='zh'?'已覆盖保存：':'Saved over: ') + handle.name);
+      }).catch(function(){ download(blob, fallbackName); });
+  };
+  if(handle.queryPermission){
+    return handle.queryPermission({mode:'readwrite'}).then(function(p){
+      if(p==='granted') return write();
+      if(handle.requestPermission){
+        return handle.requestPermission({mode:'readwrite'}).then(function(p2){
+          if(p2==='granted') write(); else download(blob, fallbackName);
+        }).catch(function(){ download(blob, fallbackName); });
+      }
+      download(blob, fallbackName);
+    }).catch(function(){ download(blob, fallbackName); });
+  }
+  return write();
+}
 function getBaseName(){ return doc.fileName.replace(/\.(png|pxproj|json)$/i,'') || 'sprite'; }
 function buildExportCanvas(){
   syncImageCanvas();
@@ -4653,9 +4676,13 @@ function savePng(saveAs){
   var doSaveToHandle = function(handle){
     exportCanvas.toBlob(function(blob){
       handle.createWritable().then(function(w){ return w.write(blob).then(function(){ return w.close(); }); })
-        .then(function(){ doc.fileName = handle.name; }).catch(function(){});
+        .then(function(){ doc.fileName = handle.name; doc.pngHandle = handle; }).catch(function(){});
     },'image/png');
   };
+  if(!saveAs && doc.pngHandle){
+    exportCanvas.toBlob(function(blob){ if(blob) writeBlobToHandle(doc.pngHandle, blob, defName); },'image/png');
+    return;
+  }
   if(saveAs && window.showSaveFilePicker){
     window.showSaveFilePicker({ suggestedName: defName, types: [{description:'PNG', accept:{'image/png':['.png']}}] })
       .then(doSaveToHandle).catch(function(err){
@@ -4672,45 +4699,64 @@ function savePng(saveAs){
     if(!saveAs) doc.fileName = defName;
   },'image/png');
 }
+function loadPngFile(f, handle){
+  var reader = new FileReader();
+  reader.onload = function(){
+    var img = new Image();
+    img.onload = function(){
+      try {
+        var c = document.createElement('canvas');
+        c.width = img.width; c.height = img.height;
+        var g = c.getContext('2d');
+        g.imageSmoothingEnabled = false;
+        g.drawImage(img,0,0);
+        var id = g.getImageData(0,0,img.width,img.height);
+        doc.width = img.width; doc.height = img.height;
+        doc.layers = [{name:'Background',visible:true,opacity:255,imageData:id}];
+        doc.activeLayer = 0; doc.imageData = doc.layers[0].imageData;
+        doc.imageCanvas = document.createElement('canvas');
+        doc.imageCanvas.width = img.width;
+        doc.imageCanvas.height = img.height;
+        doc.imageCtx = doc.imageCanvas.getContext('2d');
+        doc.selMask = new Uint8Array(img.width*img.height);
+        doc.hasSelection = false; doc.selBounds = {x:0,y:0,w:0,h:0};
+        doc.floating = null; doc.floatCanvas = null;
+        doc.preciseCx = null; doc.preciseCy = null;
+        doc.imageDirty = true; doc.fileName = f.name;
+        doc.pngHandle = handle || null;
+        animPreviewDirty = true; _previewMask = null;
+        highlightColor = null; _highlightMask = null; _highlightDirty = false;
+        _selMaskVersion++;
+        hasImage = true;
+        resetHistory();
+        updateAnimRange(); syncGridInputsFromWH(); refreshLayerList(); refreshColorUsage(); fitToView();
+      } catch(err){ console.error(err); }
+    };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(f);
+}
 function openPng(){
+  // Prefer a File System Access handle so Ctrl+S overwrites the opened PNG.
+  if(typeof window.showOpenFilePicker==='function'){
+    window.showOpenFilePicker({multiple:false,types:[{description:'Image',accept:{'image/*':['.png','.jpg','.jpeg','.gif','.webp','.bmp']}}]})
+      .then(async function(handles){
+        var h = handles && handles[0]; if(!h) return;
+        // Ask for write access now (one prompt at open), so later Ctrl+S is silent.
+        if(h.requestPermission){ try{ await h.requestPermission({mode:'readwrite'}); }catch(e){} }
+        var f = await h.getFile();
+        if(/^image\//.test(f.type)) loadPngFile(f, h);
+        else setStatus(currentLang==='zh'?'请选择图片文件':'Please select an image');
+      }).catch(function(err){ if(err && err.name==='AbortError') return; openPngViaInput(); });
+    return;
+  }
+  openPngViaInput();
+}
+function openPngViaInput(){
   fileInput.accept = 'image/*';
   fileInput.onchange = function(){
     var f = fileInput.files[0];
-    if(!f) return;
-    var reader = new FileReader();
-    reader.onload = function(){
-      var img = new Image();
-      img.onload = function(){
-        try {
-          var c = document.createElement('canvas');
-          c.width = img.width; c.height = img.height;
-          var g = c.getContext('2d');
-          g.imageSmoothingEnabled = false;
-          g.drawImage(img,0,0);
-          var id = g.getImageData(0,0,img.width,img.height);
-          doc.width = img.width; doc.height = img.height;
-          doc.layers = [{name:'Background',visible:true,opacity:255,imageData:id}];
-          doc.activeLayer = 0; doc.imageData = doc.layers[0].imageData;
-          doc.imageCanvas = document.createElement('canvas');
-          doc.imageCanvas.width = img.width;
-          doc.imageCanvas.height = img.height;
-          doc.imageCtx = doc.imageCanvas.getContext('2d');
-          doc.selMask = new Uint8Array(img.width*img.height);
-          doc.hasSelection = false; doc.selBounds = {x:0,y:0,w:0,h:0};
-          doc.floating = null; doc.floatCanvas = null;
-          doc.preciseCx = null; doc.preciseCy = null;
-          doc.imageDirty = true; doc.fileName = f.name;
-          animPreviewDirty = true; _previewMask = null;
-          highlightColor = null; _highlightMask = null; _highlightDirty = false;
-          _selMaskVersion++;
-          hasImage = true;
-          resetHistory();
-          updateAnimRange(); syncGridInputsFromWH(); refreshLayerList(); refreshColorUsage(); fitToView();
-        } catch(err){ console.error(err); }
-      };
-      img.src = reader.result;
-    };
-    reader.readAsDataURL(f);
+    if(f) loadPngFile(f, null);
     fileInput.value = '';
   };
   fileInput.click();
@@ -4780,7 +4826,7 @@ function openProject(){
     reader.onload = function(){
       try {
         var data = JSON.parse(reader.result);
-        loadProjectData(data).then(function(){ doc.fileName = f.name; }).catch(function(err){});
+        loadProjectData(data).then(function(){ doc.fileName = f.name; doc.pngHandle = null; }).catch(function(err){});
       } catch(err){}
     };
     reader.readAsText(f);
@@ -5655,6 +5701,15 @@ function init(){
       view.panX = sx - ipx*view.zoom; view.panY = sy - ipy*view.zoom;
       updateZoomLabel(); requestRender();
     }, {passive:false});
+    // Ctrl/Cmd+S always saves the PNG here, even if an input or a modal has focus.
+    // This prevents the browser from taking over and showing its "Save page" dialog.
+    document.addEventListener('keydown', function(e){
+      if((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 's' || e.key === 'S' || e.code === 'KeyS')){
+        e.preventDefault();
+        e.stopPropagation();
+        if(!e.repeat) savePng(false);
+      }
+    }, true);
     document.addEventListener('keydown', onKeyDown);
     document.addEventListener('keyup', onKeyUp);
     document.addEventListener('paste', handlePasteEvent);
@@ -5687,6 +5742,7 @@ function init(){
         g.imageSmoothingEnabled = false;
         g.drawImage(im,0,0);
         var id = g.getImageData(0,0,w,h);
+        doc.pngHandle = null;
         doc.width = w; doc.height = h;
         doc.layers = [{name:'Background',visible:true,opacity:255,imageData:id}];
         doc.activeLayer = 0;

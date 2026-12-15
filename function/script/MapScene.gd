@@ -365,6 +365,9 @@ func _apply_hero_color():
 	mat.shader = shader
 	mat.set_shader_parameter("target_color_1", Config.SPRITESHEET_TARGET["primary"])
 	mat.set_shader_parameter("target_color_2", Config.SPRITESHEET_TARGET["secondary"])
+	# 地图小人不需要魂火技能态，标记像素按不可用（黑色）显示。
+	mat.set_shader_parameter("target_color_3", Config.SPRITESHEET_TARGET["soulfire_marker"])
+	mat.set_shader_parameter("assign_color_3", Config.SOULFIRE_MARKER_OFF_COLOR)
 	var colors : Dictionary = Config.get_team_colors(0)
 	mat.set_shader_parameter("assign_color_1", colors["primary"])
 	mat.set_shader_parameter("assign_color_2", colors["secondary"])

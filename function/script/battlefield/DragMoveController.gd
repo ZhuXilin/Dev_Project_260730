@@ -577,6 +577,17 @@ func _cancel():
 # ============================================================
 #  攻击 / 治疗判定
 # ============================================================
+## 与 CombatManager.get_attackable_targets() 完全同一口径的有效最大射程。
+## 过去拖拽寻路只按普攻射程算，导致「狙击 +2」/「弓手爆发 +2」就绪时，
+## 拖到敌人身上只会走近一点却不弹攻击面板——因为寻路找不到"普攻射程内"的落点，
+## 最后走了 _find_closest_reachable_cell 的纯移动分支。
+func _get_effective_max_range(unit: Unit) -> int:
+	if unit == null or unit.unit_stats == null: return 0
+	var s = unit.unit_stats
+	return int(s.attack_range) + int(unit.bonus_attack_range) \
+			+ CombatManager.get_active_skill_range_bonus(unit) \
+			+ CombatManager.get_burst_range_bonus(unit)
+
 func _is_target_in_range(target : Unit) -> bool:
 	var unit = _pressing_unit
 	if unit == null or target == null: return false
@@ -584,20 +595,18 @@ func _is_target_in_range(target : Unit) -> bool:
 	var s = unit.unit_stats
 	if s.weapon_name == "": return false
 
-	# 与 CombatManager.get_attackable_targets 保持同一口径：就绪主动技能的
-	# range_bonus 会临时扩大可攻击范围（如「狙击」+2、「龙息」+1）。
-	var skill_bonus : int = CombatManager.get_active_skill_range_bonus(unit)
+	# 与 CombatManager.get_attackable_targets 保持同一口径：就绪主动技能
+	# （狙击 +2）与爆发态（弓手 +2）都会临时扩大可攻击范围。
+	var max_range : int = _get_effective_max_range(unit)
 
 	if target.unit_stats.team_id == unit.unit_stats.team_id:
 		if s.weapon_category == "staff":
-			var max_range : int = s.attack_range + unit.bonus_attack_range + skill_bonus
 			var dist = abs(unit.grid_cell.x - target.grid_cell.x) + abs(unit.grid_cell.y - target.grid_cell.y)
 			return dist >= s.min_attack_range and dist <= max_range
 		else:
 			var dist = abs(unit.grid_cell.x - target.grid_cell.x) + abs(unit.grid_cell.y - target.grid_cell.y)
 			return dist <= 1
 	else:
-		var max_range : int = s.attack_range + unit.bonus_attack_range + skill_bonus
 		var dist = abs(unit.grid_cell.x - target.grid_cell.x) + abs(unit.grid_cell.y - target.grid_cell.y)
 		return dist >= s.min_attack_range and dist <= max_range
 
@@ -618,7 +627,8 @@ func _find_attack_path(target : Unit) -> Array:
 	if s.weapon_name == "": return []
 
 	var min_range : int = s.min_attack_range
-	var max_range : int = s.attack_range + unit.bonus_attack_range
+	# ★ 移动攻击落点也按有效射程算：狙击/爆发就绪时不必硬走到普攻射程内。
+	var max_range : int = _get_effective_max_range(unit)
 
 	var reachable = UnitManager.get_reachable_cells(
 		unit.grid_cell, unit.remaining_move, unit)
@@ -648,7 +658,7 @@ func _find_heal_path(target : Unit) -> Array:
 	
 	var s = unit.unit_stats
 	if s.weapon_category == "staff":
-		max_range = s.attack_range + unit.bonus_attack_range
+		max_range = _get_effective_max_range(unit)
 		min_range = s.min_attack_range
 	else:
 		max_range = 1
@@ -720,9 +730,8 @@ func _do_move_and_attack_async(unit : Unit, path : Array, target : Unit):
 		if s.weapon_name != "":
 			var dist = abs(unit.grid_cell.x - target.grid_cell.x) \
 					+ abs(unit.grid_cell.y - target.grid_cell.y)
-			# ★ v5.9：移动后攻击也要算上就绪主动技能的射程加成（狙击 +2）
-			var max_r : int = s.attack_range + unit.bonus_attack_range \
-					+ CombatManager.get_active_skill_range_bonus(unit)
+			# ★ 移动后攻击与寻路/目标判定共用有效射程（狙击 +2、爆发 +2）。
+			var max_r : int = _get_effective_max_range(unit)
 			if dist >= s.min_attack_range and dist <= max_r:
 				_show_attack_menu(unit, target, true)
 
@@ -753,7 +762,8 @@ func _do_move_and_heal_async(unit : Unit, path : Array, target : Unit):
 		
 		var s = unit.unit_stats
 		if s.weapon_category == "staff":
-			var max_r = s.attack_range + unit.bonus_attack_range
+			# 与治疗寻路/目标判定同口径（技能与爆发加成同样影响治疗射程）。
+			var max_r = _get_effective_max_range(unit)
 			if dist >= s.min_attack_range and dist <= max_r:
 				in_range = true
 		else:
@@ -855,18 +865,20 @@ func _show_attack_menu(attacker: Unit, target: Unit, _is_after_move: bool) -> vo
 
 	# 目标只因主动技能 range_bonus 才可达时（如狙击 +2），禁用普攻，
 	# 并且只保留射程加成足以覆盖该距离的技能，避免越距普攻。
+	# ★ 爆发态（弓手 +2）是普攻射程的一部分，不能把它误判成"只能靠技能"。
 	if not target_is_ally:
 		var atk_s = attacker.unit_stats
 		var base_max : int = atk_s.attack_range + attacker.bonus_attack_range
+		var burst_bonus : int = CombatManager.get_burst_range_bonus(attacker)
 		var dist : int = abs(attacker.grid_cell.x - target.grid_cell.x) \
 			+ abs(attacker.grid_cell.y - target.grid_cell.y)
-		if dist > base_max or dist < atk_s.min_attack_range:
+		if dist > base_max + burst_bonus or dist < atk_s.min_attack_range:
 			normal_attack_available = false
 			normal_available = normal_heal_available
 			var ranged_skills : Array = []
 			for sd in available_skills:
 				var bonus : int = int(sd.effect_params.get("range_bonus", 0))
-				if base_max + bonus >= dist:
+				if base_max + burst_bonus + bonus >= dist:
 					ranged_skills.append(sd)
 			available_skills = ranged_skills
 
@@ -920,7 +932,8 @@ func _show_attack_menu(attacker: Unit, target: Unit, _is_after_move: bool) -> vo
 		# ★ v5.9：目标只因技能射程加成才够得着、但魂火不足或技能未就绪时，
 		#   不能静默回退成普通攻击（会越距且看不出魂火是否消耗）。
 		var atk_s0 = attacker.unit_stats
-		var base_max0 : int = atk_s0.attack_range + attacker.bonus_attack_range
+		var base_max0 : int = atk_s0.attack_range + attacker.bonus_attack_range \
+				+ CombatManager.get_burst_range_bonus(attacker)
 		var dist0 : int = abs(attacker.grid_cell.x - target.grid_cell.x) \
 			+ abs(attacker.grid_cell.y - target.grid_cell.y)
 		if dist0 > base_max0:
@@ -1149,7 +1162,8 @@ func _update_attack_preview(unit_cell : Vector2i, from_self : bool = false):
 		_redraw_highlights({}, _pressing_unit.grid_cell)
 		return
 
-	var max_range : int = s.attack_range + unit.bonus_attack_range
+	# 预览范围也要反映技能/爆发加成，否则玩家看不到狙击射程内的敌人。
+	var max_range : int = _get_effective_max_range(unit)
 	var min_range : int = s.min_attack_range
 	var origin_cell : Vector2i = unit.grid_cell if from_self else unit_cell
 

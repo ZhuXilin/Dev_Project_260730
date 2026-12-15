@@ -2,8 +2,6 @@
   "_说明": "头顶状态图标与颜色配置。GameDataEditor→数值编辑→状态图标 页可直接编辑，保存后运行时刷新。show_abnormal_texts=false 时隐藏异常剩余回合文字(焰N/伤N)，异常状态仍用图标表达。",
   "show_abnormal_texts": false,
   "colors": {
-    "soulfire_ready": "#e87d44",
-    "soulfire_idle": "#ffffff",
     "shell": "#5aa6ff",
     "poison": "#73cc4d",
     "pale": "#bfbfbf",
@@ -119,12 +117,6 @@
       "color": "死亡枯萎",
       "order": 11,
       "hint": "死亡枯萎（累积满即死）"
-    },
-    "soulfire": {
-      "texture": "res://content/images/ui/statusicon/status_soulfire_icon.png",
-      "color": "soulfire_idle",
-      "order": 99,
-      "hint": "魂火技能"
     },
     "atk_up": {
       "texture": "res://content/images/ui/statusicon/status_up_icon.png",
