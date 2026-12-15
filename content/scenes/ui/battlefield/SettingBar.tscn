@@ -5,6 +5,7 @@
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_plain"]
 
 [node name="SettingBar" type="CanvasLayer" unique_id=976224142]
+layer = 2
 
 [node name="SettingPanel" type="PanelContainer" parent="." unique_id=1427150764]
 anchors_preset = 15

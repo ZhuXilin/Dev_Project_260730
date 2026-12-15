@@ -15,6 +15,20 @@
 [ext_resource type="PackedScene" uid="uid://coywhlbv4e5xs" path="res://content/scenes/ui/battlefield/SettingBar.tscn" id="30_settingbar"]
 [ext_resource type="PackedScene" uid="uid://bwskxaknuph6w" path="res://content/scenes/ui/battlefield/TeamViewLayer.tscn" id="31_teamviewlayer"]
 [ext_resource type="PackedScene" uid="uid://dnpuqss31s4ae" path="res://content/scenes/ui/battlefield/SettingMenuLayer.tscn" id="33_settingmenulayer"]
+[ext_resource type="Shader" path="res://content/resource/shader/post_bloom.gdshader" id="40_postbloom"]
+[ext_resource type="Script" path="res://function/script/battlefield/PostBloomGlow.gd" id="41_postbloomglow"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_postbloom"]
+shader = ExtResource("40_postbloom")
+shader_parameter/enabled = true
+shader_parameter/threshold = 0.66
+shader_parameter/min_saturation = 0.45
+shader_parameter/sat_softness = 0.12
+shader_parameter/softness = 0.05
+shader_parameter/intensity = 10.0
+shader_parameter/radius = 4
+shader_parameter/pixel_step = Vector2(0.0025, 0.0041666667)
+shader_parameter/tint = Color(1, 0.62, 0.3, 1)
 
 [node name="Battlefield" type="Node2D" unique_id=1906074632 groups=["hide_soul_display"]]
 script = ExtResource("1_s4k4j")
@@ -54,3 +68,16 @@ metadata/_custom_type_script = "uid://sv7rgtcqa6h6"
 [node name="UIManager" type="Node" parent="." unique_id=1171059645]
 script = ExtResource("6_i6ecf")
 metadata/_custom_type_script = "uid://bo74kd1bl2qfb"
+
+[node name="PostEffect" type="CanvasLayer" parent="."]
+layer = 1
+
+[node name="Bloom" type="ColorRect" parent="PostEffect"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+material = SubResource("ShaderMaterial_postbloom")
+script = ExtResource("41_postbloomglow")

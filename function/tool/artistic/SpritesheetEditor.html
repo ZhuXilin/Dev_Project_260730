@@ -59,6 +59,16 @@ input[type=checkbox]{accent-color:#2d6cdf;margin-right:4px}
 #anim-label{color:#ffd23c;font-family:ui-monospace,Consolas,monospace;font-size:11px;font-weight:600;letter-spacing:.3px;flex-shrink:0}
 #statusbar{flex:0 0 auto;display:flex;align-items:center;padding:5px 12px;background:#26262b;border-top:1px solid #111;font-size:12px;color:#a7aeb9}
 #status{color:#a7aeb9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+#status.save-ok{flex:0 0 auto;color:#5ef08a;font-weight:700;background:rgba(46,204,113,.16);border:1px solid rgba(94,240,138,.6);border-radius:10px;padding:1px 10px;letter-spacing:.2px;animation:savePop .22s ease-out}
+#status.save-err{flex:0 0 auto;color:#ff8b8b;font-weight:600}
+@keyframes savePop{0%{transform:scale(.9);opacity:.35}100%{transform:scale(1);opacity:1}}
+#empty-overlay{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#5d6673;font-size:14px;pointer-events:none;z-index:5}
+#empty-overlay .eo-icon{font-size:46px;opacity:.45}
+.unsaved-box{min-width:400px}
+.unsaved-box p{color:#b7bec9;font-size:12px;line-height:1.7;margin:0 0 6px}
+.unsaved-box .actions button.discard{color:#ff9b9b}
+.unsaved-box .actions button.primary{background:#2d6cdf;border-color:#4a8cf5;color:#fff}
+.unsaved-box .actions button.primary:hover{background:#3a7ce8}
 #tool-hint{color:#a7aeb9;margin-left:16px;white-space:nowrap;opacity:0.8;}
 #brush-info{color:#a7aeb9;margin-left:16px;white-space:nowrap;opacity:0.8;}
 #coord{font-family:ui-monospace,Consolas,monospace;color:#888;margin-left:auto;white-space:nowrap;}
@@ -161,6 +171,7 @@ input[type=checkbox]{accent-color:#2d6cdf;margin-right:4px}
     <span class="sep"></span>
     <button id="btn-open-png" data-i18n="btn.openPng" data-i18n-title="tt.openPng" title="Open PNG">Open PNG</button>
     <button id="btn-open-proj" data-i18n="btn.openProj" data-i18n-title="tt.openProj" title="Open Project">Open Project</button>
+    <button id="btn-close-doc" data-i18n="btn.closeDoc" data-i18n-title="tt.closeDoc" title="Close">Close</button>
     <button id="btn-save-as-png" data-i18n="btn.savePng" data-i18n-title="tt.savePng" title="Save As PNG">Save As PNG</button>
     <button id="btn-save-as-proj" data-i18n="btn.saveProj" data-i18n-title="tt.saveProj" title="Save As Project">Save As Project</button>
     <span class="sep"></span>
@@ -200,7 +211,7 @@ input[type=checkbox]{accent-color:#2d6cdf;margin-right:4px}
     <button id="btn-lang-toggle" title="Switch Language">EN</button>
   </div>
   <div id="workarea">
-    <div id="canvas-wrap"><canvas id="canvas"></canvas></div>
+    <div id="canvas-wrap"><canvas id="canvas"></canvas><div id="empty-overlay"><div class="eo-icon">🖼</div><div data-i18n="empty.hint">No image open — click "Open PNG" or drop an image here</div></div></div>
     <aside id="sidebar">
       <div class="section">
         <h3 data-i18n="section.grid">Grid / Cells</h3>
@@ -373,6 +384,7 @@ input[type=checkbox]{accent-color:#2d6cdf;margin-right:4px}
   <div data-act="new" data-i18n="menu.new">New…</div>
   <div data-act="open-png" data-i18n="menu.openPng">Open PNG…</div>
   <div data-act="open-proj" data-i18n="menu.openProj">Open Project…</div>
+  <div data-act="close-doc" data-i18n="menu.closeDoc">Close</div>
   <hr>
   <div data-act="save" data-i18n="menu.save">Save PNG</div>
   <div data-act="save-as" data-i18n="menu.saveAs">Save As PNG…</div>
@@ -466,7 +478,7 @@ var doc = {
   selBounds:{x:0,y:0,w:0,h:0},
   floating:null, floatCanvas:null, floatDirty:false,
   grid:{w:32,h:32}, guides:[], fileName:'',
-  pngHandle:null,
+  pngHandle:null, projHandle:null,
   preciseCx:null, preciseCy:null
 };
 var view = { zoom:6, panX:200, panY:100 };
@@ -536,7 +548,108 @@ var deleteColorMode = {
   threshold: 0, matchedMask: null, matchedCount: 0, hasTarget: false
 };
 
-function setStatus(s){ if(statusEl) statusEl.textContent = s; }
+var saveMsgTimer = 0;
+function setStatus(s){
+  if(statusEl){ statusEl.textContent = s; statusEl.classList.remove('save-ok','save-err'); }
+  if(saveMsgTimer){ clearTimeout(saveMsgTimer); saveMsgTimer = 0; }
+}
+function showSaveSuccess(s){
+  if(!statusEl) return;
+  statusEl.textContent = '✓ ' + s;
+  statusEl.classList.remove('save-err');
+  statusEl.classList.add('save-ok');
+  if(saveMsgTimer) clearTimeout(saveMsgTimer);
+  saveMsgTimer = setTimeout(function(){ if(statusEl) statusEl.classList.remove('save-ok'); saveMsgTimer = 0; }, 6000);
+}
+function showSaveError(s){
+  if(!statusEl) return;
+  statusEl.textContent = s;
+  statusEl.classList.remove('save-ok');
+  statusEl.classList.add('save-err');
+  if(saveMsgTimer) clearTimeout(saveMsgTimer);
+  saveMsgTimer = setTimeout(function(){ if(statusEl) statusEl.classList.remove('save-err'); saveMsgTimer = 0; }, 6000);
+}
+function setEmptyOverlay(on){
+  var el = document.getElementById('empty-overlay');
+  if(el) el.style.display = on ? 'flex' : 'none';
+}
+/* ===== 未保存修改跟踪（内容指纹，保存成功后即视为干净） ===== */
+var savedSig = null;
+function computeDocSignature(){
+  if(!hasImage) return null;
+  var h = 2166136261;
+  function mix(v){ h ^= v; h = Math.imul(h, 16777619); }
+  mix(doc.width); mix(doc.height); mix(doc.layers.length); mix(doc.activeLayer);
+  for(var i=0;i<doc.layers.length;i++){
+    var L = doc.layers[i];
+    var nm = L.name || '';
+    for(var k=0;k<nm.length;k++) mix(nm.charCodeAt(k));
+    mix(L.visible ? 1 : 0); mix(L.opacity | 0);
+    var d = L.imageData && L.imageData.data;
+    if(d){
+      var u = new Uint32Array(d.buffer, d.byteOffset, d.byteLength >> 2);
+      mix(u.length);
+      for(var j=0;j<u.length;j++){ h ^= u[j]; h = Math.imul(h, 16777619); }
+    }
+  }
+  if(doc.floating && doc.floating.data){
+    var fl = doc.floating, fd = fl.data;
+    mix(fl.x); mix(fl.y); mix(fl.w); mix(fl.h);
+    for(var f=0;f<fd.length;f++){ h ^= fd[f]; h = Math.imul(h, 16777619); }
+  }
+  mix(doc.grid.w); mix(doc.grid.h);
+  for(var g=0;g<doc.guides.length;g++){ mix(doc.guides[g].axis); mix(doc.guides[g].pos); }
+  return doc.width + 'x' + doc.height + ':' + (h >>> 0).toString(16);
+}
+function isDocDirty(){ return hasImage && savedSig !== null && computeDocSignature() !== savedSig; }
+function markSavedBaseline(){ savedSig = computeDocSignature(); }
+function askUnsavedChanges(actionDesc){
+  return new Promise(function(resolve){
+    if(!hasImage || !isDocDirty()){ resolve('discard'); return; }
+    var zh = currentLang === 'zh';
+    var name = doc.fileName || (zh ? '未命名' : 'Untitled');
+    var back = document.createElement('div');
+    back.className = 'modal-back';
+    back.innerHTML = '<div class="modal unsaved-box" role="dialog" aria-modal="true">'
+      + '<h2>' + (zh ? '有未保存的修改' : 'Unsaved Changes') + '</h2>'
+      + '<p>' + (zh ? '当前图片「' + name + '」有尚未保存的修改。' : 'The image "' + name + '" has unsaved changes.')
+      + '<br>' + (zh ? '在' + actionDesc + '之前，是否先保存？' : 'Do you want to save before ' + actionDesc + '?') + '</p>'
+      + '<div class="actions">'
+      + '<button type="button" class="uns-cancel">' + (zh ? '取消' : 'Cancel') + '</button>'
+      + '<button type="button" class="discard">' + (zh ? '不保存' : "Don't Save") + '</button>'
+      + '<button type="button" class="primary uns-save">' + (zh ? '保存' : 'Save') + '</button>'
+      + '</div></div>';
+    document.body.appendChild(back);
+    modalOpen = true;
+    var closed = false;
+    function finish(v){
+      if(closed) return;
+      closed = true; modalOpen = false;
+      if(back.parentNode) document.body.removeChild(back);
+      document.removeEventListener('keydown', onKey, true);
+      resolve(v);
+    }
+    function onKey(ev){
+      if(ev.key === 'Escape'){ ev.preventDefault(); ev.stopPropagation(); finish('cancel'); }
+      else if(ev.key === 'Enter' || ev.key === 'NumpadEnter'){ ev.preventDefault(); ev.stopPropagation(); var b = back.querySelector('.uns-save'); if(b) b.click(); }
+    }
+    document.addEventListener('keydown', onKey, true);
+    back.querySelector('.uns-cancel').addEventListener('click', function(){ finish('cancel'); });
+    back.querySelector('.discard').addEventListener('click', function(){ finish('discard'); });
+    back.querySelector('.uns-save').addEventListener('click', function(){ finish('save'); });
+    back.addEventListener('mousedown', function(e){ if(e.target === back) finish('cancel'); });
+  });
+}
+async function guardUnsavedChanges(actionDesc){
+  if(!hasImage || !isDocDirty()) return true;
+  var r = await askUnsavedChanges(actionDesc);
+  if(r === 'cancel') return false;
+  if(r === 'save'){
+    var ok = await new Promise(function(resolve){ savePng(false, function(done){ resolve(!!done); }); });
+    return !!ok;
+  }
+  return true;
+}
 function requestRender(){ needsRender = true; }
 function clamp(v,a,b){ return v<a?a:(v>b?b:v); }
 function clampByte(v){ v = Math.round(v); return v<0?0:(v>255?255:v); }
@@ -897,7 +1010,7 @@ function newDoc(w,h){
   doc.hasSelection = false; doc.selBounds = {x:0,y:0,w:0,h:0};
   doc.floating=null; doc.floatCanvas=null;
   doc.guides=[]; doc.preciseCx=null; doc.preciseCy=null;
-  doc.pngHandle=null; doc.fileName='';
+  doc.pngHandle=null; doc.projHandle=null; doc.fileName='';
   doc.imageDirty=true; animPreviewDirty=true;
   _previewMask = null; highlightColor = null;
   _highlightMask = null; _highlightDirty = false;
@@ -905,6 +1018,8 @@ function newDoc(w,h){
   hasImage = true;
   resetHistory();
   syncGridInputsFromWH(); refreshLayerList(); refreshColorUsage();
+  setEmptyOverlay(false);
+  markSavedBaseline();
 }
 function resizeDocWithAnchor(w,h,anchor){
   w=Math.max(1,w|0); h=Math.max(1,h|0);
@@ -988,6 +1103,7 @@ function setActiveLayer(idx, skipRefresh){
   requestRender();
 }
 function addLayer(){
+  if(!hasImage) return;
   if(doc.floating){ commitFloat(); commitHistory(); }
   var newLayer = {name:'Layer '+(doc.layers.length+1),visible:true,opacity:255,imageData:new ImageData(doc.width,doc.height)};
   var idx = doc.activeLayer+1;
@@ -998,6 +1114,7 @@ function addLayer(){
   refreshLayerList(); commitHistory(); refreshColorUsage(); requestRender();
 }
 function duplicateLayer(){
+  if(!hasImage) return;
   if(doc.floating){ commitFloat(); commitHistory(); }
   var L = doc.layers[doc.activeLayer];
   var dup = {name:L.name+' copy',visible:L.visible,opacity:L.opacity,imageData:new ImageData(new Uint8ClampedArray(L.imageData.data),doc.width,doc.height)};
@@ -1008,6 +1125,7 @@ function duplicateLayer(){
   refreshLayerList(); commitHistory(); refreshColorUsage(); requestRender();
 }
 function deleteLayer(){
+  if(!hasImage) return;
   if(doc.layers.length <= 1){ setStatus(currentLang==='zh'?'至少保留一个图层':'Keep at least one layer'); return; }
   if(doc.floating){ commitFloat(); commitHistory(); }
   doc.layers.splice(doc.activeLayer,1);
@@ -1017,6 +1135,7 @@ function deleteLayer(){
   refreshLayerList(); commitHistory(); refreshColorUsage(); requestRender();
 }
 function moveLayer(dir){
+  if(!hasImage) return;
   var i = doc.activeLayer, j = i+dir;
   if(j<0 || j>=doc.layers.length) return;
   if(doc.floating){ commitFloat(); commitHistory(); }
@@ -1049,6 +1168,7 @@ function clearLayerDropIndicators(){
   for(var i=0;i<items.length;i++) items[i].classList.remove('drag-over-top','drag-over-bottom');
 }
 function mergeDown(){
+  if(!hasImage) return;
   var i = doc.activeLayer;
   if(i<=0){ setStatus(currentLang==='zh'?'下方没有图层':'No layer below'); return; }
   if(doc.floating){ commitFloat(); commitHistory(); }
@@ -1080,6 +1200,7 @@ function mergeDown(){
   refreshLayerList(); commitHistory(); refreshColorUsage(); requestRender();
 }
 function flattenVisible(){
+  if(!hasImage) return;
   if(doc.floating){ commitFloat(); commitHistory(); }
   var W = doc.width, H = doc.height;
   var out = new Uint8ClampedArray(W*H*4);
@@ -1108,11 +1229,13 @@ function flattenVisible(){
   refreshLayerList(); commitHistory(); refreshColorUsage(); requestRender();
 }
 function toggleLayerVisible(idx){
+  if(!hasImage || !doc.layers[idx]) return;
   doc.layers[idx].visible = !doc.layers[idx].visible;
   doc.imageDirty = true; _highlightDirty = true;
   refreshLayerList(); commitHistory(); refreshColorUsage(); requestRender();
 }
 function renameLayer(idx,newName){
+  if(!hasImage || !doc.layers[idx]) return;
   if(!newName) newName = 'Layer';
   doc.layers[idx].name = newName;
   refreshLayerList(); commitHistory();
@@ -1309,6 +1432,7 @@ function applyRectSelection(r,mode){
   recalcBounds();
 }
 function selectAll(){
+  if(!hasImage) return;
   if(doc.floating){ commitFloat(); }
   doc.preciseCx = null; doc.preciseCy = null;
   doc.selMask.fill(1); recalcBounds(); requestRender(); commitHistory();
@@ -1316,17 +1440,20 @@ function selectAll(){
 // ★ 选择工具（V/M）下的 Ctrl+A：全选"当前画布区域"——单格视图只选当前格，
 //   全图视图等价于整张图。语义对齐 PS 的 Select All（选的是你正在看的画布）。
 function selectCanvasArea(){
+  if(!hasImage) return;
   if(doc.floating){ commitFloat(); }
   doc.preciseCx = null; doc.preciseCy = null;
   applyRectSelection({x:0, y:0, w:doc.width, h:doc.height}, SEL_REPLACE);
   requestRender(); commitHistory();
 }
 function deselectAll(){
+  if(!hasImage) return;
   doc.selMask.fill(0);
   doc.preciseCx = null; doc.preciseCy = null;
   recalcBounds(); requestRender(); commitHistory();
 }
 function invertSelection(){
+  if(!hasImage) return;
   // 浮动选区时先落回图层，否则 selMask 已被 beginFloat 清空、反选会变成“全选”
   if(doc.floating){ commitFloat(); commitHistory(); }
   for(var i=0;i<doc.selMask.length;i++) doc.selMask[i] = doc.selMask[i] ? 0 : 1;
@@ -1795,6 +1922,7 @@ function render(){
   var W = canvas.width/dpr, H = canvas.height/dpr;
   ctx.fillStyle = '#141418';
   ctx.fillRect(0,0,W,H);
+  if(!hasImage) return;
   syncImageCanvas();
   var z = view.zoom, px = view.panX, py = view.panY;
   var srcX=0, srcY=0, srcW=doc.width, srcH=doc.height;
@@ -3453,6 +3581,7 @@ function applyPastedImageData(imageData, asLayer, originOverride){
   recalcBounds(); commitHistory(); refreshColorUsage(); requestRender();
 }
 function handlePasteEvent(e){
+  if(!hasImage) return;
   if(!e.clipboardData) return;
   if(e.target && e.target.tagName === 'INPUT') return;
   var items = e.clipboardData.items;
@@ -3497,6 +3626,7 @@ function resolvePointerButton(e){
   return btn;
 }
 function onCanvasMouseDown(e){
+  if(!hasImage) return;
   if(rotState) { e.preventDefault(); return; }
   var ae = document.activeElement;
   if(ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA')) ae.blur();
@@ -4078,6 +4208,13 @@ function onKeyDown(e){
     }
     return;
   }
+  if(!hasImage){
+    if(!e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey){
+      if(e.code === 'Digit1' || e.code === 'Numpad1'){ e.preventDefault(); openPng(); return; }
+      if(e.code === 'Digit3' || e.code === 'Numpad3'){ e.preventDefault(); openProject(); return; }
+    }
+    return;
+  }
   var tag = (e.target && e.target.tagName) ? e.target.tagName : '';
   var isInput = (tag === 'INPUT' || tag === 'TEXTAREA');
   var isNumberInput = (tag === 'INPUT' && e.target.type === 'number');
@@ -4298,6 +4435,15 @@ function tickAnim(now){
   }
 }
 function renderAnimPreview(){
+  if(!hasImage){
+    animPreview.width = 1; animPreview.height = 1;
+    animPreview.style.width = '1px'; animPreview.style.height = '1px';
+    animPreviewCtx.clearRect(0,0,1,1);
+    animPreviewDirty = false;
+    if(animLabel) animLabel.textContent = '';
+    if(animCursor) animCursor.style.display = 'none';
+    return;
+  }
   var W = doc.width, H = doc.height;
   animPreview.width = W; animPreview.height = H;
   animPreviewCtx.clearRect(0,0,W,H);
@@ -4637,26 +4783,20 @@ function download(blob,name){
   document.body.appendChild(a); a.click();
   setTimeout(function(){ document.body.removeChild(a); URL.revokeObjectURL(url); },100);
 }
-function writeBlobToHandle(handle, blob, fallbackName){
-  var write = function(){
-    handle.createWritable().then(function(w){ return w.write(blob).then(function(){ return w.close(); }); })
-      .then(function(){
-        doc.fileName = handle.name;
-        setStatus((currentLang==='zh'?'已覆盖保存：':'Saved over: ') + handle.name);
-      }).catch(function(){ download(blob, fallbackName); });
-  };
-  if(handle.queryPermission){
-    return handle.queryPermission({mode:'readwrite'}).then(function(p){
-      if(p==='granted') return write();
-      if(handle.requestPermission){
-        return handle.requestPermission({mode:'readwrite'}).then(function(p2){
-          if(p2==='granted') write(); else download(blob, fallbackName);
-        }).catch(function(){ download(blob, fallbackName); });
-      }
-      download(blob, fallbackName);
-    }).catch(function(){ download(blob, fallbackName); });
+// 必须在用户手势（Ctrl+S 按键 / 保存按钮点击）内同步调用 requestPermission，
+// 不能等 toBlob 等异步回调之后再请求，否则 Chrome 会因缺少手势而拒绝，导致误走下载。
+function requestWritePermission(handle){
+  if(!handle) return Promise.resolve(false);
+  if(handle.requestPermission){
+    try {
+      var pr = handle.requestPermission({mode:'readwrite'});
+      return Promise.resolve(pr).then(function(p){ return p === 'granted'; }).catch(function(){ return false; });
+    } catch(e){ return Promise.resolve(false); }
   }
-  return write();
+  if(handle.queryPermission){
+    return handle.queryPermission({mode:'readwrite'}).then(function(p){ return p === 'granted'; }).catch(function(){ return false; });
+  }
+  return Promise.resolve(true);
 }
 function getBaseName(){ return doc.fileName.replace(/\.(png|pxproj|json)$/i,'') || 'sprite'; }
 function buildExportCanvas(){
@@ -4668,36 +4808,63 @@ function buildExportCanvas(){
   cx2.drawImage(doc.imageCanvas,0,0);
   return c;
 }
-function savePng(saveAs){
+function savePng(saveAs, onDone){
+  if(!hasImage){ setStatus(currentLang==='zh'?'请先打开图片':'Open an image first'); if(onDone) onDone(false); return; }
   if(doc.floating){ commitFloat(); commitHistory(); }
   syncImageCanvas();
   var exportCanvas = buildExportCanvas();
   var defName = getBaseName()+'.png';
-  var doSaveToHandle = function(handle){
+  var zh = currentLang === 'zh';
+  var finish = function(ok){ if(ok) markSavedBaseline(); if(onDone) onDone(!!ok); };
+  var saveFail = function(){ showSaveError(zh?'保存失败：无法导出 PNG':'Save failed: could not export PNG'); finish(false); };
+  var writeToHandle = function(handle){
     exportCanvas.toBlob(function(blob){
+      if(!blob){ saveFail(); return; }
       handle.createWritable().then(function(w){ return w.write(blob).then(function(){ return w.close(); }); })
-        .then(function(){ doc.fileName = handle.name; doc.pngHandle = handle; }).catch(function(){});
+        .then(function(){
+          doc.fileName = handle.name; doc.pngHandle = handle;
+          showSaveSuccess((zh?'保存成功：':'Saved successfully: ') + handle.name);
+          finish(true);
+        }).catch(function(err){
+          showSaveError((zh?'保存失败：':'Save failed: ') + (err && err.message ? err.message : err));
+          finish(false);
+        });
     },'image/png');
   };
-  if(!saveAs && doc.pngHandle){
-    exportCanvas.toBlob(function(blob){ if(blob) writeBlobToHandle(doc.pngHandle, blob, defName); },'image/png');
-    return;
-  }
-  if(saveAs && window.showSaveFilePicker){
+  var downloadPng = function(name){
+    exportCanvas.toBlob(function(blob){
+      if(!blob){ saveFail(); return; }
+      download(blob, name);
+      doc.fileName = name;
+      showSaveSuccess((zh?'保存成功（已下载）：':'Saved (downloaded): ') + name);
+      finish(true);
+    },'image/png');
+  };
+  var pickAndSave = function(){
+    if(typeof window.showSaveFilePicker !== 'function'){ downloadPng(defName); return; }
     window.showSaveFilePicker({ suggestedName: defName, types: [{description:'PNG', accept:{'image/png':['.png']}}] })
-      .then(doSaveToHandle).catch(function(err){
-        if(err && err.name === 'AbortError') return;
+      .then(function(handle){ doc.pngHandle = handle; writeToHandle(handle); })
+      .catch(function(err){
+        if(err && err.name === 'AbortError'){ if(onDone) onDone(false); return; }
         var fallbackName = prompt('PNG filename:', defName);
-        if(fallbackName === null) return;
+        if(fallbackName === null){ if(onDone) onDone(false); return; }
         if(!/\.png$/i.test(fallbackName)) fallbackName += '.png';
-        exportCanvas.toBlob(function(blob){ download(blob, fallbackName); },'image/png');
+        downloadPng(fallbackName);
       });
+  };
+  if(saveAs){ pickAndSave(); return; }
+  // 覆盖保存（Ctrl+S / 保存）：优先写回原文件句柄
+  if(doc.pngHandle){
+    var h = doc.pngHandle;
+    requestWritePermission(h).then(function(granted){
+      if(granted){ writeToHandle(h); return; }
+      showSaveError(zh?'保存失败：没有原文件的写入权限，请用「另存为 PNG」重新选择文件':'Save failed: no write permission for the original file, use Save As');
+      finish(false);
+    });
     return;
   }
-  exportCanvas.toBlob(function(blob){
-    download(blob, defName);
-    if(!saveAs) doc.fileName = defName;
-  },'image/png');
+  // 没有文件句柄（拖入 / 输入框打开）：弹出保存选择器让用户选中原文件覆盖，并记住句柄
+  pickAndSave();
 }
 function loadPngFile(f, handle){
   var reader = new FileReader();
@@ -4724,19 +4891,23 @@ function loadPngFile(f, handle){
         doc.preciseCx = null; doc.preciseCy = null;
         doc.imageDirty = true; doc.fileName = f.name;
         doc.pngHandle = handle || null;
+        doc.projHandle = null;
         animPreviewDirty = true; _previewMask = null;
         highlightColor = null; _highlightMask = null; _highlightDirty = false;
         _selMaskVersion++;
         hasImage = true;
         resetHistory();
         updateAnimRange(); syncGridInputsFromWH(); refreshLayerList(); refreshColorUsage(); fitToView();
+        setEmptyOverlay(false);
+        markSavedBaseline();
       } catch(err){ console.error(err); }
     };
     img.src = reader.result;
   };
   reader.readAsDataURL(f);
 }
-function openPng(){
+async function openPng(){
+  if(!(await guardUnsavedChanges(currentLang==='zh'?'打开其他图片':'opening another image'))) return;
   // Prefer a File System Access handle so Ctrl+S overwrites the opened PNG.
   if(typeof window.showOpenFilePicker==='function'){
     window.showOpenFilePicker({multiple:false,types:[{description:'Image',accept:{'image/*':['.png','.jpg','.jpeg','.gif','.webp','.bmp']}}]})
@@ -4782,9 +4953,12 @@ function dataURLToImageData(dataURL,W,H){
     img.src = dataURL;
   });
 }
-function saveProject(saveAs){
+function saveProject(saveAs, onDone){
+  if(!hasImage){ setStatus(currentLang==='zh'?'请先打开图片':'Open an image first'); if(onDone) onDone(false); return; }
   if(doc.floating){ commitFloat(); commitHistory(); }
   syncImageCanvas();
+  var zh = currentLang === 'zh';
+  var finish = function(ok){ if(ok) markSavedBaseline(); if(onDone) onDone(!!ok); };
   var defName = getBaseName()+'.pxproj';
   var layers = doc.layers.map(function(L){ return {name:L.name,visible:L.visible,opacity:L.opacity,png:imageDataToDataURL(L.imageData)}; });
   var data = {
@@ -4801,24 +4975,71 @@ function saveProject(saveAs){
     penPressureSize: ui.penPressureSize
   };
   var blob = new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
-  if(saveAs && window.showSaveFilePicker){
-    window.showSaveFilePicker({ suggestedName: defName, types: [{description:'Project', accept:{'application/json':['.pxproj']}}] })
-      .then(function(handle){
-        handle.createWritable().then(function(w){ return w.write(blob).then(function(){ return w.close(); }); })
-          .then(function(){ doc.fileName = handle.name; }).catch(function(){});
+  var writeToHandle = function(handle){
+    handle.createWritable().then(function(w){ return w.write(blob).then(function(){ return w.close(); }); })
+      .then(function(){
+        doc.fileName = handle.name; doc.projHandle = handle;
+        showSaveSuccess((zh?'工程保存成功：':'Project saved: ') + handle.name);
+        finish(true);
       }).catch(function(err){
-        if(err && err.name === 'AbortError') return;
-        var fb = prompt('Project filename:', defName);
-        if(fb === null) return;
-        if(!/\.pxproj$/i.test(fb)) fb += '.pxproj';
-        download(blob, fb);
+        showSaveError((zh?'工程保存失败：':'Project save failed: ') + (err && err.message ? err.message : err));
+        finish(false);
       });
+  };
+  var downloadProj = function(name){
+    download(blob, name);
+    doc.fileName = name;
+    showSaveSuccess((zh?'工程保存成功（已下载）：':'Project saved (downloaded): ') + name);
+    finish(true);
+  };
+  var pickAndSave = function(){
+    if(typeof window.showSaveFilePicker !== 'function'){ downloadProj(defName); return; }
+    window.showSaveFilePicker({ suggestedName: defName, types: [{description:'Project', accept:{'application/json':['.pxproj']}}] })
+      .then(function(handle){ doc.projHandle = handle; writeToHandle(handle); })
+      .catch(function(err){
+        if(err && err.name === 'AbortError'){ if(onDone) onDone(false); return; }
+        var fb = prompt('Project filename:', defName);
+        if(fb === null){ if(onDone) onDone(false); return; }
+        if(!/\.pxproj$/i.test(fb)) fb += '.pxproj';
+        downloadProj(fb);
+      });
+  };
+  if(saveAs){ pickAndSave(); return; }
+  if(doc.projHandle){
+    var h = doc.projHandle;
+    requestWritePermission(h).then(function(granted){
+      if(granted){ writeToHandle(h); return; }
+      showSaveError(zh?'工程保存失败：没有原工程的写入权限，请用「另存为工程」重新选择文件':'Project save failed: no write permission for the original file, use Save As');
+      finish(false);
+    });
     return;
   }
-  download(blob, defName);
-  if(!saveAs) doc.fileName = defName;
+  pickAndSave();
 }
-function openProject(){
+async function openProject(){
+  if(!(await guardUnsavedChanges(currentLang==='zh'?'打开其他工程':'opening another project'))) return;
+  if(typeof window.showOpenFilePicker === 'function'){
+    window.showOpenFilePicker({multiple:false,types:[{description:'Project',accept:{'application/json':['.pxproj','.json']}}]})
+      .then(async function(handles){
+        var h = handles && handles[0]; if(!h) return;
+        try { await h.requestPermission({mode:'readwrite'}); } catch(e){}
+        var f = await h.getFile();
+        var text = await f.text();
+        try {
+          var data = JSON.parse(text);
+          await loadProjectData(data);
+          doc.fileName = f.name; doc.pngHandle = null; doc.projHandle = h;
+          markSavedBaseline();
+        } catch(err){
+          console.error('open project failed', err);
+          setStatus(currentLang==='zh'?'打开工程失败：文件格式无效':'Open project failed: invalid file');
+        }
+      }).catch(function(err){ if(err && err.name==='AbortError') return; openProjectViaInput(); });
+    return;
+  }
+  openProjectViaInput();
+}
+function openProjectViaInput(){
   fileInput.accept = '.pxproj,.json,application/json';
   fileInput.onchange = function(){
     var f = fileInput.files[0]; if(!f) return;
@@ -4826,7 +5047,7 @@ function openProject(){
     reader.onload = function(){
       try {
         var data = JSON.parse(reader.result);
-        loadProjectData(data).then(function(){ doc.fileName = f.name; doc.pngHandle = null; }).catch(function(err){});
+        loadProjectData(data).then(function(){ doc.fileName = f.name; doc.pngHandle = null; doc.projHandle = null; markSavedBaseline(); }).catch(function(err){});
       } catch(err){}
     };
     reader.readAsText(f);
@@ -4911,6 +5132,51 @@ async function loadProjectData(data){
   }
   syncColorInputs();
   resetHistory(); refreshLayerList(); refreshColorUsage(); fitToView(); updateAnimCursor(); requestRender();
+  setEmptyOverlay(false);
+  markSavedBaseline();
+}
+function closeDocument(){
+  if(!hasImage) return;
+  stopAnimKeyPlayback();
+  stopPlay();
+  if(transformState) cancelTransform();
+  if(rotState) rotState = null;
+  if(cpActive) closeColorPicker();
+  if(deleteColorMode.active) closeDeleteColorMode();
+  if(_floatPanel) closeFloatingPanel();
+  drag.mode = null;
+  hasImage = false;
+  savedSig = null;
+  doc.layers = []; doc.activeLayer = 0;
+  doc.width = 0; doc.height = 0;
+  doc.imageData = null;
+  doc.selMask = new Uint8Array(0);
+  doc.hasSelection = false; doc.selBounds = {x:0,y:0,w:0,h:0};
+  doc.floating = null; doc.floatCanvas = null; doc.floatDirty = false;
+  doc.preciseCx = null; doc.preciseCy = null;
+  doc.guides = []; doc.pngHandle = null; doc.projHandle = null; doc.fileName = '';
+  doc.imageDirty = true; animPreviewDirty = true;
+  _previewMask = null; highlightColor = null; _highlightMask = null; _highlightDirty = false;
+  _selMaskVersion++;
+  resetHistory();
+  syncGridInputsFromWH();
+  refreshLayerList();
+  refreshColorUsage();
+  updateAnimRange();
+  renderAnimPreview();
+  setEmptyOverlay(true);
+  requestRender();
+  if(statusEl && statusEl.classList.contains('save-ok')){
+    // 从「未保存修改」弹窗选择保存并关闭时，保留底部保存成功提示
+    statusEl.classList.add('save-ok');
+  } else {
+    setStatus(currentLang==='zh'?'已关闭':'Closed');
+  }
+}
+async function closeDocumentWithGuard(){
+  if(!hasImage){ setStatus(currentLang==='zh'?'当前没有打开的图片或工程':'No image or project is open'); return; }
+  if(!(await guardUnsavedChanges(currentLang==='zh'?'关闭当前图片/工程':'closing the current image/project'))) return;
+  closeDocument();
 }
 function exportCustomPalette(){
   var arr = ui.paletteCustom.map(function(c){ return rgbToHex(c); });
@@ -5087,6 +5353,7 @@ var I18N = {
   'menu.edit': {zh:'编辑 ▾', en:'Edit ▾'},
   'btn.openPng': {zh:'打开 PNG', en:'Open PNG'},
   'btn.openProj': {zh:'打开工程', en:'Open Project'},
+  'btn.closeDoc': {zh:'关闭', en:'Close'},
   'btn.savePng': {zh:'另存 PNG', en:'Save As PNG'},
   'btn.saveProj': {zh:'另存工程', en:'Save As Project'},
   'btn.splitExport': {zh:'拆分导出…', en:'Split Export…'},
@@ -5159,7 +5426,10 @@ var I18N = {
   'btn.selInvShort': {zh:'反选', en:'Invert'}, 'btn.selCellShort': {zh:'选格', en:'Cell'},
   'btn.delSelShort': {zh:'删除', en:'Del'}, 'btn.cropSelShort': {zh:'裁切', en:'Crop'},
   'menu.new': {zh:'新建…', en:'New…'}, 'menu.openPng': {zh:'打开 PNG…', en:'Open PNG…'},
-  'menu.openProj': {zh:'打开工程…', en:'Open Project…'}, 'menu.save': {zh:'保存 PNG', en:'Save PNG'},
+  'menu.openProj': {zh:'打开工程…', en:'Open Project…'},
+  'menu.closeDoc': {zh:'关闭', en:'Close'},
+  'empty.hint': {zh:'未打开图片或工程 — 点击「打开 PNG / 打开工程」或将图片拖到此处', en:'No image or project open — click "Open PNG" / "Open Project" or drop an image here'},
+  'menu.save': {zh:'保存 PNG', en:'Save PNG'},
   'menu.saveAs': {zh:'另存为 PNG…', en:'Save As PNG…'}, 'menu.saveProj': {zh:'保存工程', en:'Save Project'},
   'menu.saveProjAs': {zh:'另存为工程…', en:'Save As Project…'}, 'menu.undo': {zh:'撤销', en:'Undo'},
   'menu.redo': {zh:'重做', en:'Redo'}, 'menu.selAll': {zh:'全选', en:'Select All'},
@@ -5177,6 +5447,7 @@ var I18N = {
 var I18N_TITLE = {
   'tt.openPng': {zh:'打开 PNG', en:'Open PNG'},
   'tt.openProj': {zh:'打开工程', en:'Open Project'},
+  'tt.closeDoc': {zh:'关闭当前图片 / 工程', en:'Close current image / project'},
   'tt.savePng': {zh:'另存 PNG', en:'Save As PNG'},
   'tt.saveProj': {zh:'另存工程', en:'Save As Project'},
   'tt.select': {zh:'选择 (V)', en:'Select (V)'},
@@ -5275,21 +5546,26 @@ function initMenus(){
     })(items[j]);
   }
 }
-function handleMenuAction(act){
+async function handleMenuAction(act){
   if(transformState) cancelTransform();
   switch(act){
     case 'new':
-      var w = parseInt(prompt('Width:', doc.width),10);
+      if(!(await guardUnsavedChanges(currentLang==='zh'?'新建画布':'creating a new canvas'))) return;
+      var w = parseInt(prompt('Width:', doc.width||128),10);
       if(!isFinite(w)||w<1) return;
-      var h = parseInt(prompt('Height:', doc.height),10);
+      var h = parseInt(prompt('Height:', doc.height||128),10);
       if(!isFinite(h)||h<1) return;
       newDoc(w,h); fitToView(); updateAnimRange(); break;
     case 'open-png': openPng(); break;
     case 'open-proj': openProject(); break;
+    case 'close-doc': closeDocumentWithGuard(); break;
     case 'save': savePng(false); break;
     case 'save-as': savePng(true); break;
     case 'save-proj': saveProject(false); break;
     case 'save-proj-as': saveProject(true); break;
+  }
+  if(!hasImage) return;
+  switch(act){
     case 'undo': doUndo(); break;
     case 'redo': doRedo(); break;
     case 'select-all': selectAll(); break;
@@ -5323,6 +5599,7 @@ function bindUI(){
   });
   document.getElementById('btn-open-png').addEventListener('click', openPng);
   document.getElementById('btn-open-proj').addEventListener('click', openProject);
+  document.getElementById('btn-close-doc').addEventListener('click', closeDocumentWithGuard);
   document.getElementById('btn-save-as-png').addEventListener('click', function(){ savePng(true); });
   document.getElementById('btn-save-as-proj').addEventListener('click', function(){ saveProject(true); });
   document.getElementById('btn-bg').addEventListener('click', cycleBackground);
@@ -5727,42 +6004,67 @@ function init(){
     ['dragenter','dragover'].forEach(function(t){ document.addEventListener(t, function(e){ e.preventDefault(); }); });
     document.addEventListener('drop', function(e){
       e.preventDefault();
-      var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      var dt = e.dataTransfer;
+      var f = dt && dt.files && dt.files[0];
       if(!f) return;
       if(!/^image\//.test(f.type)) return;
-      var url = URL.createObjectURL(f);
-      var im = new Image();
-      im.onload = function(){
-        URL.revokeObjectURL(url);
-        var w = im.naturalWidth, h = im.naturalHeight;
-        if(!w||!h) return;
-        var c = document.createElement('canvas');
-        c.width = w; c.height = h;
-        var g = c.getContext('2d');
-        g.imageSmoothingEnabled = false;
-        g.drawImage(im,0,0);
-        var id = g.getImageData(0,0,w,h);
-        doc.pngHandle = null;
-        doc.width = w; doc.height = h;
-        doc.layers = [{name:'Background',visible:true,opacity:255,imageData:id}];
-        doc.activeLayer = 0;
-        doc.imageData = doc.layers[0].imageData;
-        doc.imageCanvas = document.createElement('canvas');
-        doc.imageCanvas.width = w; doc.imageCanvas.height = h;
-        doc.imageCtx = doc.imageCanvas.getContext('2d');
-        doc.selMask = new Uint8Array(w*h);
-        doc.hasSelection = false; doc.selBounds = {x:0,y:0,w:0,h:0};
-        doc.floating = null; doc.floatCanvas = null;
-        doc.preciseCx = null; doc.preciseCy = null;
-        doc.imageDirty = true; doc.fileName = f.name;
-        animPreviewDirty = true; _previewMask = null;
-        highlightColor = null; _highlightMask = null; _highlightDirty = false;
-        _selMaskVersion++;
-        hasImage = true;
-        resetHistory(); updateAnimRange(); syncGridInputsFromWH();
-        refreshLayerList(); refreshColorUsage(); fitToView();
-      };
-      im.src = url;
+      // 必须在 drop 事件同步阶段获取文件句柄（DataTransferItem 在事件结束后会失效），
+      // 这样 Ctrl+S 才能直接写回原文件，而不是弹出保存对话框。
+      var handlePromise = null;
+      try {
+        var items = dt.items;
+        if(items && items.length){
+          var it = null;
+          for(var i=0;i<items.length;i++){ if(items[i].kind === 'file'){ it = items[i]; break; } }
+          if(it && typeof it.getAsFileSystemHandle === 'function'){
+            handlePromise = it.getAsFileSystemHandle().catch(function(){ return null; });
+          }
+        }
+      } catch(err){ handlePromise = null; }
+      guardUnsavedChanges(currentLang==='zh'?'打开其他图片':'opening another image').then(function(ok){
+        if(!ok) return;
+        Promise.resolve(handlePromise).then(function(handle){
+          var url = URL.createObjectURL(f);
+          var im = new Image();
+          im.onload = function(){
+            URL.revokeObjectURL(url);
+            var w = im.naturalWidth, h = im.naturalHeight;
+            if(!w||!h) return;
+            var c = document.createElement('canvas');
+            c.width = w; c.height = h;
+            var g = c.getContext('2d');
+            g.imageSmoothingEnabled = false;
+            g.drawImage(im,0,0);
+            var id = g.getImageData(0,0,w,h);
+            doc.pngHandle = (handle && handle.kind === 'file') ? handle : null;
+            doc.projHandle = null;
+            doc.width = w; doc.height = h;
+            doc.layers = [{name:'Background',visible:true,opacity:255,imageData:id}];
+            doc.activeLayer = 0;
+            doc.imageData = doc.layers[0].imageData;
+            doc.imageCanvas = document.createElement('canvas');
+            doc.imageCanvas.width = w; doc.imageCanvas.height = h;
+            doc.imageCtx = doc.imageCanvas.getContext('2d');
+            doc.selMask = new Uint8Array(w*h);
+            doc.hasSelection = false; doc.selBounds = {x:0,y:0,w:0,h:0};
+            doc.floating = null; doc.floatCanvas = null;
+            doc.preciseCx = null; doc.preciseCy = null;
+            doc.imageDirty = true; doc.fileName = f.name;
+            animPreviewDirty = true; _previewMask = null;
+            highlightColor = null; _highlightMask = null; _highlightDirty = false;
+            _selMaskVersion++;
+            hasImage = true;
+            resetHistory(); updateAnimRange(); syncGridInputsFromWH();
+            refreshLayerList(); refreshColorUsage(); fitToView();
+            setEmptyOverlay(false);
+            markSavedBaseline();
+          };
+          im.src = url;
+        });
+      });
+    });
+    window.addEventListener('beforeunload', function(e){
+      if(isDocDirty()){ e.preventDefault(); e.returnValue = ''; }
     });
     syncColorInputs(); updateZoomLabel(); updateAnimRange();
     setBrushSize(1);

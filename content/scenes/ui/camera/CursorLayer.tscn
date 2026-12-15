@@ -3,6 +3,7 @@
 [ext_resource type="Texture2D" uid="uid://6hj46po8h6vj" path="res://content/images/system/cursor_001.png" id="1_cur"]
 
 [node name="CursorLayer" type="CanvasLayer" unique_id=875779178]
+layer = 2
 
 [node name="Cursor" type="TextureRect" parent="." unique_id=413974319]
 anchors_preset = 8

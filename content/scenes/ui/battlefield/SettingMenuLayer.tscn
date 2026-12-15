@@ -6,6 +6,7 @@
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_plain"]
 
 [node name="SettingMenuLayer" type="CanvasLayer" unique_id=1745572386]
+layer = 2
 
 [node name="SettingMenuPanel" type="Panel" parent="." unique_id=1481471532]
 anchors_preset = -1

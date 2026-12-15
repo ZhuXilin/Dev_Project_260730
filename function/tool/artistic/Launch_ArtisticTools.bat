@@ -34,13 +34,12 @@ echo   2  TextureRescale
 echo   3  Both tools (two windows)
 echo   0  Exit
 echo.
-set "CH="
-set /p "CH=Select [0-3]: "
-if "%CH%"=="0" exit /b 0
-if "%CH%"=="1" goto launch1
-if "%CH%"=="2" goto launch2
-if "%CH%"=="3" goto launch3
-goto menu
+echo Press 0-3 to launch directly (no Enter needed).
+choice /C 0123 /N /M "Select [0-3]: "
+if errorlevel 4 goto launch3
+if errorlevel 3 goto launch2
+if errorlevel 2 goto launch1
+exit /b 0
 
 :launch1
 start "" "%BROWSER%" %FLAGS% --app="%TOOLDIR%SpritesheetEditor.html"

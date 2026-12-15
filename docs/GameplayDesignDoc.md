@@ -392,6 +392,11 @@
 
 **攻击格预览**：悬停攻击菜单中的技能项时，地图橙色高亮该技能的实际影响格；移到普攻项或取消菜单时恢复原攻击范围。
 
+**攻击菜单期间保留目标信息面板（v8.x）**：菜单弹出时把**目标单位**的信息面板钉在屏幕上，玩家对着面板上的
+攻/防/减伤判断选普攻还是技能、能打多少血。菜单期间 `CursorController` 只隐藏自绘光标、不再发 `request_hide_info`；
+面板若被别的路径（切回合 / 对话收尾）藏掉，按 `DragMoveController.get_attack_menu_target()` 补回显示。
+菜单关闭（选中 / 取消 / 强制收起）时清空目标并照常隐藏。
+
 状态图标（护甲/眩晕/隐藏/易伤/蓄力/减速/冻寒/中毒/灼烧）与魂火倒数统一由 `combat/UnitStatusIcons.gd` 管理，图标/颜色从 `config/status_icons.json` 读；护盾/眩晕/隐藏/蓄力的字段落地由 `combat/CombatStatus.gd` 负责。圣伤已并入易伤（`StatusManager.VULNERABLE`），不再单列。
 
 ### 3.4 转职身份（v7.22 重构）
@@ -1029,10 +1034,15 @@ add_child(p)
 - `setup(layout_id, values, overrides)`：`values` 是 `{行 key: 数值}`；数值行按增量显示（带正负号 + 涨绿跌红），
   字符串行按原样显示（`format: "text"`）。`overrides` 支持 `subtitle_args` / `subtitle` / `title` / `hint` / `layer` / `arm_delay`。
 - 布局表里每条 layout 控制：`title`、`subtitle_format`、`rows`（行序）、`colors`、`dim_color`、`panel_min_width`、
+  `panel_valign`（`center` 屏幕正中 / `top` 贴顶）、`panel_margin_top`、`rows_per_line`（每行摆几项，1 = 竖排）、
   `body_separation` / `row_h_separation` / `row_v_separation`、`empty_text`、`hint`、`close_on`、`arm_delay`、`font_size`。
 - `rows` 元素写纯字符串时，行标签自动取 `UIConst.ATTR_LABELS`（属性中文名的**全游戏唯一真源**）；
   需要覆盖时写对象 `{"key": "...", "label": "...", "format": "delta|text|raw"}`。
-- `arm_delay`：弹出后短暂屏蔽输入的静默期，防止触发击杀的那次点击顺带把面板关掉。
+- `level_up` 当前取值：`panel_valign = "top"`、`panel_margin_top = 36`、`rows_per_line = 4`、`panel_min_width = 150`、`arm_delay = 0.5`。
+  效果是**贴顶（距顶 36px）、横排、更扁**（8 项时两行 4 列，面板 150×66；旧版竖排是 168×117），字号不变，
+  既让玩家能看到是哪个单位升级，又不会挡住战场中央。
+- `arm_delay`：弹出后屏蔽输入的静默期，防止触发击杀的那次点击顺带把面板关掉；
+  `level_up` 取 0.5 秒，留出阅读时间。静默期内任何点击 / 按键都无效。
 - **暂停归属**：`InfoPanelUI` 自己**不碰** `get_tree().paused`，由调用方统一开关（升级场景里是 `Battlefield` 的队列）。
 - 场景缺失 / 加载失败时，`Battlefield._instantiate_info_panel()` 返回 `null`，调用方清空队列并恢复暂停，不会把游戏永久卡住。
 
@@ -1365,6 +1375,68 @@ max_hp / 力量 / 敏捷 / 智力 / 信仰 / 移动
 - 按钮统一字号 8，标准确认 / 取消 / 关闭按钮最小尺寸 64×24。
 - 纯图标按钮与场景切换箭头不适用统一字号规则。
 - 文本按钮内边距由按钮专用 stylebox 决定，保证横向宽于纵向高度。
+
+### 16.6 战场后处理（Bloom）与魂火呼吸（v8.x）
+
+**为什么手写而不是用 WorldEnvironment.glow**：项目渲染器是 `gl_compatibility`，`glow` 只支持 Forward+ / Mobile。
+所以 bloom 用 `canvas_item` 屏幕后处理实现：`content/resource/shader/post_bloom.gdshader`。
+
+**挂载位置**：`Battlefield.tscn` 里的 `PostEffect`（CanvasLayer，`layer = 1`）→ 子节点 `Bloom`（全屏 ColorRect，挂 ShaderMaterial + `function/script/battlefield/PostBloomGlow.gd`）。
+`PostBloomGlow.gd` 只做一件事：把「1 个逻辑像素在 UV 空间的大小」写进 `pixel_step`（视口尺寸变化时重写），
+因为采样网格是按逻辑像素步长走的。
+
+| 层 | 内容 | 是否吃 bloom |
+|---|---|---|
+| 0 | 地图 / 单位 / 攻击特效 | ✅ 是 |
+| 1 | **PostEffect（bloom 本身）** | — |
+| 2 | 光标层、伤害跳字、胜利 / 设置 / 队伍查看 / 回合遮罩 | ❌ 否（抬到 2 层，保持锐利） |
+| 5 / 6 | HUD / 单位信息面板 | ❌ 否 |
+| 128 | 通用信息面板等模态框 | ❌ 否 |
+
+**参数**（场景里 ShaderMaterial 可调）：
+
+| uniform | 默认 | 说明 |
+|---|---:|---|
+| `threshold` | 0.66 | 亮度阈值（8bit 帧缓冲没有真 HDR，这里用亮度代替） |
+| `min_saturation` | 0.45 | **饱和度阈值**：白/灰物体 sat≈0 直接出局，避免白砖/石墙泛光 |
+| `sat_softness` | 0.12 | 饱和度软化带 |
+| `softness` | 0.05 | 亮度阈值软化带，避免硬边 |
+| `intensity` | 10.0 | 泛光强度（锥形卷积对 1px 源稀释很大，所以数值偏大；半径缩小时同步调低） |
+| `radius` | 4 | **半径，单位 = 逻辑像素**（400×240 视口下的像素）；采样数 ≈ π·radius²（4 → 约 49 次） |
+| `pixel_step` | (1/400, 1/240) | 1 个逻辑像素的 UV 大小，由 `PostBloomGlow.gd` 按视口尺寸写入 |
+| `tint` | (1.0, 0.62, 0.30) | 光晕染色：压住绿/蓝通道，让光晕保持魂火橙而不是白光 |
+| `enabled` | true | 总开关 |
+
+**双阈值（亮度 + 饱和度）**：
+- 只靠亮度会把地图上的白色墓碑 / 石墙 / 白砖一起点亮（它们亮度 ≈ 1.0）。
+- 白色 / 灰色物体 sat ≈ 0；单位副色 `#e9cfd1` 亮度 ≈ 0.834、sat ≈ 0.11，都被 `min_saturation = 0.45` 挡掉。
+- 只有被 `soulfire_hdr_gain` 推亮的魂火橙（峰值 ≈ (1.0, 0.66, 0.36)，亮度 0.713、sat 0.639）才越过双阈值。
+
+**采样方式（为什么不是环形采样）**：
+魂火标记在 spritesheet 里每个动作帧只有 **1 个像素**（各 `unit_*.png` 整张 16 帧合计才 4~14 px）。
+黄金角螺旋采样时绝大多数采样点落不到这 1 个像素上 → 光晕变成稀疏散点、时有时无。
+现在改成**逻辑像素网格卷积**：以 1 个逻辑像素为步长遍历半径内的每个像素（`radius = 4` → 约 49 次采样），
+1px 的标记必然被采样点命中，光晕是连续平滑的锥形衰减 `1 - d/radius`，按全部采样点权重和归一。
+
+**颜色（为什么不会发白）**：
+1. 魂火峰值取 `soulfire_hdr_gain = 0.35`，峰值色 ≈ (1.0, 0.66, 0.36) 仍是鲜亮橙色（gain 太大时红/绿通道一起顶到 1 会变成 (1,1,0.64) 近白）。
+2. 光晕色 = 命中像素色 × `tint`(1, 0.62, 0.30) × `intensity`，绿/蓝被压到 r 的 ~0.41 / ~0.11。
+3. 合成前按 glow 的**最大通道整体归一**（`glow /= max(gmax, 1.0)`），保持色相，不逐通道钳制。
+4. 用 **screen 混合** `base + glow * (1 - base)` 叠回底图：魂火标记本体（已经很亮）只吃到少量叠加，不会被糊成白点；
+   四周的暗背景 / 草地则完整吃到橙色光晕。
+
+**魂火呼吸（`replace_color.gdshader`）**：
+
+```glsl
+float pulse = 0.5 + 0.5 * sin(TIME * soulfire_pulse_speed);   // 周期约 3.1 秒
+marker_color = mix(vec3(0.0), assign_color_3, pulse);
+marker_color *= 1.0 + soulfire_hdr_gain * pow(pulse, 4.0);    // ★ v8.x：只在顶端做提亮
+```
+
+- `soulfire_hdr_gain` 默认 **0.35**（`hint_range(0, 2)`）。`pow(pulse, 4)` 让中段几乎不受影响，只有顶端被推亮。
+- Compatibility 是 8bit 帧缓冲，>1 会被钳到 1；峰值 (1, 0.66, 0.36) 亮度 0.713 已足够越过 bloom 的 0.66 阈值，
+  且保持饱和度 0.639（不会被饱和度阈值反过来挡掉）。
+- 呼吸周期内约 **23%** 的时间（`pulse ≥ 0.88` 的顶端区间）会泛光，即「一呼一吸一亮」。
 
 ---
 

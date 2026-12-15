@@ -45,6 +45,19 @@ body{font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Mi
 .handle[data-dir=w]{left:-6px;top:calc(50% - 5.5px);cursor:ew-resize}
 .status{flex:0 0 auto;display:flex;align-items:center;gap:18px;padding:5px 12px;background:#22252b;border-top:1px solid #33383f;color:#a7aeb9;font-size:12px;font-variant-numeric:tabular-nums;overflow:hidden;white-space:nowrap}
 .status .msg{color:#a7aeb9}
+.status .msg.ok{color:#5ef08a;background:rgba(46,204,113,.16);border:1px solid rgba(94,240,138,.6);padding:1px 10px;border-radius:10px;font-weight:700;letter-spacing:.2px;animation:savePop .22s ease-out}
+.status .msg.err{color:#ff8b8b;font-weight:600}
+@keyframes savePop{0%{transform:scale(.9);opacity:.35}100%{transform:scale(1);opacity:1}}
+.unsaved-back{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:4000}
+.unsaved-box{background:#2a2a30;border:1px solid #444;border-radius:8px;padding:18px 20px;min-width:360px;max-width:480px;box-shadow:0 12px 44px rgba(0,0,0,.75);color:#dfe3e9}
+.unsaved-box h3{margin:0 0 8px;font-size:14px;color:#fff;font-weight:600}
+.unsaved-box p{margin:0 0 16px;font-size:12px;color:#b7bec9;line-height:1.6}
+.unsaved-actions{display:flex;justify-content:flex-end;gap:8px}
+.unsaved-actions button{font:inherit;font-size:12px;padding:6px 14px;border-radius:6px;border:1px solid #444;background:#353a42;color:#dfe3e9;cursor:pointer}
+.unsaved-actions button:hover{background:#424852}
+.unsaved-actions button.primary{background:#2d6cdf;border-color:#4a8cf5;color:#fff}
+.unsaved-actions button.primary:hover{background:#3a7ce8}
+.unsaved-actions button.discard{color:#ff9b9b}
 .status .hist{color:#a7aeb9}
 .status .sel-info{color:#a7aeb9}
 .status .hint{color:#767e8a;font-size:12px}
@@ -301,6 +314,8 @@ body{font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Mi
   var hasImage = false, targetW = 0, targetH = 0;
   var zoom = 1, panX = 0, panY = 0;
   var baseName = 'image', fileHandle = null;
+  var savedSig = null;          // 上次载入/保存时的内容指纹，用于判断是否有未保存修改
+  var unsavedDialogOpen = false;
   var history = [], histIndex = -1;
   var drag = null, panDrag = null;
   var selectionMode = true;
@@ -342,7 +357,73 @@ body{font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Mi
   function $(id){ return document.getElementById(id); }
   function clamp(v,a,b){ return v<a?a:(v>b?b:v); }
   function tr(zh, en){ return currentLang === 'zh' ? zh : en; }
-  function setMsg(t,ac){ if(!stMsg) return; stMsg.textContent=t||''; clearTimeout(msgTimer); if(t&&ac) msgTimer=setTimeout(function(){ stMsg.textContent=''; },ac); }
+  function setMsg(t,ac,kind){
+    if(!stMsg) return;
+    stMsg.textContent = t || '';
+    stMsg.className = 'msg' + (kind ? ' ' + kind : '');
+    clearTimeout(msgTimer);
+    if(t && ac) msgTimer = setTimeout(function(){ stMsg.textContent = ''; stMsg.className = 'msg'; }, ac);
+  }
+  function showSaveSuccess(text){ setMsg('✓ ' + text, 6000, 'ok'); }
+  function clearMsgIfNotOk(){ if(stMsg && stMsg.classList.contains('ok')) return; setMsg(''); }
+  function showSaveError(text){ setMsg(text, 3500, 'err'); }
+  function computeSignature(){
+    if(!hasImage) return null;
+    // 真实像素转换面板预览期间以备份为准，预览不算修改
+    var arr = pixelBackup ? pixelBackup.src32 : src32;
+    var tw = pixelBackup ? pixelBackup.targetW : targetW;
+    var th = pixelBackup ? pixelBackup.targetH : targetH;
+    var h = 2166136261;
+    function mix(v){ h ^= v; h = Math.imul(h, 16777619); }
+    mix(tw); mix(th); mix(arr ? arr.length : 0);
+    if(arr){ for(var i=0;i<arr.length;i++){ h ^= arr[i]; h = Math.imul(h, 16777619); } }
+    return tw + 'x' + th + ':' + (h >>> 0).toString(16);
+  }
+  function isDirty(){ return hasImage && savedSig !== null && computeSignature() !== savedSig; }
+  function markSaved(){ savedSig = computeSignature(); }
+  function askUnsaved(actionZh, actionEn){
+    return new Promise(function(resolve){
+      if(!isDirty()){ resolve('discard'); return; }
+      var back = document.createElement('div');
+      back.className = 'unsaved-back';
+      var fname = (baseName || 'image') + '.png';
+      back.innerHTML = '<div class="unsaved-box" role="dialog" aria-modal="true">'
+        + '<h3>' + tr('有未保存的修改', 'Unsaved Changes') + '</h3>'
+        + '<p>' + tr('图片「' + fname + '」有尚未保存的修改。', 'The image "' + fname + '" has unsaved changes.')
+        + '<br>' + tr('在' + actionZh + '之前，是否先保存？', 'Do you want to save before ' + actionEn + '?') + '</p>'
+        + '<div class="unsaved-actions">'
+        + '<button type="button" class="cancel">' + tr('取消', 'Cancel') + '</button>'
+        + '<button type="button" class="discard">' + tr('不保存', "Don't Save") + '</button>'
+        + '<button type="button" class="primary save">' + tr('保存', 'Save') + '</button>'
+        + '</div></div>';
+      document.body.appendChild(back);
+      unsavedDialogOpen = true;
+      var done = false;
+      function finish(v){
+        if(done) return;
+        done = true; unsavedDialogOpen = false;
+        document.removeEventListener('keydown', onKey, true);
+        if(back.parentNode) back.parentNode.removeChild(back);
+        resolve(v);
+      }
+      function onKey(ev){
+        if(ev.key === 'Escape'){ ev.preventDefault(); ev.stopPropagation(); finish('cancel'); }
+        else if(ev.key === 'Enter'){ ev.preventDefault(); ev.stopPropagation(); var b = back.querySelector('.save'); if(b) b.click(); }
+      }
+      document.addEventListener('keydown', onKey, true);
+      back.querySelector('.cancel').addEventListener('click', function(){ finish('cancel'); });
+      back.querySelector('.discard').addEventListener('click', function(){ finish('discard'); });
+      back.querySelector('.save').addEventListener('click', function(){ finish('save'); });
+      back.addEventListener('mousedown', function(e){ if(e.target === back) finish('cancel'); });
+    });
+  }
+  async function guardUnsaved(actionZh, actionEn){
+    if(!isDirty()) return true;
+    var r = await askUnsaved(actionZh, actionEn);
+    if(r === 'cancel') return false;
+    if(r === 'save') return !!(await doSave());
+    return true;
+  }
   function fmtZoom(z){ var p=z*100; if(p>=100) return p.toFixed(0)+'%'; if(p>=10) return p.toFixed(1)+'%'; return p.toFixed(2)+'%'; }
   function rgbToHex(r,g,b){ return '#'+r.toString(16).padStart(2,'0')+g.toString(16).padStart(2,'0')+b.toString(16).padStart(2,'0'); }
 
@@ -373,7 +454,7 @@ body{font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Mi
     'btn.open':      {zh:'打开图片',   en:'Open Image'},
     'btn.save':      {zh:'保存 PNG',   en:'Save PNG'},
     'btn.saveAs':    {zh:'另存为…',    en:'Save As…'},
-    'btn.close':     {zh:'关闭',       en:'Close'},
+    'btn.close':     {zh:'关闭图片',   en:'Close Image'},
     'btn.undo':      {zh:'撤销',       en:'Undo'},
     'btn.redo':      {zh:'重做',       en:'Redo'},
     'btn.reset':     {zh:'原始尺寸',   en:'Original Size'},
@@ -1822,13 +1903,15 @@ body{font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Mi
       cv.width=w; cv.height=h; ctx.imageSmoothingEnabled=false;
       ctx.clearRect(0,0,w,h); ctx.drawImage(c,0,0);
       cacheImgData=null; cacheW=0; cacheH=0;
-      syncInputs(); resetHistory(); fitView(); updateSelectUI(); setMsg('');
+      syncInputs(); resetHistory(); fitView(); updateSelectUI(); clearMsgIfNotOk();
+      markSaved();
     };
     im.onerror=function(){ URL.revokeObjectURL(url); setMsg(tr('图片解析失败','Image parse failed'),2500); };
     im.src=url;
   }
   function closeImage(){
     if(pixelBackup) closePixelPanel(false);
+    savedSig = null;
     hasImage=false; src32=null; srcW=0; srcH=0; targetW=0; targetH=0;
     fileHandle=null; cacheImgData=null; cacheW=0; cacheH=0;
     cv.width=0; cv.height=0;
@@ -1840,7 +1923,7 @@ body{font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Mi
     placeholder.style.display='';
     history=[]; histIndex=-1;
     setEnabled(false);
-    syncInputs(); updateStatus(); updateSelectUI(); setMsg('');
+    syncInputs(); updateStatus(); updateSelectUI(); clearMsgIfNotOk();
   }
   function defaultFileName(){ return baseName+'_'+targetW+'x'+targetH+'.png'; }
   function canvasToBlob(){
@@ -1865,33 +1948,78 @@ body{font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Mi
     await stream.write(blob); await stream.close();
   }
   var supportsFS=(typeof window.showSaveFilePicker==='function');
+  // 必须在用户手势（Ctrl+S 按键 / 保存按钮点击）内同步调用 requestPermission，
+  // 不能等 canvasToBlob 等异步回调之后再请求，否则 Chrome 会因缺少手势而拒绝。
+  function requestWritePermission(handle){
+    if(!handle) return Promise.resolve(false);
+    if(handle.requestPermission){
+      try{
+        var pr = handle.requestPermission({mode:'readwrite'});
+        return Promise.resolve(pr).then(function(p){ return p==='granted'; }).catch(function(){ return false; });
+      }catch(e){ return Promise.resolve(false); }
+    }
+    if(handle.queryPermission){
+      return handle.queryPermission({mode:'readwrite'}).then(function(p){ return p==='granted'; }).catch(function(){ return false; });
+    }
+    return Promise.resolve(true);
+  }
   async function doSave(){
-    if(!hasImage) return;
+    if(!hasImage) return false;
     if(fileHandle){
       try{
-        var perm=fileHandle.queryPermission?await fileHandle.queryPermission({mode:'readwrite'}):'granted';
-        if(perm!=='granted'&&fileHandle.requestPermission) perm=await fileHandle.requestPermission({mode:'readwrite'});
-        if(perm==='granted'){ var blob=await canvasToBlob(); await writeToHandle(fileHandle,blob); setMsg(tr('已保存到 ','Saved to ')+fileHandle.name,2500); return; }
-        setMsg(tr('文件权限失效，请另存为','Permission lost, use Save As'),3000); return;
-      } catch(err){ setMsg(tr('保存失败：','Save failed: ')+(err.message||err),3000); return; }
+        var granted = await requestWritePermission(fileHandle);
+        if(!granted){
+          showSaveError(tr('保存失败：没有原文件的写入权限，请用「另存为」重新选择文件','Save failed: no write permission for the original file, use Save As'));
+          return false;
+        }
+        var blob=await canvasToBlob(); await writeToHandle(fileHandle,blob);
+        markSaved();
+        showSaveSuccess(tr('保存成功：','Saved successfully: ')+fileHandle.name);
+        return true;
+      } catch(err){ showSaveError(tr('保存失败：','Save failed: ')+(err.message||err)); return false; }
     }
-    try{ var b2=await canvasToBlob(); var name=defaultFileName(); downloadBlob(b2,name); setMsg(tr('已下载 ','Downloaded ')+name,2500); }
-    catch(err){ setMsg(tr('保存失败：','Save failed: ')+(err.message||err),3000); }
+    // 没有文件句柄（拖入 / 输入框打开）：弹出保存选择器让用户选中原文件覆盖，并记住句柄
+    if(supportsFS){
+      var handle=null;
+      try{ handle=await window.showSaveFilePicker({suggestedName:defaultFileName(),types:[{description:'PNG',accept:{'image/png':['.png']}}]}); }
+      catch(err){ if(err&&err.name==='AbortError') return false; handle=null; }
+      if(handle){
+        try{
+          var blob2=await canvasToBlob(); await writeToHandle(handle,blob2);
+          fileHandle=handle;
+          var bn=handle.name.replace(/\.[^.]+$/,''); if(bn) baseName=bn;
+          markSaved();
+          showSaveSuccess(tr('保存成功：','Saved successfully: ')+handle.name);
+          return true;
+        }catch(err){ showSaveError(tr('保存失败：','Save failed: ')+(err.message||err)); return false; }
+      }
+    }
+    try{
+      var b2=await canvasToBlob(); var name=defaultFileName(); downloadBlob(b2,name);
+      markSaved();
+      showSaveSuccess(tr('保存成功（已下载）：','Saved (downloaded): ')+name);
+      return true;
+    }
+    catch(err){ showSaveError(tr('保存失败：','Save failed: ')+(err.message||err)); return false; }
   }
   async function doSaveAs(){
-    if(!hasImage) return;
+    if(!hasImage) return false;
     var suggested=defaultFileName(), handle=null;
     if(supportsFS){
       try{ handle=await window.showSaveFilePicker({suggestedName:suggested,types:[{description:'PNG',accept:{'image/png':['.png']}}]}); }
-      catch(err){ if(err&&err.name==='AbortError') return; handle=null; }
+      catch(err){ if(err&&err.name==='AbortError') return false; handle=null; }
     }
     try{
       var blob=await canvasToBlob();
       if(handle){ await writeToHandle(handle,blob); fileHandle=handle;
         var n=handle.name.replace(/\.[^.]+$/,''); if(n) baseName=n;
-        setMsg(tr('已另存为 ','Saved as ')+handle.name,2500);
-      } else { downloadBlob(blob,suggested); setMsg(tr('已下载 ','Downloaded ')+suggested,2500); }
-    } catch(err){ if(err&&err.name==='AbortError') return; setMsg(tr('另存失败：','Save failed: ')+(err.message||err),3000); }
+        markSaved();
+        showSaveSuccess(tr('另存成功：','Saved as: ')+handle.name);
+        return true;
+      } else { downloadBlob(blob,suggested); markSaved();
+        showSaveSuccess(tr('保存成功（已下载）：','Saved (downloaded): ')+suggested);
+        return true; }
+    } catch(err){ if(err&&err.name==='AbortError') return false; showSaveError(tr('另存失败：','Save failed: ')+(err.message||err)); return false; }
   }
   function commitSize(w,h,record){
     if(!hasImage) return;
@@ -1989,6 +2117,7 @@ body{font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Mi
     applyLanguage('en');
 
     $('btnOpen').addEventListener('click',async function(){
+      if(!(await guardUnsaved('打开其他图片', 'opening another image'))) return;
       // Prefer a File System Access handle so Ctrl+S overwrites the opened PNG.
       if(typeof window.showOpenFilePicker==='function'){
         try{
@@ -2009,7 +2138,10 @@ body{font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Mi
     });
     $('btnSave').addEventListener('click',doSave);
     $('btnSaveAs').addEventListener('click',doSaveAs);
-    $('btnClose').addEventListener('click',closeImage);
+    $('btnClose').addEventListener('click', async function(){
+      if(!(await guardUnsaved('关闭图片', 'closing the image'))) return;
+      closeImage();
+    });
     $('btnUndo').addEventListener('click',undo);
     $('btnRedo').addEventListener('click',redo);
     $('btnReset').addEventListener('click',function(){ if(hasImage){ commitSize(srcW,srcH,true); setMsg(tr('回到原始尺寸','Reset to original size'),1500); } });
@@ -2282,6 +2414,7 @@ body{font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Mi
     // Ctrl/Cmd+S always saves the PNG here, even if an input has focus.
     // This prevents the browser from taking over and showing its "Save page" dialog.
     document.addEventListener('keydown',function(e){
+      if(unsavedDialogOpen) return;
       if((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 's' || e.key === 'S' || e.code === 'KeyS')){
         e.preventDefault();
         e.stopPropagation();
@@ -2367,8 +2500,30 @@ body{font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Mi
     ['dragenter','dragover'].forEach(function(t){ document.addEventListener(t,function(e){ e.preventDefault(); }); });
     document.addEventListener('drop',function(e){
       e.preventDefault();
-      var f=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0];
-      if(f) loadImage(f);
+      var dt=e.dataTransfer;
+      var f=dt&&dt.files&&dt.files[0];
+      if(!f) return;
+      // 在 drop 事件同步阶段获取文件句柄（DataTransferItem 事件结束后失效），
+      // 这样 Ctrl+S 才能直接写回原文件，而不是弹出保存对话框。
+      var handlePromise=null;
+      try{
+        var items=dt.items;
+        if(items&&items.length){
+          var it=null;
+          for(var i=0;i<items.length;i++){ if(items[i].kind==='file'){ it=items[i]; break; } }
+          if(it&&typeof it.getAsFileSystemHandle==='function'){
+            handlePromise=it.getAsFileSystemHandle().catch(function(){ return null; });
+          }
+        }
+      }catch(err){ handlePromise=null; }
+      (async function(){
+        if(!(await guardUnsaved('打开其他图片', 'opening another image'))) return;
+        var handle=handlePromise?await handlePromise:null;
+        loadImage(f, (handle&&handle.kind==='file')?handle:null);
+      })();
+    });
+    window.addEventListener('beforeunload', function(e){
+      if(isDirty()){ e.preventDefault(); e.returnValue = ''; }
     });
 
     document.querySelectorAll('input[type="number"]').forEach(function(input){

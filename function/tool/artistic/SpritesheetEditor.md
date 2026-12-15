@@ -13,20 +13,22 @@ A pixel sprite-sheet / frame animation editor supporting multiple layers, select
 - **新建…**：输入宽高创建新画布。
 - **打开 PNG**：打开一张图片作为背景层。
 - **打开工程**：打开 `.pxproj` 工程文件（JSON 格式，含图层、网格、参考线、动画设置等）。
-- **保存 PNG**：导出当前合成结果为 PNG。
+- **保存 PNG**：导出当前合成结果为 PNG。按 Ctrl+S 直接覆盖当前打开的原文件，不弹路径选择框：通过打开选择器或拖入打开的文件都持有原文件句柄（首次可能请求一次写入权限，之后静默覆盖）；仅在浏览器不支持文件系统 API 时才会退回下载。只有「另存为 PNG…」才选择新路径。
 - **另存为 PNG…**：选择路径导出。
 - **保存工程 / 另存为工程…**：保存为 `.pxproj`，保留图层、网格、参考线、色板、动画参数等。
-- **拖拽图片到窗口**：直接打开为背景层。
+- **关闭**：一个按钮同时关闭当前图片或工程，回到空画布（工具栏「关闭」或文件菜单）。有未保存修改时会询问 保存 / 不保存 / 取消；已保存后打开其他图片/工程或关闭不再询问。保存成功后底部信息栏会显示绿色「✓ 保存成功」提示。
+- **拖拽图片到窗口**：直接打开为背景层，并保留文件句柄（Ctrl+S 可直接写回该文件）。
 
 **English**
 
 - **New…**: create a new canvas with given width/height.
 - **Open PNG**: open an image as a background layer.
 - **Open Project**: open a `.pxproj` project file (JSON containing layers, grid, guides, animation settings, etc.).
-- **Save PNG**: export current composite as PNG.
+- **Save PNG**: export current composite as PNG. Ctrl+S overwrites the currently opened original file directly with no path chooser: files opened via the file picker or by drag & drop both keep a file handle (write permission may be requested once, then saves are silent); only when the browser lacks the File System Access API does it fall back to download. Use **Save As PNG…** to pick a new path.
 - **Save As PNG…**: export with a chosen path.
 - **Save Project / Save As Project…**: save as `.pxproj`, preserving layers, grid, guides, palettes, animation params.
-- **Drag & drop an image**: opens it as a background layer.
+- **Close**: a single button closes the current image or project and returns to the empty canvas (toolbar "Close" or File menu). If there are unsaved changes it asks Save / Don't Save / Cancel; once saved, opening another image/project or closing no longer asks. After a successful save the bottom status bar shows a green "✓ Saved" message.
+- **Drag & drop an image**: opens it as a background layer and keeps the file handle (Ctrl+S writes straight back to that file).
 
 ---
 

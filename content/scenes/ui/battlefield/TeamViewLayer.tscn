@@ -3,6 +3,7 @@
 [ext_resource type="StyleBox" uid="uid://6qbsaxkfwg3o" path="res://content/resource/stylebox/8bit_style_box_texture.tres" id="1_style"]
 
 [node name="TeamViewLayer" type="CanvasLayer" unique_id=1976906812]
+layer = 2
 
 [node name="TeamViewPanel" type="PanelContainer" parent="." unique_id=649714843]
 anchors_preset = -1

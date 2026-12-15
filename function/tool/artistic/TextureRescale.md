@@ -11,16 +11,16 @@ A lightweight image tool for pixel art / texture: open, resize, convert to true 
 **中文**
 
 - **打开图片**：点击工具栏「打开图片」，或直接将图片拖入窗口。
-- **保存 PNG**：有文件句柄时直接保存，否则触发下载。
+- **保存 PNG**：按 Ctrl+S 直接覆盖当前打开的原文件，不弹路径选择框：通过打开选择器或拖入打开的文件都持有原文件句柄（首次可能请求一次写入权限，之后静默覆盖）；仅在浏览器不支持文件系统 API 时退回下载。只有「另存为…」才选择新路径。保存成功后底部状态栏显示绿色「✓ 保存成功」提示。
 - **另存为…**：使用系统文件选择器保存为 PNG。
-- **关闭**：关闭当前图片，恢复空状态。
+- **关闭图片**：关闭当前图片，恢复空状态。有未保存修改时会询问 保存 / 不保存 / 取消；已保存后打开其他图片或关闭图片不再询问。
 
 **English**
 
 - **Open Image**: click the toolbar button, or drag an image into the window.
-- **Save PNG**: save to current file handle if available, otherwise download.
+- **Save PNG**: Ctrl+S overwrites the currently opened original file directly with no path chooser: files opened via the file picker or by drag & drop both keep a file handle (write permission may be requested once, then saves are silent); only when the browser lacks the File System Access API does it fall back to download. Use **Save As…** to pick a new path. After a successful save the bottom status bar shows a green "✓ Saved" message.
 - **Save As…**: use the system file picker to save as PNG.
-- **Close**: close current image and return to empty state.
+- **Close Image**: close current image and return to empty state. If there are unsaved changes it asks Save / Don't Save / Cancel; once saved, opening another image or closing no longer asks.
 
 ---
 

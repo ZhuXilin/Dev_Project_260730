@@ -246,8 +246,9 @@ func _ready():
 	add_child(_auto_battle_manager)
 	Globals.is_auto_battle = false
 
-	# ★ 特效层先建、跳字层后建：同为 layer 0 时后建者绘制在上，伤害数字盖在特效之上。
+	# ★ 特效层先建、跳字层后建：同层时后建者绘制在上，伤害数字盖在特效之上。
 	#   CanvasLayer 保证整体在单位 Node2D 之上、HUD(layer>=5) 之下。
+	#   ★ v8.x：跳到 layer 2 —— 后处理 bloom 在 layer 1，跳字要盖在它上面才不会被糊掉。
 	var layer_scene := load(Config.PATHS.ATTACK_EFFECT_LAYER_SCENE) as PackedScene
 	if layer_scene:
 		_attack_effect_layer = layer_scene.instantiate() as AttackEffectLayer
@@ -258,7 +259,7 @@ func _ready():
 
 	_damage_popup_layer = CanvasLayer.new()
 	_damage_popup_layer.name = "DamagePopupLayer"
-	_damage_popup_layer.layer = 0
+	_damage_popup_layer.layer = 2
 	add_child(_damage_popup_layer)
 
 	if not UnitManager.unit_removed.is_connected(_on_unit_removed_death):

@@ -28,6 +28,9 @@ var _active_attack_popup : PopupMenu = null
 var _active_attack_blocker : Control = null
 ## ★ v7.36：攻击菜单最近聚焦项的 id，供菜单弹出后显示默认范围格（-1=无聚焦）。
 var _attack_menu_focus_id : int = -1
+## ★ v8.x：当前攻击菜单的目标单位。菜单期间要把它的信息面板钉在屏幕上
+##   （玩家对着面板上的攻/防/减伤算伤害），面板若被别的路径藏掉，靠它补回来。
+var _attack_menu_target : Unit = null
 
 func _init(bf : Node2D):
 	_bf = bf
@@ -961,6 +964,11 @@ func _show_attack_menu(attacker: Unit, target: Unit, _is_after_move: bool) -> vo
 	popup.add_theme_constant_override("h_separation", 4)
 	
 	Globals.is_attack_menu_active = true
+	_attack_menu_target = target
+	# ★ v8.x：菜单弹出的同时把目标单位的信息面板顶出来——玩家要对着面板上的
+	#   攻/防/减伤判断该选哪一项。菜单期间 CursorController 会保留面板不再隐藏，
+	#   这里只是保证「哪怕菜单前没悬停过目标」面板也一定显示的是这个目标。
+	SignalBus.request_show_info.emit(target)
 	# ★ v7.36：锁住高亮，防止菜单期间外部信号清掉范围格；菜单关闭时解锁。
 	if _bf.highlight_manager:
 		_bf.highlight_manager.range_locked = true
@@ -1062,6 +1070,7 @@ func _show_attack_menu(attacker: Unit, target: Unit, _is_after_move: bool) -> vo
 			return   # 灰显的冷却/魂火不足技能不可选
 		state["confirmed"] = true
 		Globals.is_attack_menu_active = false
+		_attack_menu_target = null
 		if _bf.highlight_manager:
 			_bf.highlight_manager.range_locked = false
 			_bf.highlight_manager.clear_highlight()   # 解锁后清掉菜单范围格
@@ -1080,6 +1089,7 @@ func _show_attack_menu(attacker: Unit, target: Unit, _is_after_move: bool) -> vo
 	popup.popup_hide.connect(func():
 		if not state["confirmed"]:
 			Globals.is_attack_menu_active = false
+			_attack_menu_target = null
 			if _bf.highlight_manager:
 				_bf.highlight_manager.range_locked = false
 			popup.queue_free()
@@ -1124,6 +1134,23 @@ func _show_attack_menu(attacker: Unit, target: Unit, _is_after_move: bool) -> vo
 	# ★ v7.36：popup() 内若有悬停项，id_focused 已同步触发并写入 _attack_menu_focus_id；否则回退第一项。
 	if show_id >= 0:
 		_apply_menu_item_range(attacker, target, meta_by_id, show_id)
+	# ★ v8.x：popup() 之后再延迟一帧补一次目标信息——切回合/对话收尾等路径
+	#   可能在弹出瞬间把面板藏掉，这里兜底把「正在被打的那个单位」重新钉回屏幕。
+	call_deferred("_reassert_attack_menu_info")
+
+
+## ★ v8.x：菜单仍开着且目标有效时，重新请求显示目标的信息面板。
+##   _on_request_show_info 自带「同单位 + 面板稳定就早退」的缓存判断，重复调用不贵。
+func _reassert_attack_menu_info() -> void:
+	if not Globals.is_attack_menu_active:
+		return
+	if is_instance_valid(_attack_menu_target):
+		SignalBus.request_show_info.emit(_attack_menu_target)
+
+
+## ★ v8.x：当前攻击菜单的目标单位（供 CursorController 在面板被藏掉时补显）。
+func get_attack_menu_target() -> Unit:
+	return _attack_menu_target if is_instance_valid(_attack_menu_target) else null
 
 
 ## ★ v6.68b：自动战斗开关强制收起攻击菜单，避免弹窗吞掉空格与阻塞流水线。
@@ -1132,6 +1159,7 @@ func force_close_attack_menu() -> void:
 	var blocker: Control = _active_attack_blocker
 	_active_attack_popup = null
 	_active_attack_blocker = null
+	_attack_menu_target = null
 	Globals.is_attack_menu_active = false
 	if _bf.highlight_manager:
 		_bf.highlight_manager.range_locked = false

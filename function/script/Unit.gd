@@ -247,13 +247,14 @@ func _refresh_soulfire_marker() -> void:
 	if _color_material == null or not is_instance_valid(_color_material):
 		return
 	var lack : int = SoulFireManager.get_skill_lack(self)
-	var ready : bool = (lack == 0)
+	# ★ v8.x：变量名不能叫 ready——Node 基类已有 ready 信号，会触发 SHADOWED_VARIABLE_BASE_CLASS
+	var skill_ready : bool = (lack == 0)
 	var marker_color : Color = Config.SOULFIRE_MARKER_OFF_COLOR
-	if ready:
+	if skill_ready:
 		# 峰值色为魂火橙，闪烁交给 shader 的 soulfire_pulse 完成。
 		marker_color = Config.SOULFIRE_MARKER_ON_COLOR
 	_color_material.set_shader_parameter("assign_color_3", marker_color)
-	_color_material.set_shader_parameter("soulfire_pulse", ready)
+	_color_material.set_shader_parameter("soulfire_pulse", skill_ready)
 
 
 ## Tab 开关：与血条同步显示/隐藏全部头顶图标

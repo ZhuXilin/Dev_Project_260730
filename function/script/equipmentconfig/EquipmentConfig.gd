@@ -2991,8 +2991,8 @@ func _do_build_ui():
 func _has_active_confirm_ui() -> bool:
 	for child in get_children():
 		if child is CanvasLayer:
-			var script : Script = child.get_script()
-			if script and script.resource_path.ends_with("ConfirmUI.gd"): return true
+			var scr : Script = child.get_script()
+			if scr and scr.resource_path.ends_with("ConfirmUI.gd"): return true
 	return false
 
 

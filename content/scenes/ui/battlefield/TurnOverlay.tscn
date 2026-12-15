@@ -3,6 +3,7 @@
 [ext_resource type="StyleBox" uid="uid://dtxyxl2vad7xo" path="res://content/resource/stylebox/8bit_style_box_info.tres" id="1_info"]
 
 [node name="TurnLayer" type="CanvasLayer" unique_id=1116661714]
+layer = 2
 
 [node name="TurnRect" type="Panel" parent="." unique_id=878471344]
 z_index = 99

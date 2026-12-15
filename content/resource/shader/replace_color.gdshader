@@ -11,6 +11,12 @@ uniform vec3 target_color_3 : source_color = vec3(0.9059, 0.1569, 0.1098); // #e
 uniform vec3 assign_color_3 : source_color = vec3(0.9059, 0.1569, 0.1098);
 uniform bool soulfire_pulse = false;
 uniform float soulfire_pulse_speed : hint_range(0.1, 8.0) = 2.0; // 周期约 3.1 秒，慢速呼吸
+// ★ v8.x：魂火呼吸的 HDR 提亮增益。只在呼吸的顶端把颜色推亮到越过 bloom 阈值，
+//   中段保持原魂火橙不变 —— 配合 post_bloom.gdshader 的「亮度 0.66 + 饱和度 0.45」双阈值：
+//   白色墓碑/石墙/白砖饱和度≈0 不会误触，只有被推亮的魂火橙（sat≈0.64）才泛光。
+//   增益不能太大：gain 太大（例如 1.4）会把红/绿通道一起顶到 1，颜色变成近白 (1,1,0.64)，
+//   bloom 跟着变成白光 —— 所以取 0.35，峰值 ≈ (1.0, 0.66, 0.36)，仍然是鲜亮的魂火橙。
+uniform float soulfire_hdr_gain : hint_range(0.0, 2.0) = 0.35;
 uniform vec3 assign_color_1 : source_color = vec3(0.0549, 0.2235, 0.6549); // 我方主色 #0e39a7
 uniform vec3 assign_color_2 : source_color = vec3(0.9137, 0.8118, 0.8196); // 我方副色 #e9cfd1（高亮偏白）
 uniform float tolerance : hint_range(0.0, 0.5) = 0.05;
@@ -57,6 +63,10 @@ void fragment() {
 	if (soulfire_pulse) {
 		float pulse = 0.5 + 0.5 * sin(TIME * soulfire_pulse_speed);
 		marker_color = mix(vec3(0.0), assign_color_3, pulse);
+		// ★ v8.x：只在呼吸顶端做提亮（pow(pulse,4) 让中段几乎不受影响）。
+		//   峰值 ≈ assign_color_3 × 1.35 ≈ (1.0, 0.66, 0.36) → 亮度 0.71、饱和度 0.64，
+		//   正好越过 post_bloom 的「亮度 0.66 + 饱和度 0.45」双阈值，且保持橙色不发白。
+		marker_color *= 1.0 + soulfire_hdr_gain * pow(pulse, 4.0);
 	}
 
 	// ---- 颜色替换（半透明边缘也替换；黑色不命中源色容差，天然保留）----

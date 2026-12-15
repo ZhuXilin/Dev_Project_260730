@@ -6,6 +6,7 @@
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_panel"]
 
 [node name="VictoryLayer" type="CanvasLayer" unique_id=1011119984]
+layer = 2
 
 [node name="VictoryPanel" type="Panel" parent="." unique_id=1609070537]
 anchors_preset = 8

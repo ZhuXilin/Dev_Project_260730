@@ -98,9 +98,14 @@ func update_cursor_and_mouse() -> void:
 		return
 
 	var force_hide = false
+	# ★ v8.x：攻击方式菜单弹出时，只隐藏自绘光标，**保留单位信息面板**——
+	#   玩家要靠面板上的攻/防/减伤数据判断该选普攻还是技能、能打多少血。
+	#   此前这里 force_hide 后直接 request_hide_info，面板会在菜单弹出瞬间消失。
+	var keep_info = false
 
 	if Globals.is_attack_menu_active: # ★ 新增：拦截悬停
 		force_hide = true
+		keep_info = true
 	elif Globals.is_confirm_ui_active or Globals.is_reward_summary_active or _bf._is_reward_ui_active:
 		force_hide = true
 	elif Globals.is_dialogue_active or Globals.is_performing_action or Globals.is_item_get_popup_active or _bf.victory_panel.visible or TurnManager.current_turn_team == TurnManager.Team.ENEMY or TurnManager.is_ai_moving or TurnManager.is_moving or Globals.is_fading or Globals.is_transitioning or is_locked:
@@ -131,6 +136,16 @@ func update_cursor_and_mouse() -> void:
 		if _bf.relic_hovering:
 			return
 		_bf.relic_hovering = false
+		# ★ v8.x：攻击菜单期间保留面板，钉在菜单的目标单位上（不是「冻结在弹出前的那个」——
+		#   弹出前玩家可能正悬停自己的单位）。若面板被别的路径（切回合/对话收尾）藏掉了，
+		#   这里按菜单目标补回来，保证玩家始终能看到敌方攻/防/减伤来算伤害。
+		if keep_info:
+			var atk_target : Unit = null
+			if drag_ctrl != null and drag_ctrl.has_method("get_attack_menu_target"):
+				atk_target = drag_ctrl.get_attack_menu_target()
+			if is_instance_valid(atk_target) and (_bf.info_panel == null or not _bf.info_panel.visible):
+				SignalBus.request_show_info.emit(atk_target)
+			return
 		SignalBus.request_hide_info.emit()
 		return
 

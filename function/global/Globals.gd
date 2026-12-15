@@ -512,8 +512,8 @@ func reload_talent_unlock():
 func show_confirm(parent: Node, message: String, confirm_text: String = "确定", cancel_text: String = "取消", confirm_cb: Callable = Callable(), cancel_cb: Callable = Callable(), show_cancel: bool = true, esc_cancel: bool = true):
 	for child in parent.get_children():
 		if child is CanvasLayer:
-			var script = child.get_script()
-			if script and script.resource_path.ends_with("ConfirmUI.gd"):
+			var scr = child.get_script()
+			if scr and scr.resource_path.ends_with("ConfirmUI.gd"):
 				return
 	var ui = load(Config.PATHS.CONFIRM_UI)
 	if not ui:
@@ -528,8 +528,8 @@ func show_confirm(parent: Node, message: String, confirm_text: String = "确定"
 func show_choice(parent: Node, title: String, data_a: Dictionary, data_b: Dictionary, cancel_cb: Callable = Callable(), horizontal: bool = false):
 	for child in parent.get_children():
 		if child is CanvasLayer:
-			var script = child.get_script()
-			if script and script.resource_path.ends_with("ConfirmUI.gd"):
+			var scr = child.get_script()
+			if scr and scr.resource_path.ends_with("ConfirmUI.gd"):
 				return null
 	var ui = load(Config.PATHS.CONFIRM_UI)
 	if not ui:
