@@ -673,6 +673,7 @@ func _exit_tree():
 	#   留着会让下一场战斗整局卡死不动。
 	_level_up_queue.clear()
 	_level_up_popup = null
+	Globals.level_up_popup_active = false
 	if get_tree() != null and get_tree().paused:
 		get_tree().paused = false
 
@@ -1133,8 +1134,13 @@ func _drain_level_up_queue() -> void:
 	_level_up_popup = null
 
 	if _level_up_queue.is_empty():
+		Globals.level_up_popup_active = false
 		if tree.paused:
 			tree.paused = false
+		# ★ v8.x：弹窗队列真的清空了 → 通知回合管理器补做被挂起的「自动结束回合」
+		#   （击杀升级正好撞上我方最后一个单位行动结束时，auto_end_turn 会被挂起等这里）。
+		if TurnManager != null:
+			TurnManager.flush_pending_auto_end_turn()
 		return
 
 	var item : Dictionary = _level_up_queue.pop_front()
@@ -1143,8 +1149,11 @@ func _drain_level_up_queue() -> void:
 		# 场景缺失/加载失败时绝不能把游戏永久暂停住——清空队列并恢复
 		push_error("[Battlefield] 通用信息面板不可用，跳过升级弹窗")
 		_level_up_queue.clear()
+		Globals.level_up_popup_active = false
 		if tree.paused:
 			tree.paused = false
+		if TurnManager != null:
+			TurnManager.flush_pending_auto_end_turn()
 		return
 
 	popup.name = "LevelUpPopup"
@@ -1161,6 +1170,9 @@ func _drain_level_up_queue() -> void:
 	# 明确置顶：层级 128 已是模态层，再放到 root 末尾确保压住同层的回合/结算 UI。
 	tree.root.move_child(popup, tree.root.get_child_count() - 1)
 	_level_up_popup = popup
+	# ★ v8.x：标记「升级弹窗正在显示」——TurnManager 据此把自动结束回合挂起，
+	#   等队列排空（_drain_level_up_queue 空分支）后再切回合。
+	Globals.level_up_popup_active = true
 	# 战场自绘光标在暂停期间不会跟随鼠标，留着会和系统光标「双影」，直接藏掉
 	if cursor != null:
 		cursor.visible = false
@@ -2028,6 +2040,14 @@ func _wait_for_ui_clear(timeout_ms: int = 5000) -> void:
 			or (_level_up_popup != null and is_instance_valid(_level_up_popup)):
 		if not is_inside_tree():
 			return
+		# ★ v8.x：升级弹窗是「等玩家点击」的模态面板，不是残留 UI——
+		#   超时看门狗只清残留标志，绝不强关还开着的升级弹窗，也不把它计入超时。
+		#   （修复前这里还有缩进 bug：清标志 / 强关弹窗 / break 全落在超时 if 之外，
+		#     循环第一帧就把弹窗 hide+queue_free 并走关闭链——玩家没点，弹窗却瞬间消失，
+		#     紧接着直接切回合 / 弹结算，这就是「升级面板自动跳过」的直接根因。）
+		if _level_up_popup != null and is_instance_valid(_level_up_popup):
+			await get_tree().process_frame
+			continue
 		if Time.get_ticks_msec() - start > timeout_ms:
 			# ★ v5.15：超时说明标志异常残留，必须强制清除。
 			# 原逻辑仅 break、标志仍为 true → CursorController 持续锁光标、
@@ -2036,14 +2056,9 @@ func _wait_for_ui_clear(timeout_ms: int = 5000) -> void:
 			if Globals.is_dialogue_active:
 				DialogueManager.reset()
 			Globals.is_dialogue_active = false
-		Globals.is_item_get_popup_active = false
-		Globals.level_up_performing_count = 0   # ★ v6.58：超时兜底，避免胜利永久被卡
-		# 升级弹窗若还开着，强关并走正常关闭链，避免树一直 paused。
-		if _level_up_popup != null and is_instance_valid(_level_up_popup):
-			_level_up_popup.hide()
-			_level_up_popup.queue_free()
-			_on_level_up_popup_closed()
-		break
+			Globals.is_item_get_popup_active = false
+			Globals.level_up_performing_count = 0   # ★ v6.58：超时兜底，避免胜利永久被卡
+			break
 		await get_tree().process_frame
 
 

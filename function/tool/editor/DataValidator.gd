@@ -443,7 +443,7 @@ const VALID_RELIC_EFFECTS : Array = [
 	# ★ v6.70 钩子型遗物（方案A）
 	"cycle_kill_burn", "counter_frost",
 	# ★ v6.59/v6.62k：老虎机经济遗物 + 出售返还遗物，运行时均已消费
-	"roll_cost_discount", "roll_spin_slower",
+	"roll_cost_discount", "roll_spin_slower", "roll_spin_floor",
 	"roll_high_quality_boost", "roll_school_boost", "roll_school_target",
 	"roll_gold_rebate", "roll_no_price_growth", "relic_sell_rate_bonus",
 	# ★ v8.x：光环并入遗物池（aura_* 条目的 effects，TurnController/CombatManager 消费）
@@ -461,6 +461,14 @@ func _validate_relics():
 		for key in effects:
 			if key not in VALID_RELIC_EFFECTS:
 				_warn(fname, "%s.effects.%s" % [rid, key], "未知效果 key: %s" % key)
+		# ★ v8.x：精炼后效果（数据驱动覆盖 effects），同样校验 key 白名单并要求配 refined_description
+		var refined_e : Variant = rd.get("refined_effects", null)
+		if refined_e is Dictionary:
+			for key in (refined_e as Dictionary):
+				if key not in VALID_RELIC_EFFECTS:
+					_warn(fname, "%s.refined_effects.%s" % [rid, key], "未知效果 key: %s" % key)
+			if str(rd.get("refined_description", "")) == "":
+				_warn(fname, "%s.refined_description" % rid, "存在 refined_effects 但缺少 refined_description")
 
 
 func _validate_affixes():

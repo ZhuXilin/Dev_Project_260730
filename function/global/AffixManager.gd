@@ -50,6 +50,22 @@ func get_affix_count_for_quality(quality: String) -> int:
 	return int(QUALITY_AFFIX_COUNT.get(quality, 0))
 
 
+## ★ v8.x：按防具流派标签返回「可能抽到」的词条 id 列表（与 roll_affixes 的标签池口径一致）。
+## 图鉴/防具详情展示用：只列标签与防具 tags 有交集的词条；空标签词条为通用池，不在此列出。
+func get_affix_ids_for_tags(item_tags: Array) -> Array:
+	var result : Array = []
+	for aid in _affixes:
+		var d : Dictionary = _affixes[aid]
+		var affix_tags : Array = d.get("tags", [])
+		if affix_tags.is_empty():
+			continue
+		for t in affix_tags:
+			if t in item_tags:
+				result.append(aid)
+				break
+	return result
+
+
 ## ★ v8.x：词条描述。
 ##   unit 为空 → 静态描述（数值为档位原值，文案自带「（随X放大）」提示依赖属性）；
 ##   unit 非空 → 按该单位有效属性把 {v} 换算成实际生效值，并写出依赖关系：

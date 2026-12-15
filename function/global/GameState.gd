@@ -425,6 +425,8 @@ func is_relic_equipped_and_refined(relic_id : String) -> bool:
 ## ★ v6.59：老虎机专用遗物效果聚合。
 ## 只取 slot_machine=true 的遗物；roll_* 效果键不与战斗效果冲突。
 ## 数值键相加，bool 取或，字符串（如 roll_school_target）取最后一个。
+## ★ v8.x：机会遗物精炼后改用数据里的 refined_effects 覆盖 effects（数据驱动，
+##   如 节俭之轮 0.2 → 0.3、命运透镜 1 → 2、流派罗盘 2 → 3、返利 0.2 → 0.3）。
 func get_slot_machine_relic_effects() -> Dictionary:
 	var effects := {}
 	# ★ 老虎机专用槽 + 装备在团队槽里的 slot_machine 遗物，都生效
@@ -446,6 +448,10 @@ func get_slot_machine_relic_effects() -> Dictionary:
 		if not bool(data.get("slot_machine", false)): continue
 		if skip_flat and str(relic.item_id) == "relic_roll_flat": continue
 		var e : Dictionary = data.get("effects", {})
+		if is_relic_refined(str(relic.item_id)):
+			var refined_e : Variant = data.get("refined_effects", null)
+			if refined_e is Dictionary and not (refined_e as Dictionary).is_empty():
+				e = refined_e
 		for key in e:
 			var add = e[key]
 			if not effects.has(key):

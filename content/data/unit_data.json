@@ -39,7 +39,7 @@
       },
       {
         "vitality": 1.0,
-        "strength": 1.4
+        "strength": 1.0
       },
       {
         "vitality": 1.0,
@@ -129,11 +129,11 @@
     "attr_cap_levels": [
       {
         "vitality": 3.0,
-        "strength": 0.75
+        "strength": 1.0
       },
       {
         "faith": 1.0,
-        "strength": 0.75
+        "strength": 1.0
       },
       {
         "faith": 1.0,
@@ -141,12 +141,12 @@
       },
       {
         "vitality": 3.0,
-        "strength": 1.5
+        "strength": 1.0
       },
       {
         "faith": 2.0,
         "vitality": 4.0,
-        "strength": 1.5
+        "strength": 1.0
       }
     ],
     "avatar": "avatar_010",
@@ -229,22 +229,22 @@
     "attr_cap_levels": [
       {
         "vitality": 1.0,
-        "strength": 2.6
+        "strength": 2.0
       },
       {
         "vitality": 2.0,
-        "strength": 1.3
+        "strength": 1.0
       },
       {
         "vitality": 4.0
       },
       {
         "vitality": 2.0,
-        "strength": 3.9
+        "strength": 4.0
       },
       {
         "vitality": 3.0,
-        "strength": 3.9
+        "strength": 4.0
       }
     ],
     "avatar": "avatar_020",
@@ -515,15 +515,14 @@
     "attr_cap_levels": [
       {
         "faith": 1.0,
-        "intelligence": 0.5
+        "intelligence": 1.0
       },
       {
         "intelligence": 1.0
       },
       {
         "faith": 1.0,
-        "vitality": 1.0,
-        "intelligence": 0.5
+        "vitality": 1.0
       },
       {},
       {}
@@ -717,8 +716,7 @@
     "attack_style": "magic",
     "attr_cap_levels": [
       {
-        "faith": 1.0,
-        "intelligence": 0.38
+        "faith": 1.0
       },
       {
         "faith": 1.0,
@@ -726,17 +724,17 @@
       },
       {
         "faith": 2.0,
-        "intelligence": 1.38
+        "intelligence": 1.0
       },
       {
         "faith": 2.0,
         "vitality": 2.0,
-        "intelligence": 0.75
+        "intelligence": 1.0
       },
       {
         "faith": 3.0,
         "vitality": 3.0,
-        "intelligence": 1.12
+        "intelligence": 1.0
       }
     ],
     "avatar": "avatar_025",
@@ -824,25 +822,24 @@
     "attack_style": "magic",
     "attr_cap_levels": [
       {
-        "faith": 1.0,
-        "intelligence": 0.6
+        "faith": 1.0
       },
       {
-        "intelligence": 1.2
+        "intelligence": 1.0
       },
       {
         "faith": 1.0,
         "vitality": 1.0,
-        "intelligence": 0.6
+        "intelligence": 1.0
       },
       {
         "faith": 1.0,
-        "intelligence": 1.8
+        "intelligence": 2.0
       },
       {
         "faith": 2.0,
         "vitality": 2.0,
-        "intelligence": 1.8
+        "intelligence": 2.0
       }
     ],
     "avatar": "avatar_009",
@@ -929,23 +926,22 @@
     "attack_style": "standard",
     "attr_cap_levels": [
       {
-        "vitality": 2.0,
-        "strength": 0.6
+        "vitality": 2.0
       },
       {
-        "strength": 1.2
-      },
-      {
-        "vitality": 2.0,
-        "strength": 0.6
+        "strength": 1.0
       },
       {
         "vitality": 2.0,
-        "strength": 1.8
+        "strength": 1.0
       },
       {
         "vitality": 2.0,
-        "strength": 2.4
+        "strength": 2.0
+      },
+      {
+        "vitality": 2.0,
+        "strength": 2.0
       }
     ],
     "avatar": "avatar_005",
@@ -1028,22 +1024,22 @@
     "attr_cap_levels": [
       {
         "vitality": 2.0,
-        "strength": 0.95
+        "strength": 1.0
       },
       {
-        "strength": 1.18
-      },
-      {
-        "vitality": 2.0,
-        "strength": 1.18
+        "strength": 1.0
       },
       {
         "vitality": 2.0,
-        "strength": 2.85
+        "strength": 1.0
       },
       {
         "vitality": 2.0,
-        "strength": 3.3
+        "strength": 3.0
+      },
+      {
+        "vitality": 2.0,
+        "strength": 3.0
       }
     ],
     "avatar": "avatar_008",
@@ -1127,22 +1123,22 @@
     "attr_cap_levels": [
       {
         "vitality": 1.0,
-        "strength": 0.5
+        "strength": 1.0
       },
       {
-        "strength": 1.1
+        "strength": 1.0
       },
       {
         "vitality": 2.0,
-        "strength": 1.1
+        "strength": 1.0
       },
       {
         "vitality": 1.0,
-        "strength": 2.2
+        "strength": 2.0
       },
       {
         "vitality": 2.0,
-        "strength": 3.3
+        "strength": 3.0
       }
     ],
     "avatar": "avatar_003",

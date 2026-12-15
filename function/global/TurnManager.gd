@@ -15,6 +15,12 @@ var enemy_ai : EnemyAI = null
 var map_functions: Dictionary = {}
 var _battle_ready : bool = false
 var _battle_had_player : bool = false
+## ★ v8.x：被升级弹窗挂起的「自动结束回合」。
+##   击杀升级正好是我方最后一个单位行动结束时，弹窗（模态、暂停整棵树）还在等玩家点击，
+##   此时若直接 start_turn(ENEMY)，TurnController 会撞上还开着的弹窗，
+##   _wait_for_ui_clear 会把它强关 —— 玩家没点就「自动跳过」直接进了敌方回合。
+##   改为先挂起，等 Battlefield 的升级弹窗队列排空后由 flush_pending_auto_end_turn() 补做。
+var _auto_end_turn_pending : bool = false
 
 func _ready():
 	UnitManager.unit_removed.connect(_on_unit_removed)
@@ -26,6 +32,9 @@ func _ready():
 func set_battle_ready(value : bool):
 	var was_ready : bool = _battle_ready
 	_battle_ready = value
+	if not value:
+		# ★ v8.x：战斗结束/退出时清掉挂起的自动结束，避免残留到下一场战斗
+		_auto_end_turn_pending = false
 	if value and not was_ready:
 		call_deferred("check_victory")
 
@@ -144,6 +153,7 @@ func on_ai_movement_finished(unit: Unit):
 
 func start_turn(team: Team):
 	if is_game_over or is_moving: return
+	_auto_end_turn_pending = false
 	if not _battle_ready: _battle_ready = true
 	if Globals.is_non_combat_mode and team == Team.ENEMY:
 		start_turn(Team.PLAYER)
@@ -316,8 +326,31 @@ func check_all_acted():
 
 func auto_end_turn():
 	if is_game_over or is_moving: return
-	if current_turn_team == Team.PLAYER:
-		start_turn(Team.ENEMY)
+	if current_turn_team != Team.PLAYER: return
+	# ★ v8.x：升级弹窗还开着（树已暂停、等玩家点击）→ 先挂起，绝不抢跑切回合。
+	#   弹窗队列排空（Battlefield._drain_level_up_queue）后会调 flush_pending_auto_end_turn() 补切。
+	if Globals.level_up_popup_active:
+		_auto_end_turn_pending = true
+		return
+	_auto_end_turn_pending = false
+	start_turn(Team.ENEMY)
+
+
+## ★ v8.x：升级弹窗队列排空后由 Battlefield 调用——若之前因弹窗挂起过自动结束回合，这里补做。
+## 走 check_all_acted 重新确认「我方确实全部行动完」再切，不直接 start_turn。
+func flush_pending_auto_end_turn() -> void:
+	if not _auto_end_turn_pending: return
+	_auto_end_turn_pending = false
+	if is_game_over or is_moving: return
+	if current_turn_team != Team.PLAYER: return
+	if Globals.level_up_popup_active:
+		_auto_end_turn_pending = true
+		return
+	check_all_acted()
+
+
+func is_auto_end_turn_pending() -> bool:
+	return _auto_end_turn_pending
 
 func clear_ai_state():
 	if enemy_ai: enemy_ai.clear_state()

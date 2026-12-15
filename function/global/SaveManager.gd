@@ -248,6 +248,9 @@ func _apply_save_data(save: SaveData):
 	RelicManager.set_unlocked_relics(_safe_array(save.unlocked_relics))
 	Globals.unlocked_units = _filter_valid_unit_keys(_safe_array(save.unlocked_units))
 	Globals.unlocked_items = _safe_array(save.unlocked_items)
+	# ★ v8.x：默认解锁永远保留——合并 item_unlock.json 的 default_unlocked（当前 = 全部 42 件防具）。
+	#   旧存档的 unlocked_items 是旧版道具 id 列表，不合并会导致防具图鉴/商店池只剩几件。
+	Globals.merge_default_unlocked_items()
 	GameState.unlocked_avatars = _safe_dict(save.unlocked_avatars)
 	GameState.unlocked_npc_avatars = _safe_dict(save.unlocked_npc_avatars)
 

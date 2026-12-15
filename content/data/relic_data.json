@@ -4,6 +4,7 @@
     "effects": {
       "first_attack_crit": true
     },
+    "refined_description": "全队每场战斗前 2 次攻击必定暴击（原 1 次）",
     "flavor": "力量遗物。每一次战斗，第一次攻击必定命中要害。\n\n有人说，这是死者的祝福。",
     "icon": "relic_021",
     "id": "relic_attack",
@@ -17,6 +18,7 @@
     "effects": {
       "low_hp_damage_reduce": 0.5
     },
+    "refined_description": "全队单位 HP<40% 时，受到伤害 -50%（原 HP<30%）",
     "flavor": "守护遗物。它会让血在最深的伤口处凝固。\n\n代价是：你会记得每一次受伤。",
     "icon": "relic_053",
     "id": "relic_defense",
@@ -30,6 +32,7 @@
     "effects": {
       "counter_damage_bonus": 0.5
     },
+    "refined_description": "全队反击伤害 +80%（原 +50%）",
     "flavor": "迅捷遗物。反击时，你的手比你的意识更快。\n\n——手没有忘记。",
     "icon": "relic_043",
     "id": "relic_dexterity",
@@ -43,6 +46,7 @@
     "effects": {
       "heal_bonus": 0.5
     },
+    "refined_description": "全队治疗量 +80%（原 +50%）",
     "flavor": "信仰遗物。治疗时，光更亮了一点。\n\n——是有人在替你祈祷。",
     "icon": "relic_017",
     "id": "relic_faith",
@@ -56,6 +60,7 @@
     "effects": {
       "turn_first_hit_regen": 0.3
     },
+    "refined_description": "全队每回合首次受伤，回复该伤害 50%（原 30%）",
     "flavor": "生命遗物。受第一次伤时，它会还你三成血。\n\n剩下的七成，要自己扛。",
     "icon": "relic_057",
     "id": "relic_health",
@@ -69,6 +74,7 @@
     "effects": {
       "first_spell_free": true
     },
+    "refined_description": "全队每场战斗前 2 次施法不消耗行动（原 1 次）",
     "flavor": "魔力遗物。第一次施法不需要言语。\n\n——「这是谁的？」\n——「一个不会说话的人。」",
     "icon": "relic_080",
     "id": "relic_magic",
@@ -82,6 +88,7 @@
     "effects": {
       "auto_revive_once": true
     },
+    "refined_description": "每个单位每场战斗首次阵亡后，满血复活一次，复活后攻击 +20%",
     "flavor": "凤凰之羽。第一次阵亡，会满血复活。\n\n第二次不会。",
     "icon": "relic_061",
     "id": "relic_phoenix",
@@ -95,6 +102,7 @@
     "effects": {
       "kill_grants_extra_move": 2.0
     },
+    "refined_description": "全队击杀敌人后，本回合可再移动 3 格（原 2 格）",
     "flavor": "一枚古老的纹章。握着它时，脚步会变得轻盈。\n\n不是魔法。是有人记得你走过的路。",
     "icon": "relic_003",
     "id": "relic_speed",
@@ -108,6 +116,7 @@
     "effects": {
       "strength_scale_damage": 0.02
     },
+    "refined_description": "全队攻击时，每 1 点力量额外 +3% 伤害（原 +2%）",
     "flavor": "巨力遗物。它不会让你变强，只会让你记得自己有多强。\n\n——很多人都不记得。",
     "icon": "relic_071",
     "id": "relic_strength",
@@ -208,6 +217,10 @@
     "slot_machine": true,
     "effects": {
       "roll_cost_discount": 0.2
+    },
+    "refined_description": "老虎机 roll 花费 -30%（原 -20%）",
+    "refined_effects": {
+      "roll_cost_discount": 0.3
     }
   },
   "relic_roll_slow": {
@@ -222,6 +235,11 @@
     "slot_machine": true,
     "effects": {
       "roll_spin_slower": 0.5
+    },
+    "refined_description": "老虎机转速进一步放慢（×0.55，突破原下限 0.7）",
+    "refined_effects": {
+      "roll_spin_slower": 0.55,
+      "roll_spin_floor": 0.55
     }
   },
   "relic_roll_quality": {
@@ -236,6 +254,10 @@
     "slot_machine": true,
     "effects": {
       "roll_high_quality_boost": 1
+    },
+    "refined_description": "老虎机 roll 高品质防具的权重 ×3（原 ×2）",
+    "refined_effects": {
+      "roll_high_quality_boost": 2
     }
   },
   "relic_roll_school": {
@@ -251,6 +273,11 @@
     "effects": {
       "roll_school_boost": 2.0,
       "roll_school_target": "灼烧"
+    },
+    "refined_description": "老虎机 roll 时，烈焰流派防具在池中重复 3 份（原 2 份）",
+    "refined_effects": {
+      "roll_school_boost": 3.0,
+      "roll_school_target": "灼烧"
     }
   },
   "relic_roll_rebate": {
@@ -265,6 +292,10 @@
     "slot_machine": true,
     "effects": {
       "roll_gold_rebate": 0.2
+    },
+    "refined_description": "每次老虎机 roll 后返还 30% 金币（原 20%）",
+    "refined_effects": {
+      "roll_gold_rebate": 0.3
     }
   },
   "relic_roll_flat": {
@@ -279,6 +310,11 @@
     "slot_machine": true,
     "effects": {
       "roll_no_price_growth": true
+    },
+    "refined_description": "连续 roll 价格不再递增，且每次 roll 花费额外 -15%",
+    "refined_effects": {
+      "roll_no_price_growth": true,
+      "roll_cost_discount": 0.15
     }
   },
   "relic_trade": {

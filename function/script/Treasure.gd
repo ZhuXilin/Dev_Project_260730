@@ -229,8 +229,12 @@ func _roll_relic_option() -> Dictionary:
 		owned[p.item_id] = true
 
 	for rid in RelicManager.get_unlocked_relics():
-		if not owned.has(rid):
-			pool.append(rid)
+		if owned.has(rid):
+			continue
+		# ★ v8.x：老虎机遗物只在魂栈获取，不进宝箱遗物池
+		if bool(RelicManager.get_relic_data(rid).get("slot_machine", false)):
+			continue
+		pool.append(rid)
 
 	if pool.is_empty():
 		return {}

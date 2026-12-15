@@ -590,8 +590,12 @@ func roll_rare_drop_for_node(node_type: int) -> Array:
 	for relic in GameState.get_relics_from_passives():
 		owned_relics[relic.item_id] = true
 	for rid in RelicManager.get_unlocked_relics():
-		if not owned_relics.has(rid):
-			pool.append({"type": "relic", "id": rid})
+		if owned_relics.has(rid):
+			continue
+		# ★ v8.x：老虎机遗物只在魂栈获取，不进稀有掉落遗物池
+		if bool(RelicManager.get_relic_data(rid).get("slot_machine", false)):
+			continue
+		pool.append({"type": "relic", "id": rid})
 
 	for iid in ItemManager.get_all_item_ids():
 		var d : ItemData = ItemManager.get_item_data(iid)

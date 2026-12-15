@@ -144,10 +144,14 @@ func _build_ui() -> void:
 	_machine = SlotMachineUI.new()
 	_machine.custom_minimum_size = Vector2(0, 72)
 	# ★ v6.59：缓速发条遗物——防具 roll 转速放慢（技能模式共用轮盘但不受影响）
+	# ★ v8.x：精炼缓速发条会附带 roll_spin_floor，放宽默认下限 0.7
 	var sm: Dictionary = GameState.get_slot_machine_relic_effects()
 	var slower := float(sm.get("roll_spin_slower", 0.0))
 	if slower > 0.0:
 		_machine.speed_scale = clampf(slower, 0.05, 1.0)
+		var slow_floor := float(sm.get("roll_spin_floor", 0.0))
+		if slow_floor > 0.0:
+			_machine.set_slow_min_scale(slow_floor)
 	_machine_slot.add_child(_machine)
 	# ★ 必须铺满 MachineSlot，否则轮盘宽度塌成内容宽、内部居中整体贴左
 	_machine.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

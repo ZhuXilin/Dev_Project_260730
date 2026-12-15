@@ -5,4 +5,4 @@
 [resource]
 script = ExtResource("1_rules")
 rules_name = "默认线"
-reward_mult_pool = Array[float]([2.0])
+reward_mult_pool = Array[float]([1.0, 2.0])

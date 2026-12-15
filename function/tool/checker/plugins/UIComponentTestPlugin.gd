@@ -165,7 +165,7 @@ func launch():
 	_ui = scene.instantiate()
 	_attach_to_root(_ui)
 
-	# AnvilTavern 需要 setup(tab)；0 = AURA_RESEARCH
+	# AnvilTavern 需要 setup(tab)；0 = TEAM_RELIC（团队遗物）
 	if str(cfg.get("setup", "")) == "anvil" and _ui.has_method("setup"):
 		_ui.call("setup", 0)
 

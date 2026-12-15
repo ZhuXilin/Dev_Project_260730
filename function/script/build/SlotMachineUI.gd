@@ -51,6 +51,7 @@ var _decel_step: float = 0.035
 var _decel_tick_limit: int = 6
 var _max_interval: float = 0.20
 var _slow_relic_min_scale: float = 0.7
+var _slow_min_scale_override: float = -1.0   # ★ v8.x：精炼缓速发条放宽后的下限（≤0 表示不覆盖）
 
 
 func _load_speed_config() -> void:
@@ -64,6 +65,17 @@ func _load_speed_config() -> void:
 	_decel_tick_limit = maxi(1, int(cfg.get("decel_ticks", _decel_tick_limit)))
 	_max_interval = maxf(_min_interval, float(cfg.get("max_interval", _max_interval)))
 	_slow_relic_min_scale = clampf(float(cfg.get("slow_relic_min_scale", _slow_relic_min_scale)), 0.05, 1.0)
+	# ★ v8.x：精炼缓速发条的下限覆盖必须在配置读取之后生效（setup() 会再次调用本函数）
+	if _slow_min_scale_override > 0.0:
+		_slow_relic_min_scale = _slow_min_scale_override
+
+
+## ★ v8.x：遗物精炼可放宽缓速下限（未精炼时仍用 economy_config 的 slow_relic_min_scale=0.7）
+func set_slow_min_scale(v: float) -> void:
+	if v <= 0.0:
+		return
+	_slow_min_scale_override = clampf(v, 0.05, 1.0)
+	_slow_relic_min_scale = _slow_min_scale_override
 
 
 ## 实际转速系数：缓速遗物夹到下限，避免加/减速拖沓。

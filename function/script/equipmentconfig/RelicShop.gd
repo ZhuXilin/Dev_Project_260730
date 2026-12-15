@@ -258,6 +258,8 @@ func buy_to_slot(idx: int, is_roll: bool, target_slot: int = -1) -> bool:
 	if not ok:
 		panel._show_detail_in_zone("对应遗物槽已满")
 		return false
+	# ★ v8.x：购买即永久解锁（团队遗物与老虎机遗物都记入 relic_unlock，灰烬铁匠页签据此判定已解锁）
+	RelicManager.unlock_relic(relic_id)
 	panel._context.subtract_gold(price)
 	panel._show_detail_in_zone("购买 %s，花费 %dG" % [
 		str(RelicManager.get_relic_data(relic_id).get("name", relic_id)), price])

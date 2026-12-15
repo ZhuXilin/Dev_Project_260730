@@ -46,6 +46,9 @@ func setup_options(exclude_ids: Array = []):
 			continue
 		if relic_id in owned_ids:
 			continue
+		# ★ v8.x：老虎机遗物只在魂栈获取，不进战斗遗物三选一池
+		if bool(RelicManager.get_relic_data(relic_id).get("slot_machine", false)):
+			continue
 		pool.append(relic_id)
 
 	if pool.size() < 3:

@@ -321,8 +321,8 @@ func apply_level_up() -> bool:
 				var v : int = int(roundf(float(attr[k])))
 				max_hp += v
 				hit_points += v
-			# ★ v8.x：四维用 float 累加——取消 modifier 后加点值可能带小数（如剑士 +0.5 力量），
-			#   旧写法 int(attr[k]) 会把小数抹成 0，导致升级完全不涨攻击。
+			# ★ v8.x：四维用 float 累加——字段本身是 float（兼容旧存档/小数防具词条）；
+			#   v8.x 第 17 条后 attr_cap_levels 已全部取整为整数，升级不再产生小数。
 			"strength":     strength += float(attr[k])
 			"dexterity":    dexterity += float(attr[k])
 			"intelligence": intelligence += float(attr[k])

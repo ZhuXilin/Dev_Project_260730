@@ -42,7 +42,6 @@
 
 		"rows": [
 			"max_hp",
-			"attack",
 			"strength",
 			"dexterity",
 			"intelligence",

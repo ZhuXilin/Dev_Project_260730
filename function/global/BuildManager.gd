@@ -777,15 +777,16 @@ func grant_exp_and_auto_level(unit: UnitData, amount: int) -> int:
 	return unit.level
 
 
-## 升级增量用的数值快照（含派生攻击）。
+## 升级增量用的数值快照。
 ## 放在 UnitData 之外算，是为了让「弹窗该显示什么」这件事集中在经验/成长这一侧，
 ## UnitData 保持纯粹的数值容器语义。
+## ★ v8.x：不再快照派生攻击——攻击 = 力量/智力 1:1，升级时「攻击 +N」永远与对应属性行
+##   （物理看力量、魔法/治疗看智力）完全重复；弹窗行表已去掉 attack 行，只列属性本身。
 static func snapshot_level_stats(unit: UnitData) -> Dictionary:
 	if unit == null:
 		return {}
 	return {
 		"max_hp":             float(unit.max_hp),
-		"attack":             unit.compute_attack(),
 		"strength":           unit.strength,
 		"dexterity":          unit.dexterity,
 		"intelligence":       unit.intelligence,
@@ -1232,11 +1233,13 @@ func roll_quality(quality_level: int) -> String:
 	var lv := clampi(quality_level, 0, _quality_weights.size() - 1)
 	var weights: Dictionary = (_quality_weights[lv] as Dictionary).duplicate()
 	# ★ v6.59：命运透镜——高品质权重翻倍（rare/epic/legendary）
+	# ★ v8.x：倍率 = 1 + roll_high_quality_boost（未精炼 1 → ×2；精炼 2 → ×3）
 	var sm: Dictionary = GameState.get_slot_machine_relic_effects()
-	if int(sm.get("roll_high_quality_boost", 0)) > 0:
+	var hq_boost : int = int(sm.get("roll_high_quality_boost", 0))
+	if hq_boost > 0:
 		for hq in ["rare", "epic", "legendary"]:
 			if weights.has(hq):
-				weights[hq] = int(weights[hq]) * 2
+				weights[hq] = int(weights[hq]) * (1 + hq_boost)
 	var total := 0
 	for q in weights:
 		total += int(weights[q])
