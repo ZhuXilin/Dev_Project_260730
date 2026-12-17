@@ -200,7 +200,7 @@ func show_item(item_id: String, affixes: Array = [], _detailed: bool = false, un
 		var attrs_text : String = _format_attr_map(data.attrs)
 		if attrs_text != "":
 			stats_arr.append("属性: %s" % attrs_text)
-		stats_arr.append("三件套：同流派 3 件激活")
+		stats_arr.append("流派激活：同流派词条 ≥2 条激活（每条词条自带独立倍率），3 件触发三件套")
 		var set_hint : String = _build_set_hint(data, unit)
 		if set_hint != "":
 			stats_arr.append(set_hint)
@@ -211,10 +211,9 @@ func show_item(item_id: String, affixes: Array = [], _detailed: bool = false, un
 		if not affixes.is_empty():
 			stats_arr.append("—— 词条 ——")
 			for a in affixes:
-				var aid : String = str(a.get("id", ""))
-				var aval : int = int(a.get("value", 0))
-				var aname : String = str(AffixManager.get_affix(aid).get("name", aid))
-				stats_arr.append("· %s：%s" % [aname, AffixManager.format_description(aid, aval, unit)])
+				if not (a is Dictionary):
+					continue
+				stats_arr.append("· %s" % AffixManager.format_affix_line(a as Dictionary, unit))
 
 	_show_raw(data.name, type_str, desc, "", "\n".join(stats_arr), data.icon, name_color)
 
@@ -353,7 +352,7 @@ func _build_set_hint(data : ItemData, unit = null) -> String:
 					break
 			parts.append(line2)
 	if parts.is_empty(): return ""
-	return "--- 套装（同单位 3 件激活）---\n" + "\n".join(parts)
+	return "--- 套装（同单位 3 件激活；每条词条各自独立倍率，三件套按流派词条均倍率缩放）---\n" + "\n".join(parts)
 
 
 ## ★ v8.x：套装数值的依赖属性备注——「（当前信仰 5 → 数值 ×0.5）」
@@ -372,6 +371,33 @@ func _set_scale_note(school : String, unit) -> String:
 
 func show_in_zone(text: String):
 	if _info_ui: _info_ui.show_info({"name": "", "desc": text})
+
+
+## ★ v8.x（第20条）：左侧信息面板显示「已激活流派」详情（由装备配置单位头顶标签悬停触发）。
+##   精简版：名称 = 流派 · 已激活；描述 = 流派机制一句话；数值区逐条列出该流派词条各自倍率 + 均倍率 + 三件套进度。
+func show_activated_school(unit : UnitData, school : String) -> void:
+	var n : int = BuildManager.get_school_affix_count(unit, school)
+	var col : Color = BuildManager.get_school_color(school)
+	var mech : String = BuildManager.get_school_mechanic(school)
+	var stats : Array = []
+	stats.append("%d 件 · 已激活" % n)
+	for e in BuildManager.get_school_affix_entries(unit, school):
+		var m : float = float(e.get("mult", 1.0))
+		var m_txt : String = "1.0" if m <= 1.0 else BuildManager.fmt_multiplier(m)
+		stats.append("· %s  ［%s ×%s］" % [str(e.get("name", e.get("id", ""))), str(e.get("tier_name", "普通")), m_txt])
+	stats.append("词条均倍率 ×%s（三件套按此缩放）" % BuildManager.fmt_multiplier(BuildManager.get_school_avg_multiplier(unit, school)))
+	if n >= 3:
+		var ss : Dictionary = SetBonusManager.get_school_set_by_school(school)
+		if not ss.is_empty():
+			stats.append("三件套：%s" % str(ss.get("name", "")))
+	else:
+		stats.append("再叠 %d 件触发三件套" % (3 - n))
+	_show_raw("%s · 已激活" % school, "", mech, "", "\n".join(stats), null, col)
+
+
+## ★ v8.x（第20条）：悬停「未激活流派」标签时左侧信息面板的说明（只保留第一句）。
+func show_no_activated_school(_unit : UnitData) -> void:
+	_show_raw("未激活流派", "", "同流派词条 ≥2 条激活", "", "", null, Color(0.7, 0.7, 0.74))
 
 func on_button_hover_entered(item_id: String): show_item(item_id)
 func on_button_hover_exited(): clear_zone()

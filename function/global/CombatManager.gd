@@ -1,8 +1,7 @@
 extends Node
 
 ## ★ v7.80：武器品质/QUALITY_MULT 整套删除，原倍率已并入 unit_data.json 的 modifier。
-## ★ v7.31：升级层级倍率（与稀有度解耦，只乘防御基础值，不改效果身份）。0=普通 1=金 2=钻
-var UPGRADE_TIER_MULT : Dictionary = {"0":1.0,"1":1.5,"2":2.0}
+## ★ v8.x（第21条）：升级层级倍率 UPGRADE_TIER_MULT 整套移除（防具等级改用品质档表达）。
 # ★ v7.17：裸暴击常量已删——暴击率只来自遗物/防具词条 crit_chance + crit天赋 + 首攻必暴击。
 var CRIT_DAMAGE_MULT : float = 1.5
 var CRIT_DAMAGE_CAP : float = 2.0
@@ -103,7 +102,6 @@ func _on_ash_tile_kill(killer, victim) -> void:
 
 func reload_config():
 	var cfg := GameConfigManager.get_file("combat_config.json")
-	UPGRADE_TIER_MULT = cfg.get("upgrade_tier_mult", UPGRADE_TIER_MULT).duplicate()
 	CRIT_DAMAGE_MULT = float(cfg.get("crit_damage_mult", CRIT_DAMAGE_MULT))
 	CRIT_DAMAGE_CAP = float(cfg.get("crit_damage_cap", CRIT_DAMAGE_CAP))
 	REDUCTION_CAP = float(cfg.get("reduction_cap", REDUCTION_CAP))

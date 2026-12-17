@@ -607,7 +607,6 @@ func serialize_inventory() -> Array[Dictionary]:
 		if slot:
 			result.append({
 				"item_id": slot.item_id, "count": slot.count,
-				"upgrade_level": slot.upgrade_level,
 				"slot": "armor", "index": i
 			})
 	return result
@@ -638,7 +637,6 @@ func restore_from_unit_data(data: UnitData, cell: Vector2i):
 			var inst := ItemInstance.new()
 			inst.item_id = slot.item_id
 			inst.count = slot.count
-			inst.upgrade_level = slot.upgrade_level
 			inst.quality = slot.quality
 			inst.affixes = slot.affixes.duplicate(true)
 			armor_slots.append(inst)

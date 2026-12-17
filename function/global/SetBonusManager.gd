@@ -23,10 +23,11 @@ const TIER2_QUALITY : int = 2
 ##   流派 → 主属性映射读 BuildManager.SCHOOLS[school].attr：
 ##     暴击/守护 → 力量；吸血/中毒 → 信仰；冰冻/灼烧 → 智力。
 ##   不缩放：格数/回合数/层数/半径（move_flat、poison_*_rounds、poison_duration_bonus 等）。
+## ★ v8.x（第19条）：套装层全部改为百分比增益/减益，不再出现单位数值（移动/防御/攻击点数）。
+##   不缩放：回合数/层数/半径（poison_debuff_rounds 等）。
 const SCALED_SET_EFFECTS : Array = [
-	"attack_percent", "crit_damage", "damage_lifesteal",
-	"burn_target_damage", "burn_damage", "poison_dot_bonus",
-	"defense_flat", "turn_regen",
+	"crit_damage", "damage_lifesteal", "damage_reduction",
+	"burn_target_damage", "burn_damage", "poison_dot_bonus", "turn_regen",
 ]
 ## 三件套里需要按主属性缩放的数值字段（比例型）；层数/回合数/半径不缩放
 const SCALED_SCHOOL_SET_KEYS : Array = [
@@ -126,12 +127,14 @@ func get_school_attr_scale(unit, school: String) -> float:
 	return float(ud.get_effective_attr(attr)) / 10.0
 
 
-## ★ v8.x：三件套数值字段读取（比例型字段按该三件套流派的主属性缩放）
+## ★ v8.x（第20条）：三件套数值字段读取（比例型字段按该三件套流派的主属性缩放，并吃流派词条「平均倍率」）
 func get_school_set_value(unit, set_id: String, key: String, default_value: float = 0.0) -> float:
 	var cfg : Dictionary = get_school_set(set_id)
 	var val : float = float(cfg.get(key, default_value))
 	if key in SCALED_SCHOOL_SET_KEYS:
-		val *= get_school_attr_scale(unit, str(cfg.get("school", "")))
+		var school : String = str(cfg.get("school", ""))
+		val *= get_school_attr_scale(unit, school)
+		val *= BuildManager.get_school_avg_multiplier(unit, school)
 	return val
 
 
@@ -160,7 +163,11 @@ func _collect_unit_tags(unit) -> Dictionary:
 	for school in mechs:
 		var m : Variant = mechs[school]
 		if not (m is Dictionary): continue
-		var count : int = int((m as Dictionary).get("count", 0))
+		# ★ v8.x（第19条）：件数统一取「该流派真实词条数」（合并保留词条后 = 件数）；
+		#   旧档/无词条防具（真实词条数为 0）才回退到 mechanisms.count。
+		var count : int = BuildManager.get_school_affix_count(ud, str(school))
+		if count <= 0:
+			count = int((m as Dictionary).get("count", 0))
 		if count <= 0: continue
 		# ★ v8.x：并入计数时同时记录过的最高品质档（max_quality）参与质变判定
 		result[school] = {"count": count, "max_quality": int((m as Dictionary).get("max_quality", 0))}

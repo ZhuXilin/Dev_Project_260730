@@ -751,10 +751,9 @@ func _calc_damage(attacker: UnitData, defender: UnitData) -> int:
 	total_attack += attacker.buff_attack_flat
 	if is_magic:
 		total_attack += attacker.buff_magic_attack_flat
-	# ★ v8.x：词条不再加基础攻击点数，改为攻击百分比（锋锐 attack_percent）；套装 attack_percent 同乘区
+	# ★ v8.x：词条不再加基础攻击点数，改为攻击百分比（锐势 attack_percent，已含激活倍率）
 	total_attack *= (1.0 + attacker.buff_attack_percent
-		+ BuildManager.get_scaled_affix_total(attacker, "attack_percent") / 100.0
-		+ CombatLite.set_value(attacker, "attack_percent"))
+		+ BuildManager.get_scaled_affix_total(attacker, "attack_percent") / 100.0)
 	# ★ v7.27：旧「献祭本回合攻击加成」已删除
 	# ★ v5.10 对齐正式战场：遗物力量缩放伤害
 	if attacker.relic_strength_scale_damage > 0.0:
@@ -767,8 +766,8 @@ func _calc_damage(attacker: UnitData, defender: UnitData) -> int:
 	var total_reduction : float = CombatManager.calculate_reduction(
 		defender, is_magic, -1, {
 			"soulfire": false, "terrain": false, "guard_self": false,
-			# ★ v8.x：套装 defense_flat（冰冻/守护套防御点数）折算减伤传入
-			"extra_reduction": CombatLite.set_value(defender, "defense_flat") * 0.01,
+			# ★ v8.x（第19条）：套装减伤一律百分比（damage_reduction），不再有 defense_flat 防御点数
+			"extra_reduction": CombatLite.set_value(defender, "damage_reduction"),
 		})["total"]
 
 	# ---- 3. 真实伤害（★ v8.x：替代旧「穿透」）----

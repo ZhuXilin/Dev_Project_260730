@@ -30,13 +30,13 @@ const VALID_SCHOOL_SET_EFFECTS : Array = [
 	"lifesteal_bonus", "crit_damage_bonus_and_pierce", "slow_and_counter"
 ]
 # v5.1 套装 tier1/tier2 效果白名单
+# ★ v8.x（第19条）：套装层一律百分比增益/减益，不再收录单位数值（attack_percent / defense_flat / move_flat 已移除）
 const VALID_SET_EFFECTS : Array = [
-	"attack_percent", "defense_flat", "move_flat",
+	"damage_reduction",
 	"crit_damage", "turn_regen", "damage_lifesteal",
 	# ★ v8.x：单位级 Build 效果（队伍级 soul_fire_max / kill_soul_fire 已移除）
 	"burn_target_damage", "burn_damage", "poison_target_damage",
 	"poison_debuff_rounds", "poison_slow_rounds", "poison_duration_bonus", "poison_dot_bonus",
-	"move_and_defense",
 	# ★ v7.52：指定组合套装 / 机制反应 handler
 	"apply_attr_share", "soul_zero_recover",
 	"steam_burst", "poison_proliferation", "frost_seal", "blood_shield",
@@ -565,20 +565,17 @@ func _validate_school_sets() -> void:
 ## ★ v7.52：机制反应表——trigger / handler 必填，handler 在白名单内
 func _validate_mechanic_reactions() -> void:
 	var fname := "mechanic_reactions.json"
-	# ★ v8.x：requires_affix 必须对应真实存在的词条 type（旧写 burn_apply/poison_apply 恒为 0）
-	var affix_types : Dictionary = {}
-	for aid in _affix_db:
-		var a : Variant = _affix_db[aid]
-		if a is Dictionary:
-			affix_types[str((a as Dictionary).get("type", ""))] = true
+	# ★ v8.x（第19条）：反应门槛改为 requires_school（对应流派已激活，同流派词条数 ≥ 2）
 	for rid in _reaction_db:
 		var r : Variant = _reaction_db[rid]
 		if not (r is Dictionary): continue
 		if str((r as Dictionary).get("trigger", "")) == "":
 			_warn(fname, "%s.trigger" % rid, "缺少触发事件")
-		var req_affix : String = str((r as Dictionary).get("requires_affix", ""))
-		if req_affix != "" and not affix_types.has(req_affix):
-			_error(fname, "%s.requires_affix" % rid, "requires_affix 不是任何词条的 type: %s" % req_affix)
+		var req_school : String = str((r as Dictionary).get("requires_school", ""))
+		if req_school != "" and req_school not in VALID_SET_TAGS:
+			_error(fname, "%s.requires_school" % rid, "requires_school 不是合法流派: %s" % req_school)
+		if (r as Dictionary).has("requires_affix"):
+			_warn(fname, "%s.requires_affix" % rid, "旧字段 requires_affix 已废弃，请改用 requires_school")
 		_validate_set_effect_list(fname, "%s.handler" % rid,
 			[str((r as Dictionary).get("handler", ""))])
 

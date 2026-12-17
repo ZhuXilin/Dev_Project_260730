@@ -510,12 +510,12 @@ func _calc_reduction(dfd : UnitData, is_magic : bool) -> float:
 	# ★ v6.91：改取 CombatManager 唯一减伤入口，不再自拼一套。
 	#   模拟器无格子/地形、无魂火燃烧态与守护自身减伤，这三项关掉。
 	#   模拟器血量由引擎维护（_php/_ehp），通过 current_hp 覆盖，否则低血遗物判定会用错血量。
-	# ★ v8.x：套装 defense_flat（冰冻/守护套防御点数）折算减伤传入
+	# ★ v8.x（第19条）：套装减伤一律百分比（damage_reduction），不再有 defense_flat 防御点数
 	var dfd_hp : int = _ehp if dfd == _e else _php
 	return CombatManager.calculate_reduction(
 		dfd, is_magic, dfd_hp, {
 			"soulfire": false, "terrain": false, "guard_self": false,
-			"extra_reduction": CombatLite.set_value(dfd, "defense_flat") * 0.01,
+			"extra_reduction": CombatLite.set_value(dfd, "damage_reduction"),
 		})["total"]
 
 
@@ -533,10 +533,9 @@ func _calc_total_attack(atk : UnitData) -> float:
 	total += atk.buff_attack_flat
 	if _is_magic_attack(atk):
 		total += atk.buff_magic_attack_flat
-	# ★ v8.x：词条不再加基础攻击点数，改为攻击百分比（锋锐 attack_percent）；套装 attack_percent 同乘区
+	# ★ v8.x：词条不再加基础攻击点数，改为攻击百分比（锐势 attack_percent，已含激活倍率）
 	total *= (1.0 + atk.buff_attack_percent
-		+ BuildManager.get_scaled_affix_total(atk, "attack_percent") / 100.0
-		+ CombatLite.set_value(atk, "attack_percent"))
+		+ BuildManager.get_scaled_affix_total(atk, "attack_percent") / 100.0)
 	# 遗物力量×伤害在 _do_attack 中单独结算（带日志），此处不重复叠加
 	return total
 
@@ -615,13 +614,13 @@ func _log_buffs(u : UnitData, _side : String):
 		var eff : String = str(e.get("effect", ""))
 		var val : float = float(e.get("value", 0.0))
 		match eff:
-			"attack_percent": parts.append("套装攻+%.0f%%" % (val * 100.0))
 			"crit_damage": parts.append("套装暴伤+%.0f%%" % (val * 100.0))
 			"damage_lifesteal": parts.append("套装吸血%.0f%%" % (val * 100.0))
-			"defense_flat": parts.append("套装防+%d" % int(val))
+			"damage_reduction": parts.append("套装减伤%.0f%%" % (val * 100.0))
 			"turn_regen": parts.append("套装回血%.0f%%" % (val * 100.0))
 			"burn_target_damage": parts.append("对灼烧+%.0f%%" % (val * 100.0))
-			"poison_target_damage": parts.append("对中毒+%.0f%%" % (val * 100.0))
+			"burn_damage": parts.append("灼烧持续+%.0f%%" % (val * 100.0))
+			"poison_dot_bonus": parts.append("中毒持续+%.0f%%" % (val * 100.0))
 	for s in SetBonusManager.get_active_school_sets(u):
 		parts.append("三件套·%s" % str(s.get("name", "")))
 	if parts.size() > 0:

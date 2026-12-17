@@ -374,7 +374,6 @@ func _serialize_item_instance(inst) -> Dictionary:
 	if inst is ItemInstance:
 		return {
 			"item_id": inst.item_id, "count": inst.count,
-			"upgrade_level": inst.upgrade_level,
 			"quality": inst.quality,   # ★ v8.x：实例品质
 			"affixes": inst.affixes.duplicate(true),
 			"direction": inst.direction,   # ★ v5.0：防具方向
@@ -389,7 +388,6 @@ func _deserialize_item_instance(d) -> Variant:
 	var inst = ItemInstance.new()
 	inst.item_id = item_id
 	inst.count = d.get("count", 1)
-	inst.upgrade_level = d.get("upgrade_level", 0)
 	inst.quality = str(d.get("quality", ""))
 	var af : Variant = d.get("affixes", [])
 	if af is Array:
@@ -399,6 +397,11 @@ func _deserialize_item_instance(d) -> Variant:
 				var entry : Dictionary = {"id": a.get("id", ""), "value": int(a.get("value", 0))}
 				if a.has("quality"):
 					entry["quality"] = str(a.get("quality", ""))
+				# ★ v8.x（第20条）：保留词条独立倍率档（tier/mult），旧档缺省按普通 ×1.0
+				if a.has("tier"):
+					entry["tier"] = str(a.get("tier", "normal"))
+				if a.has("mult"):
+					entry["mult"] = float(a.get("mult", 1.0))
 				inst.affixes.append(entry)
 	# ★ v5.0：旧档没有 direction → 默认 0（无箭头）
 	inst.direction = int(d.get("direction", 0))

@@ -86,6 +86,47 @@ static func get_quality_display_name(quality: String) -> String:
 		"legendary": return "传说"
 		_:           return quality
 
+
+# ============================================================
+#  ★ v8.x（第21条）：防具图标等级角标（品质档 1~4，不写 LV）
+#  通用：凡承载防具图标的控件（图鉴格 / 装备槽 / 商店 / 待落位 / 待领取）
+#  都调用 attach_quality_badge(host, quality)，在右下角挂一个小数字。
+# ============================================================
+const QUALITY_TIER_ORDER : Array = ["common", "rare", "epic", "legendary"]
+
+## 品质 → 等级数字（common=1 / rare=2 / epic=3 / legendary=4；未知品质回退 1）
+static func get_quality_tier_number(quality: String) -> int:
+	var idx : int = QUALITY_TIER_ORDER.find(quality)
+	return idx + 1 if idx >= 0 else 1
+
+static func get_quality_tier_color(quality: String) -> Color:
+	return UIConst.QUALITY_COLORS.get(quality, Color.WHITE)
+
+## 在宿主控件（建议 20x20 图标格）右下角挂等级小数字；返回该 Label 便于测试/后续更新。
+## 角标 mouse_filter=IGNORE，不拦截悬停/点击；颜色取品质色，黑描边保证压在图标上仍可读。
+static func attach_quality_badge(host: Control, quality: String) -> Label:
+	if host == null:
+		return null
+	var q : String = quality if QUALITY_TIER_ORDER.has(quality) else "common"
+	var lbl := Label.new()
+	lbl.name = "QualityTierBadge"
+	lbl.text = str(get_quality_tier_number(q))
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lbl.add_theme_font_size_override("font_size", UIConst.FONT_SIZE_SMALL)
+	lbl.add_theme_color_override("font_color", get_quality_tier_color(q))
+	lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
+	lbl.add_theme_constant_override("outline_size", 2)
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	lbl.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	# ★ v8.x（第22条微调）：角标整体收进宿主 20x20 框内（此前 right/bottom=+2 会溢出到框外）
+	lbl.offset_left = -13
+	lbl.offset_top = -13
+	lbl.offset_right = -1
+	lbl.offset_bottom = -1
+	host.add_child(lbl)
+	return lbl
+
 static func get_attr_display_name(attr: String) -> String:
 	match attr:
 		"strength":     return "力量"

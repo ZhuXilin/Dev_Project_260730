@@ -112,34 +112,21 @@ static func default_effect_color() -> Color:
 	return _default_effect
 
 
-## 单位「当前激活的主流派」：按流派件数取最多；件数相同按 SCHOOL_ORDER 优先级。
-## 无任何流派（没穿防具 / 敌方无 build）返回 ""。
+## 单位「当前激活的主流派」：只认已激活（同流派词条数 ≥ 2）的流派，取词条数最多者；
+## 同数按 SCHOOL_ORDER 优先级。★ v8.x：改读真实词条数（BuildManager.get_activated_schools），
+## 不再读 mechanisms 的旧计数（避免旧档/未同步的机制表让所有单位算出同一个颜色）。
+## 无任何已激活流派（没穿防具 / 敌方无 build / 只有 1 条词条）返回 ""。
 static func primary_school(unit_or_data) -> String:
-	var data = unit_or_data
-	if unit_or_data is Unit:
-		data = (unit_or_data as Unit).unit_stats
-	if data == null:
+	if unit_or_data == null:
 		return ""
-	var mechs = data.get("mechanisms")
-	if not (mechs is Dictionary):
-		return ""
-	var dict : Dictionary = mechs as Dictionary
-	if dict.is_empty():
-		return ""
-	var order : Array = BuildManager.SCHOOL_ORDER
+	var activated : Array = BuildManager.get_activated_schools(unit_or_data)
 	var best : String = ""
 	var best_count : int = -1
-	for school in order:
-		var key : String = str(school)
-		if not dict.has(key):
-			continue
-		var entry = dict[key]
-		var cnt : int = 1
-		if entry is Dictionary:
-			cnt = int((entry as Dictionary).get("count", (entry as Dictionary).get("level", 1)))
+	for sc in activated:
+		var cnt : int = int(sc.get("count", 0))
 		if cnt > best_count:
 			best_count = cnt
-			best = key
+			best = str(sc.get("school", ""))
 	return best
 
 

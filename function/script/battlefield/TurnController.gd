@@ -310,17 +310,14 @@ func _apply_set_bonuses() -> void:
 			var effect : String = str(e.get("effect", ""))
 			var value : float = float(e.get("value", 0.0))
 			match effect:
-				"attack_percent":
-					unit.buff_attack_percent += value
-				"defense_flat":
-					unit.buff_physical_reduction += value * 0.01
-					unit.buff_magic_reduction += value * 0.01
+				"damage_reduction":
+					# ★ v8.x（第19条）：套装减伤一律走百分比（物魔减伤），不再有 defense_flat / move_flat 单位数值
+					unit.buff_physical_reduction += value
+					unit.buff_magic_reduction += value
 				"crit_damage":
 					unit.buff_crit_damage_bonus += value
-				"move_flat":
-					unit.unit_stats.move_range += int(value)
-					unit.battle_temp_move_bonus += int(value)
-					unit.remaining_move += int(value)
+				"attack_percent":
+					unit.buff_attack_percent += value
 
 
 ## ★ v8.x：核心特性范围光环（壁垒/龙威）改由 CombatManager 按当前站位实时计算，

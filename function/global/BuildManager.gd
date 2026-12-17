@@ -34,6 +34,29 @@ const SCHOOLS: Dictionary = {
 }
 const SCHOOL_ORDER: Array = ["暴击", "吸血", "冰冻", "灼烧", "中毒", "守护"]
 
+## ★ v8.x（第19/20条）：流派激活——同单位同流派词条数 n ≥ 2 激活。
+##   激活只是「开关」：开启三件套（n ≥ 3）与机制反应，不再按件数乘固定倍率。
+##   数值深度来自「每条词条各自 roll 出的独立倍率」（四档：×1.0 普通 / ×1.25 精良 / ×1.5 卓越 / ×2.0 完美），
+##   同流派多叠一条 = 多一份各自带倍率的词条数值；三件套比例参数按该流派词条「平均倍率」缩放。
+const ACTIVATION_MIN_PIECES : int = 2
+const THREE_PIECE_THRESHOLD : int = 3
+## 词条倍率四档（下标 0..3 与 economy_config.json → shop.affix_mult_weights 的权重数组下标一一对应）
+const AFFIX_MULT_TIERS : Array = [
+	{"key": "normal", "name": "普通", "mult": 1.0},
+	{"key": "fine", "name": "精良", "mult": 1.25},
+	{"key": "superior", "name": "卓越", "mult": 1.5},
+	{"key": "perfect", "name": "完美", "mult": 2.0},
+]
+const AFFIX_MULT_MIN : float = 1.0
+const AFFIX_MULT_MAX : float = 2.0
+## 词条倍率权重兜底（与 economy_config.json → shop.affix_mult_weights 一致）
+const FALLBACK_AFFIX_MULT_WEIGHTS : Dictionary = {
+	"common": [[80, 16, 4, 0], [70, 20, 8, 2], [58, 24, 13, 5], [45, 27, 19, 9], [32, 28, 25, 15], [20, 28, 30, 22]],
+	"rare": [[60, 25, 12, 3], [52, 27, 15, 6], [42, 28, 19, 11], [32, 28, 24, 16], [22, 26, 29, 23], [12, 22, 34, 32]],
+	"epic": [[40, 30, 22, 8], [34, 30, 24, 12], [27, 28, 28, 17], [20, 25, 32, 23], [13, 21, 35, 31], [6, 16, 37, 41]],
+	"legendary": [[20, 30, 32, 18], [16, 28, 34, 22], [12, 25, 36, 27], [8, 22, 37, 33], [4, 18, 38, 40], [0, 13, 38, 49]],
+}
+
 ## ============================================================
 ##  流派机制 Lv 上限 + 技能流派倾向（原共鸣已删除，v6.72）
 ## ============================================================
@@ -90,6 +113,8 @@ var _shop: Dictionary = {}
 var _forge: Dictionary = {}
 ## quality_level(0..5) -> {quality: weight}
 var _quality_weights: Array = []
+## 防具品质 -> [level 0..5][tier 0..3 权重]（★ v8.x 第20条：词条独立倍率）
+var _affix_mult_weights: Dictionary = {}
 
 ## ★ v6.70 方案E 软保底（隐藏概率修正）
 var _pity_armor_miss_threshold: int = 2
@@ -123,6 +148,12 @@ func _reload_config() -> void:
 			{"common": 5, "rare": 25, "epic": 50, "legendary": 20},
 			{"common": 0, "rare": 15, "epic": 50, "legendary": 35},
 		]
+	# ★ v8.x（第20条）：词条独立倍率权重表（品质 × roll 等级 → 四档权重）
+	var amw : Variant = _shop.get("affix_mult_weights", null)
+	if amw is Dictionary and not (amw as Dictionary).is_empty():
+		_affix_mult_weights = amw as Dictionary
+	else:
+		_affix_mult_weights = FALLBACK_AFFIX_MULT_WEIGHTS.duplicate(true)
 
 
 # ============================================================
@@ -207,9 +238,101 @@ func _upgrade_school_representative_quality(unit: UnitData, school: String, qual
 
 func get_mechanic_lv_text(school: String, level: int) -> String:
 	var mech := get_school_mechanic(school)
-	if level <= 1:
-		return "觉醒 · %s" % mech
-	return "%s Lv%d · %s" % [school, level, mech]
+	if level <= 0:
+		return "未激活 · %s" % mech
+	if level < ACTIVATION_MIN_PIECES:
+		return "%s 1件 · 未激活（再叠 1 条同流派词条激活）" % school
+	return "%s %d件 · 已激活" % [school, level]
+
+
+## ★ v8.x（第20条）：词条倍率相关工具。
+##   四档：普通 ×1.0 / 精良 ×1.25 / 卓越 ×1.5 / 完美 ×2.0；旧存档缺 mult 字段按 1.0 普通处理。
+func get_affix_mult(affix: Variant) -> float:
+	if not (affix is Dictionary):
+		return 1.0
+	var m : float = float((affix as Dictionary).get("mult", 1.0))
+	return clampf(m, AFFIX_MULT_MIN, AFFIX_MULT_MAX)
+
+
+func get_affix_mult_name(m: float) -> String:
+	for t in AFFIX_MULT_TIERS:
+		if absf(float((t as Dictionary).get("mult", 1.0)) - m) < 0.001:
+			return str((t as Dictionary).get("name", "普通"))
+	return "普通"
+
+
+func get_affix_mult_key(m: float) -> String:
+	for t in AFFIX_MULT_TIERS:
+		if absf(float((t as Dictionary).get("mult", 1.0)) - m) < 0.001:
+			return str((t as Dictionary).get("key", "normal"))
+	return "normal"
+
+
+## ★ v8.x（第20条）：roll 一条词条的独立倍率档。
+##   权重由「防具品质 × roll 品质等级(0..5)」共同决定——品质越高、roll 等级越高，精良/卓越/完美权重越大。
+##   命运透镜（roll_high_quality_boost）同样放大 精良/卓越/完美 三档权重（与高品质权重提升同口径）。
+##   返回 {tier, name, mult}。
+func roll_affix_mult(quality: String, quality_level: int) -> Dictionary:
+	var q : String = quality if quality != "" else "common"
+	var table_v : Variant = _affix_mult_weights.get(q, _affix_mult_weights.get("common", []))
+	var row : Array = []
+	if table_v is Array and not (table_v as Array).is_empty():
+		var table : Array = table_v
+		var lv : int = clampi(quality_level, 0, table.size() - 1)
+		var rv : Variant = table[lv]
+		if rv is Array:
+			row = rv as Array
+	if row.size() < 4:
+		row = [80, 16, 4, 0]
+	var weights : Array = [float(row[0]), float(row[1]), float(row[2]), float(row[3])]
+	var sm : Dictionary = GameState.get_slot_machine_relic_effects()
+	var hq_boost : int = int(sm.get("roll_high_quality_boost", 0))
+	if hq_boost > 0:
+		for i in range(1, 4):
+			weights[i] = float(weights[i]) * float(1 + hq_boost)
+	var total : float = 0.0
+	for w in weights:
+		total += float(w)
+	if total <= 0.0:
+		return {"tier": "normal", "name": "普通", "mult": 1.0}
+	var pick : float = randf() * total
+	var acc : float = 0.0
+	for i in range(AFFIX_MULT_TIERS.size()):
+		acc += float(weights[i])
+		if pick < acc:
+			var t : Dictionary = AFFIX_MULT_TIERS[i]
+			return {"tier": str(t.get("key", "normal")), "name": str(t.get("name", "普通")),
+				"mult": float(t.get("mult", 1.0))}
+	var fallback : Dictionary = AFFIX_MULT_TIERS[0]
+	return {"tier": str(fallback.get("key", "normal")), "name": str(fallback.get("name", "普通")),
+		"mult": float(fallback.get("mult", 1.0))}
+
+
+## ★ v8.x（第20条）：某品质在某 roll 等级下四档倍率的期望值（UI 说明/校验用）。
+func get_affix_mult_expected(quality: String, quality_level: int) -> float:
+	var q : String = quality if quality != "" else "common"
+	var table_v : Variant = _affix_mult_weights.get(q, _affix_mult_weights.get("common", []))
+	if not (table_v is Array) or (table_v as Array).is_empty():
+		return 1.0
+	var table : Array = table_v
+	var lv : int = clampi(quality_level, 0, table.size() - 1)
+	var row_v : Variant = table[lv]
+	if not (row_v is Array) or (row_v as Array).size() < 4:
+		return 1.0
+	var row : Array = row_v
+	var total : float = 0.0
+	var sum : float = 0.0
+	for i in range(4):
+		var w : float = maxf(0.0, float(row[i]))
+		total += w
+		sum += w * float((AFFIX_MULT_TIERS[i] as Dictionary).get("mult", 1.0))
+	return (sum / total) if total > 0.0 else 1.0
+
+
+func fmt_multiplier(m: float) -> String:
+	if m <= 1.0:
+		return "1"
+	return ("%.3f" % m).trim_suffix("0").trim_suffix("0").trim_suffix(".")
 
 
 ## 防具 item_id → 流派名；无流派标签返回空串
@@ -262,7 +385,9 @@ func _ensure_mechanisms(unit: UnitData) -> Dictionary:
 	return unit.mechanisms
 
 
-## 返回 [{school, level, cap, count, color, mechanic, text}, ...]，按 SCHOOL_ORDER 排序
+## 返回 [{school, level, cap, count, multiplier, activated, color, mechanic, text}, ...]，按 SCHOOL_ORDER 排序
+## ★ v8.x（第20条）：count = 该流派「真实词条数」；multiplier = 该流派词条的平均独立倍率（三件套缩放口径）；
+##   level = min(count, cap) 仅作显示/兼容。
 func get_unit_mechanisms(unit: UnitData) -> Array:
 	var result: Array = []
 	if not unit:
@@ -274,15 +399,20 @@ func get_unit_mechanisms(unit: UnitData) -> Array:
 		var entry: Dictionary = mechs[school]
 		if not (entry is Dictionary):
 			continue
-		var level := int(entry.get("level", 1))
+		var cap := int(entry.get("cap", 1))
+		var count := get_school_affix_count(unit, school)
+		var level := mini(count, cap) if count > 0 else mini(int(entry.get("level", 1)), cap)
+		var mult := get_school_avg_multiplier(unit, school)
 		result.append({
 			"school": school,
 			"level": level,
-			"cap": int(entry.get("cap", 1)),
-			"count": int(entry.get("count", 1)),
+			"cap": cap,
+			"count": count,
+			"multiplier": mult,
+			"activated": count >= ACTIVATION_MIN_PIECES,
 			"color": get_school_color(school),
 			"mechanic": get_school_mechanic(school),
-			"text": get_mechanic_lv_text(school, level),
+			"text": get_mechanic_lv_text(school, count),
 		})
 	return result
 
@@ -297,17 +427,115 @@ func has_school(unit: UnitData, school: String) -> bool:
 	return _ensure_mechanisms(unit).has(school)
 
 
+## 该流派在单位身上的「真实词条数」——激活与倍率的唯一依据（扫描 armor_slots，逐条按词条 school 归属）。
+func get_school_affix_count(unit, school: String) -> int:
+	if school == "":
+		return 0
+	var ud : UnitData = _unit_data_of(unit)
+	if ud == null:
+		return 0
+	var n : int = 0
+	for slot in ud.armor_slots:
+		if not (slot is ItemInstance):
+			continue
+		for a in (slot as ItemInstance).affixes:
+			if not (a is Dictionary):
+				continue
+			var ad : Dictionary = AffixManager.get_affix(str((a as Dictionary).get("id", "")))
+			if str(ad.get("school", "")) == school:
+				n += 1
+	return n
+
+
+## ★ v8.x（第20条）：该流派在单位身上的词条列表（含每条自己的倍率档），供 UI 逐条显示。
+##   返回 [{id, name, value, mult, tier, tier_name}]，按 armor_slots 顺序。
+func get_school_affix_entries(unit, school: String) -> Array:
+	var result : Array = []
+	if school == "":
+		return result
+	var ud : UnitData = _unit_data_of(unit)
+	if ud == null:
+		return result
+	for slot in ud.armor_slots:
+		if not (slot is ItemInstance):
+			continue
+		for a in (slot as ItemInstance).affixes:
+			if not (a is Dictionary):
+				continue
+			var aid : String = str((a as Dictionary).get("id", ""))
+			var ad : Dictionary = AffixManager.get_affix(aid)
+			if str(ad.get("school", "")) != school:
+				continue
+			var m : float = get_affix_mult(a)
+			result.append({
+				"id": aid,
+				"name": str(ad.get("name", aid)),
+				"value": int((a as Dictionary).get("value", 0)),
+				"mult": m,
+				"tier": get_affix_mult_key(m),
+				"tier_name": get_affix_mult_name(m),
+			})
+	return result
+
+
+## ★ v8.x（第20条）：该流派词条的「平均倍率」——每条词条独立倍率取平均。
+##   只用于三件套比例型参数缩放；流派激活本身不再乘固定倍率。没有词条 → 1.0。
+func get_school_avg_multiplier(unit, school: String) -> float:
+	if school == "":
+		return 1.0
+	var ud : UnitData = _unit_data_of(unit)
+	if ud == null:
+		return 1.0
+	var total : float = 0.0
+	var n : int = 0
+	for slot in ud.armor_slots:
+		if not (slot is ItemInstance):
+			continue
+		for a in (slot as ItemInstance).affixes:
+			if not (a is Dictionary):
+				continue
+			var ad : Dictionary = AffixManager.get_affix(str((a as Dictionary).get("id", "")))
+			if str(ad.get("school", "")) != school:
+				continue
+			total += get_affix_mult(a)
+			n += 1
+	if n <= 0:
+		return 1.0
+	return total / float(n)
+
+
+## 该流派是否已激活（同流派词条数 ≥ 2）——只作为三件套与机制反应的开关。
+func is_school_activated(unit, school: String) -> bool:
+	return get_school_affix_count(unit, school) >= ACTIVATION_MIN_PIECES
+
+
+## ★ v8.x（第20条）：该单位「已激活」的流派列表（同流派词条数 ≥ 2），按 SCHOOL_ORDER 排序。
+##   返回 [{school, count, multiplier(词条均倍率), affixes(每条词条及倍率档), color, text}]；Unit / UnitData 都接受。
+##   供装备配置单位头顶标签、战场信息面板共用同一口径。
+func get_activated_schools(unit) -> Array:
+	var result : Array = []
+	if unit == null:
+		return result
+	for school in SCHOOL_ORDER:
+		var n : int = get_school_affix_count(unit, school)
+		if n < ACTIVATION_MIN_PIECES:
+			continue
+		result.append({
+			"school": school,
+			"count": n,
+			"multiplier": get_school_avg_multiplier(unit, school),
+			"affixes": get_school_affix_entries(unit, school),
+			"color": get_school_color(school),
+			"text": "%s %d件" % [school, n],
+		})
+	return result
+
+
 func get_school_level(unit: UnitData, school: String) -> int:
 	if not unit:
 		return 0
-	# ★ v7.68：Lv = 同流派「并入计数」，不是物理槽位数。
-	#   单位防具槽保持原样（可少于3），但同流派多件经并入累积 count，
-	#   三件套与状态 Lv 缩放都读这个 count。
-	var mechs : Dictionary = _ensure_mechanisms(unit)
-	var entry : Variant = mechs.get(school, {})
-	if not (entry is Dictionary):
-		return 0
-	return int((entry as Dictionary).get("count", 0))
+	# ★ v8.x：Lv 语义统一为「同流派真实词条数」（合并保留词条后 = 件数），激活倍率与三件套都读它。
+	return get_school_affix_count(unit, school)
 
 
 # ============================================================
@@ -337,8 +565,7 @@ func get_school_of_skill(talent_id: String) -> String:
 	return str(SCHOOL_BY_SKILL.get(talent_id, ""))
 
 
-## 流派有效 Lv（v6.72：= 防具机制 Lv，共鸣 +1 已删除）。
-##   保留此函数壳是为了战斗层几十处调用点无需改动；语义现在是"直接返回防具 Lv"。
+## 流派有效词条数（= 防具同流派词条数；旧「等级加成」已并入激活倍率 M(n)）。
 func get_effective_school_level(unit, school: String) -> int:
 	return get_school_level(_unit_data_of(unit), school)
 
@@ -359,10 +586,12 @@ func get_scaled_affix_value(unit, _affix_type: String, value: int, attr: String 
 	return float(value) * float(attr_val) / 10.0
 
 
-## ★ v7.28 / v7.69：缩放词条聚合——从 Unit / UnitData 的 armor_slots 汇总某类型词条值。
+## ★ v7.28 / v7.69 / v8.x：缩放词条聚合——从 Unit / UnitData 的 armor_slots 汇总某类型词条值。
 ##   每条词条按自身 scale_by_attr / attr 决定挂靠属性；无标记词条保持原值。
 ##   ★ v7.69：同名词条（同 id）只取最高，不同词条才按类型聚合；
 ##     机制反应读这个聚合值，因此"多带同一条"不会让反应强度翻倍。
+##   ★ v8.x（第20条）：每条词条乘「自己的独立倍率」（普通×1.0/精良×1.25/卓越×1.5/完美×2.0），
+##     同 id 取「最终值最高」的那条；流派激活不再提供额外固定倍率。
 ##   返回词条原值量纲，消费方自行 /100 转比例。Unit / UnitData 都可传。
 func get_scaled_affix_total(unit, affix_type: String) -> float:
 	var ud : UnitData = _unit_data_of(unit)
@@ -383,18 +612,16 @@ func get_scaled_affix_total(unit, affix_type: String) -> float:
 			if str(ad.get("type", "")) != affix_type:
 				continue
 			var raw : int = int((a as Dictionary).get("value", 0))
-			if not best_by_id.has(aid) or raw > int(best_by_id[aid]):
-				best_by_id[aid] = raw
+			var val : float = float(raw)
+			if bool(ad.get("scale_by_attr", false)):
+				var attr : String = str(ad.get("attr", "strength"))
+				val = float(raw) * float(ud.get_effective_attr(attr)) / 10.0
+			val *= get_affix_mult(a)
+			if not best_by_id.has(aid) or val > float(best_by_id[aid]):
+				best_by_id[aid] = val
 	var total : float = 0.0
-	for aid in best_by_id:
-		var ad : Dictionary = AffixManager.get_affix(str(aid))
-		var raw : int = int(best_by_id[aid])
-		if bool(ad.get("scale_by_attr", false)):
-			var attr : String = str(ad.get("attr", "strength"))
-			var attr_val : int = ud.get_effective_attr(attr)
-			total += float(raw) * float(attr_val) / 10.0
-		else:
-			total += float(raw)
+	for v in best_by_id.values():
+		total += float(v)
 	return total
 
 
@@ -419,12 +646,12 @@ func has_breakthrough(unit, school: String, key: String) -> bool:
 	return false
 
 
-## BuildViewer / 提示统一文案（v6.72：共鸣 +1 已删除，只显示防具机制 Lv）
+## BuildViewer / 提示统一文案（v8.x：显示件数 + 是否激活 + 激活倍率）
 func get_effective_mechanic_text(unit, school: String) -> String:
-	var lv: int = get_school_level(_unit_data_of(unit), school)
-	if lv <= 0:
+	var n: int = get_school_level(_unit_data_of(unit), school)
+	if n <= 0:
 		return ""
-	return "%s Lv%d · %s" % [school, lv, get_school_mechanic(school)]
+	return get_mechanic_lv_text(school, n)
 
 
 # ============================================================
@@ -435,14 +662,20 @@ func get_effective_mechanic_text(unit, school: String) -> String:
 ## 返回 Dictionary：
 ##   {result: "awaken"|"merge"|"full"|"plain", school, level, cap, replaced}
 ##  "full" 表示流派槽已满且是新流派，需要玩家选择覆盖 / 放弃（不自动执行）。
-## ★ v6.54：封顶补偿——把新防具词条注入该流派代表防具（按 id 去重，避免叠同一条）。
-##   返回实际注入条数。找不到代表件时返回 0（此时仍不算浪费：Lv 已满且词条无处可挂，属数据边界）。
-## ★ v7.68：达上限后的「替换词条」落点——把新防具词条替换到同流派代表防具，
-##   同流派件数不变（只换词条）。按 id 去重，返回实际替换条数。
+## ★ v8.x（第19条）：达上限后的「替换词条」落点——把新防具词条替换到该流派代表件上
+##   属于该流派的一条旧词条（保持该流派词条数 n 不变），返回替换条数（0/1）。
 ##   slot_idx 传 -1 时自动找该流派代表件；每场战斗限 1 次由 ArmorRollUI 门控。
 func inject_affixes(unit: UnitData, school: String, affixes: Array, slot_idx: int = -1) -> int:
 	if unit == null or school == "" or affixes.is_empty():
 		return 0
+	var new_affix : Dictionary = {}
+	for a in affixes:
+		if a is Dictionary and str((a as Dictionary).get("id", "")) != "":
+			new_affix = (a as Dictionary).duplicate()
+			break
+	if new_affix.is_empty():
+		return 0
+	var new_id : String = str(new_affix.get("id", ""))
 	var target : ItemInstance = null
 	if slot_idx >= 0 and slot_idx < unit.armor_slots.size():
 		var sv : Variant = unit.armor_slots[slot_idx]
@@ -456,23 +689,21 @@ func inject_affixes(unit: UnitData, school: String, affixes: Array, slot_idx: in
 				break
 	if target == null:
 		return 0
-	var existing : Dictionary = {}
+	# 已拥有同 id → 无变化
 	for a in target.affixes:
-		if a is Dictionary:
-			existing[str(a.get("id", ""))] = true
-	var added : int = 0
-	for a in affixes:
-		if not (a is Dictionary):
-			continue
-		var aid : String = str(a.get("id", ""))
-		if aid == "" or existing.has(aid):
-			continue
-		target.affixes.append(a.duplicate())
-		existing[aid] = true
-		added += 1
-	if added > 0:
-		build_changed.emit(unit.unit_name)
-	return added
+		if a is Dictionary and str((a as Dictionary).get("id", "")) == new_id:
+			return 0
+	# 替换该件上属于该流派的第一条词条；找不到则追加
+	for i in range(target.affixes.size()):
+		var old_a : Dictionary = target.affixes[i] as Dictionary if target.affixes[i] is Dictionary else {}
+		var old_d : Dictionary = AffixManager.get_affix(str(old_a.get("id", "")))
+		if str(old_d.get("school", "")) == school:
+			target.affixes[i] = new_affix
+			build_changed.emit(unit.unit_name)
+			return 1
+	target.affixes.append(new_affix)
+	build_changed.emit(unit.unit_name)
+	return 1
 
 
 func _inject_affixes_to_school(unit: UnitData, school: String, affixes: Array) -> int:
@@ -503,7 +734,7 @@ func _inject_affixes_to_school(unit: UnitData, school: String, affixes: Array) -
 
 ## ★ v8.x：同单位重复词条防呆——新防具词条若与该单位已有词条同 id，
 ##   则用同一防具标签池重抽一条未拥有的（避免同流派多件重复、收益归零）。
-func _dedupe_affixes_for_unit(unit: UnitData, affixes: Array, quality: String, item_id: String) -> Array:
+func _dedupe_affixes_for_unit(unit: UnitData, affixes: Array, quality: String, item_id: String, quality_level: int = 0) -> Array:
 	if unit == null or affixes.is_empty():
 		return affixes
 	var owned : Dictionary = {}
@@ -523,24 +754,24 @@ func _dedupe_affixes_for_unit(unit: UnitData, affixes: Array, quality: String, i
 		return affixes
 	var idata : ItemData = ItemManager.get_item_data(item_id)
 	var tags : Array = idata.tags if idata != null else []
-	var rerolled : Array = AffixManager.roll_affixes(quality, tags, [], owned.keys())
+	var rerolled : Array = AffixManager.roll_affixes(quality, tags, [], owned.keys(), quality_level)
 	return rerolled if not rerolled.is_empty() else affixes
 
 
-func apply_armor(unit: UnitData, item_id: String, quality: String, forced_school: String = "", affixes: Array = [], target_slot: int = -1) -> Dictionary:
+func apply_armor(unit: UnitData, item_id: String, quality: String, forced_school: String = "", affixes: Array = [], target_slot: int = -1, quality_level: int = 0) -> Dictionary:
 	# ★ v7.94：target_slot>=0 表示玩家明确点了某个【空槽】落位——此时必须把防具实例写进该槽，
 	#   即便同流派也生成独立实例，不能并入旧槽（否则玩家点了空槽却"没反应"）。
 	#   典型场景：重甲初始 1 槽（中毒已封顶），第二天 +1 空槽，roll 到中毒流派防具点第二槽，
 	#   旧逻辑走 merge 只并入第一槽且因封顶无提升，第二槽始终为空。
 	# ★ v8.x：落位规则统一——调用方只在「新流派」时传 target_slot；同流派统一走下方并入（count+1）。
 	if target_slot >= 0 and unit != null:
-		return _apply_armor_to_slot(unit, item_id, quality, affixes, target_slot)
+		return _apply_armor_to_slot(unit, item_id, quality, affixes, target_slot, quality_level)
 
 	# ★ v6.53：流派由词条决定（词条即流派）；fallback 防具 tag 兼容熔铸专属等无词条件
 	var school := forced_school if forced_school != "" else get_school_of_affixes(affixes, item_id)
 	var cap := get_quality_cap(quality)
 	# ★ v8.x：同单位重复词条防呆（新件不抽已拥有的同 id 词条）
-	affixes = _dedupe_affixes_for_unit(unit, affixes, quality, item_id)
+	affixes = _dedupe_affixes_for_unit(unit, affixes, quality, item_id, quality_level)
 	if school == "" or not unit:
 		# ★ v6.55：无流派防具也要占物理槽，满槽时拒绝（否则越界后战斗被裁掉）
 		if _append_armor_instance(unit, item_id, affixes, quality):
@@ -549,35 +780,47 @@ func apply_armor(unit: UnitData, item_id: String, quality: String, forced_school
 
 	var mechs: Dictionary = _ensure_mechanisms(unit)
 	if mechs.has(school):
-		# ★ v6.53 强化：并入只升机制 Lv，不 append 实例、不改已有防具词条
+		# ★ v8.x（第19/20条）：并入保留词条——未达深度上限（n < cap）时把新词条追加到该流派代表件；
+		#   n = 该流派真实词条数（= 件数）；数值深度来自每条词条各自的独立倍率，激活只作三件套/机制开关。
+		#   已达上限（n ≥ cap）时不再静默丢弃：标记 capped，由 ArmorRollUI 弹「返还金币 / 替换词条」。
 		var entry: Dictionary = mechs[school]
 		if not (entry is Dictionary):
 			entry = {}
-		var old_level := int(entry.get("level", 1))
-		var count := int(entry.get("count", 1)) + 1
 		var old_cap := int(entry.get("cap", 1))
 		var new_cap := maxi(old_cap, cap)
-		var level := mini(count, new_cap)
-		entry["count"] = count
+		var old_n : int = get_school_affix_count(unit, school)
 		entry["cap"] = new_cap
-		entry["level"] = level
 		# ★ v8.x：记录同流派并入过的最高品质档（供三件套质变判定，即使该件被并入未落实例）
 		entry["max_quality"] = maxi(int(entry.get("max_quality", 0)), _quality_index(quality))
+		var added : int = 0
+		var level_raised : bool = false
+		if affixes.is_empty():
+			# 无词条防具（熔铸专属等）沿用计数逻辑：件数 +1，受 cap 封顶
+			var old_count := int(entry.get("count", old_n))
+			var new_count := old_count + 1
+			entry["count"] = new_count
+			entry["level"] = mini(new_count, new_cap)
+			level_raised = mini(new_count, new_cap) > mini(old_count, old_cap)
+		else:
+			if old_n < new_cap:
+				added = _inject_affixes_to_school(unit, school, affixes)
+				level_raised = added > 0
+			var n : int = get_school_affix_count(unit, school)
+			entry["count"] = n
+			entry["level"] = mini(n, new_cap)
+		var was_capped : bool = not level_raised
 		mechs[school] = entry
 		# ★ v8.x：并入更高品质防具时，把该流派代表件品质同步抬升（上限/词条档按代表件呈现）
 		_upgrade_school_representative_quality(unit, school, quality)
-		# ★ v6.62z：封顶判定改为「Lv 未真正提升」。cap 已取 max(旧cap, 新cap)，
-		#   高品质防具强化低品质槽时 cap 提升、Lv 可继续升——这种不算封顶，照常强化。
-		var level_raised : bool = level > old_level
-		var was_capped : bool = not level_raised
-		# ★ v7.68：达上限不再自动替换/静默浪费——由 ArmorRollUI 弹「返还金币 / 替换词条」二选一。
-		#   这里只标记 capped，不改词条；玩家选择注入时才调用 inject_affixes。
 		build_changed.emit(unit.unit_name)
-		if level_raised and _crossed_breakthrough(old_level, level):
-			SignalBus.build_awakened.emit(unit, school, level, get_school_color(school))
-		return {"result": "merge", "school": school, "level": level, "cap": new_cap,
+		var n_after : int = get_school_affix_count(unit, school)
+		# 激活（n=2）与三件套（n=3）时刻各播一次仪式感提示
+		if level_raised and (n_after == ACTIVATION_MIN_PIECES or n_after == 3):
+			SignalBus.build_awakened.emit(unit, school, n_after, get_school_color(school))
+		return {"result": "merge", "school": school, "level": int(entry.get("level", 1)), "cap": new_cap,
 				"replaced": "", "capped": was_capped, "level_raised": level_raised,
-				"affixes_injected": 0}
+				"affixes_injected": added, "count": n_after,
+				"multiplier": get_school_avg_multiplier(unit, school)}
 
 	var used := mechs.size()
 	var slots := unit.max_armor_slots
@@ -591,15 +834,19 @@ func apply_armor(unit: UnitData, item_id: String, quality: String, forced_school
 		# 写入失败则回滚机制，避免出现"机制已觉醒但没有防具"的口径脱节
 		mechs.erase(school)
 		return {"result": "full", "school": school, "level": 0, "cap": cap, "replaced": ""}
+	var n0 : int = get_school_affix_count(unit, school)
+	mechs[school]["count"] = n0
+	mechs[school]["level"] = mini(n0, cap)
 	build_changed.emit(unit.unit_name)
 	SignalBus.build_awakened.emit(unit, school, 1, get_school_color(school))
-	return {"result": "awaken", "school": school, "level": 1, "cap": cap, "replaced": ""}
+	return {"result": "awaken", "school": school, "level": mini(n0, cap), "cap": cap, "replaced": "",
+			"count": n0, "multiplier": get_school_avg_multiplier(unit, school)}
 
 
 ## ★ v7.94：把防具实例强制写入玩家指定的【空槽】。
 ##   与 apply_armor 默认路径不同：同流派不再并入旧槽，而是在该空槽生成独立实例，
 ##   同步把该流派 count+1 / 等级按 cap 提升，保证"点哪个空槽就落到哪个空槽"。
-func _apply_armor_to_slot(unit: UnitData, item_id: String, quality: String, affixes: Array, target_slot: int) -> Dictionary:
+func _apply_armor_to_slot(unit: UnitData, item_id: String, quality: String, affixes: Array, target_slot: int, quality_level: int = 0) -> Dictionary:
 	var cap := get_quality_cap(quality)
 	# 目标槽必须存在且为空（非空槽应走覆盖/并入选项，不在这里处理）
 	if target_slot < 0 or target_slot >= unit.armor_slots.size():
@@ -609,7 +856,7 @@ func _apply_armor_to_slot(unit: UnitData, item_id: String, quality: String, affi
 
 	var school := get_school_of_affixes(affixes, item_id)
 	# ★ v8.x：同单位重复词条防呆
-	affixes = _dedupe_affixes_for_unit(unit, affixes, quality, item_id)
+	affixes = _dedupe_affixes_for_unit(unit, affixes, quality, item_id, quality_level)
 	var inst := ItemInstance.new()
 	inst.item_id = item_id
 	inst.count = 1
@@ -621,24 +868,26 @@ func _apply_armor_to_slot(unit: UnitData, item_id: String, quality: String, affi
 	if school == "" or not is_school(school):
 		return {"result": "plain", "school": "", "level": 0, "cap": cap, "replaced": ""}
 
-	# 同步机制：同流派 count+1（等级不倒退、按 cap 封顶）；不同流派新增机制
+	# 同步机制：★ v8.x 统一按「该流派真实词条数」重算 count / level（不再盲目 +1）
 	var mechs: Dictionary = _ensure_mechanisms(unit)
+	var n_slot : int = get_school_affix_count(unit, school)
 	if mechs.has(school):
 		var entry: Dictionary = mechs[school]
 		if not (entry is Dictionary): entry = {}
 		var old_cap := int(entry.get("cap", 1))
 		var new_cap := maxi(old_cap, cap)
-		var count := int(entry.get("count", 1)) + 1
-		entry["count"] = count
 		entry["cap"] = new_cap
-		entry["level"] = mini(count, new_cap)
+		entry["count"] = n_slot
+		entry["level"] = mini(n_slot, new_cap)
 		entry["max_quality"] = maxi(int(entry.get("max_quality", 0)), _quality_index(quality))
 		mechs[school] = entry
 	else:
-		mechs[school] = {"level": 1, "cap": cap, "count": 1, "max_quality": _quality_index(quality)}
+		mechs[school] = {"level": mini(n_slot, cap), "cap": cap, "count": n_slot,
+			"max_quality": _quality_index(quality)}
 	build_changed.emit(unit.unit_name)
-	SignalBus.build_awakened.emit(unit, school, 1, get_school_color(school))
-	return {"result": "awaken", "school": school, "level": 1, "cap": cap, "replaced": ""}
+	SignalBus.build_awakened.emit(unit, school, n_slot, get_school_color(school))
+	return {"result": "awaken", "school": school, "level": mini(n_slot, cap), "cap": cap, "replaced": "",
+			"count": n_slot, "multiplier": get_school_avg_multiplier(unit, school)}
 
 
 ## 升 Lv 是否跨过 2/4 质变阈值
@@ -650,14 +899,24 @@ func _crossed_breakthrough(old_lv: int, new_lv: int) -> bool:
 ## 满槽时覆盖某流派：移除被覆盖流派，觉醒新流派。0G。
 ## ★ v7.68：替换指定槽位的流派，用新流派词条替换旧流派词条。
 ##   新流派以旧流派 Lv/cap/count 起步（不归零），新实例带 affixes。
-func overwrite_at_slot(unit: UnitData, slot_idx: int, school_to_remove: String, item_id: String, quality: String, affixes: Array = [], inherit_level: int = 1) -> Dictionary:
+func overwrite_at_slot(unit: UnitData, slot_idx: int, school_to_remove: String, item_id: String, quality: String, affixes: Array = [], _inherit_level: int = 1, quality_level: int = 0) -> Dictionary:
 	if not unit:
 		return {"result": "full", "school": "", "level": 0, "replaced": ""}
 	var mechs: Dictionary = _ensure_mechanisms(unit)
 	var old := mechs.get(school_to_remove, {}) as Dictionary
-	var lvl : int = maxi(1, inherit_level if not old.is_empty() else 1)
 	var cap : int = maxi(int(old.get("cap", 1)), get_quality_cap(quality))
-	var count : int = maxi(1, int(old.get("count", 1)))
+	var new_school : String = get_school_of_affixes(affixes, item_id)
+	var same_school : bool = new_school != "" and new_school == school_to_remove
+	# ★ v8.x（第19条）：同流派替换时把旧流派已累积的词条带过去（合并保留词条），避免整组词条凭空消失
+	var carried : Array = []
+	if same_school:
+		for slot in unit.armor_slots:
+			var cinst : ItemInstance = slot as ItemInstance
+			if cinst == null or get_school_of_instance(cinst) != school_to_remove:
+				continue
+			for a in cinst.affixes:
+				if a is Dictionary:
+					carried.append((a as Dictionary).duplicate())
 	# 移除被替换流派的所有实例（避免套装/词条口径脱节）
 	for i in range(unit.armor_slots.size() - 1, -1, -1):
 		var sv = unit.armor_slots[i]
@@ -666,44 +925,51 @@ func overwrite_at_slot(unit: UnitData, slot_idx: int, school_to_remove: String, 
 		var sinst : ItemInstance = sv as ItemInstance
 		if sinst and get_school_of_instance(sinst) == school_to_remove:
 			unit.armor_slots[i] = null
-	var new_school : String = get_school_of_affixes(affixes, item_id)
 	# ★ v8.x：同单位重复词条防呆
-	affixes = _dedupe_affixes_for_unit(unit, affixes, quality, item_id)
-	var same_school : bool = new_school != "" and new_school == school_to_remove
+	affixes = _dedupe_affixes_for_unit(unit, affixes, quality, item_id, quality_level)
 	mechs.erase(school_to_remove)
-	if new_school != "":
-		if same_school:
-			# ★ v8.x：同流派替换 = 件数 +1（按 cap 升 Lv），不再原地踏步
-			var count2 : int = maxi(1, int(old.get("count", 1))) + 1
-			lvl = mini(count2, cap)
-			count = count2
-			mechs[new_school] = {"level": lvl, "cap": cap, "count": count,
-				"max_quality": maxi(int(old.get("max_quality", 0)), _quality_index(quality))}
-		elif mechs.has(new_school):
-			# ★ v8.x：替换成另一件已拥有的流派 → 并入该流派（件数 +1）
-			var e2 : Dictionary = mechs[new_school] if mechs[new_school] is Dictionary else {}
-			var cap2 : int = maxi(int(e2.get("cap", 1)), get_quality_cap(quality))
-			var c2 : int = int(e2.get("count", 1)) + 1
-			lvl = mini(c2, cap2)
-			count = c2
-			cap = cap2
-			mechs[new_school] = {"level": lvl, "cap": cap2, "count": c2,
-				"max_quality": maxi(int(e2.get("max_quality", 0)), _quality_index(quality))}
-		else:
-			mechs[new_school] = {"level": lvl, "cap": cap, "count": count, "max_quality": _quality_index(quality)}
 	# 把新防具（带新词条）放进玩家点击的那个槽
 	var inst := ItemInstance.new()
 	inst.item_id = item_id
 	inst.count = 1
 	inst.quality = quality
-	if not affixes.is_empty():
-		inst.affixes = affixes.duplicate()
+	var inst_affixes : Array = []
+	if same_school:
+		var seen : Dictionary = {}
+		for a in carried:
+			var aid : String = str((a as Dictionary).get("id", ""))
+			if aid != "" and not seen.has(aid):
+				seen[aid] = true
+				inst_affixes.append(a)
+		for a in affixes:
+			if not (a is Dictionary):
+				continue
+			var aid2 : String = str((a as Dictionary).get("id", ""))
+			if aid2 != "" and not seen.has(aid2):
+				seen[aid2] = true
+				inst_affixes.append((a as Dictionary).duplicate())
+		if inst_affixes.size() > cap:
+			inst_affixes = inst_affixes.slice(inst_affixes.size() - cap, inst_affixes.size())
+	elif not affixes.is_empty():
+		inst_affixes = affixes.duplicate()
+	if not inst_affixes.is_empty():
+		inst.affixes = inst_affixes
 	if slot_idx >= 0 and slot_idx < unit.armor_slots.size():
 		unit.armor_slots[slot_idx] = inst
 	else:
 		var free := unit.armor_slots.find(null)
 		if free >= 0: unit.armor_slots[free] = inst
 		else: unit.armor_slots.append(inst)
+	var lvl : int = 1
+	if new_school != "":
+		var prev_v : Variant = old if same_school else mechs.get(new_school, {})
+		var prev : Dictionary = prev_v if prev_v is Dictionary else {}
+		var new_cap : int = maxi(int(prev.get("cap", 1)), get_quality_cap(quality))
+		var n : int = get_school_affix_count(unit, new_school)
+		lvl = mini(n, new_cap)
+		cap = new_cap
+		mechs[new_school] = {"level": lvl, "cap": new_cap, "count": n,
+			"max_quality": maxi(int(prev.get("max_quality", 0)), _quality_index(quality))}
 	build_changed.emit(unit.unit_name)
 	return {"result": "overwrite", "school": new_school, "level": lvl, "cap": cap, "replaced": school_to_remove}
 
@@ -1296,16 +1562,35 @@ func _school_progress_counts() -> Dictionary:
 
 func roll_armor(quality_level: int) -> Dictionary:
 	var quality := roll_quality(quality_level)
-	# ★ v8.x：防具模板 data.quality 固定为 common（基础数值与品质解耦），
-	#   品质由品质曲线 roll 出并写入实例（ItemInstance.quality）——
-	#   旧逻辑按 data.quality 过滤候选导致非 common 池为空、品质永远退回 common。
-	var candidates: Array = []
+	# ★ v8.x（第22条）：防具模板自带品质档（common/rare/epic/legendary，各流派每档均有模板），
+	#   先由品质曲线 roll 出品质，再只在该品质的模板池里抽防具——
+	#   「升级品质」因此真正提高抽到高品级防具（更高词条档 + 更高倍率权重）的概率。
+	#   若该品质无模板（如未解锁），依次向下回退到低一档，再兜底全池。
+	var pools: Dictionary = {"common": [], "rare": [], "epic": [], "legendary": []}
 	for iid in ItemManager.get_all_item_ids():
 		var data: ItemData = ItemManager.get_item_data(iid)
 		if not data:
 			continue
 		if (data.type == "armor" or data.equipment_slot == "armor") and not str(data.id).begins_with("melt_"):
-			candidates.append(iid)
+			var q : String = str(data.quality)
+			if not pools.has(q):
+				q = "common"
+			(pools[q] as Array).append(iid)
+	var candidates: Array = []
+	var q_order : Array = ["common", "rare", "epic", "legendary"]
+	var qi : int = maxi(0, q_order.find(quality))
+	for i in range(qi, -1, -1):
+		if not (pools[q_order[i]] as Array).is_empty():
+			candidates = (pools[q_order[i]] as Array).duplicate()
+			if i != qi:
+				quality = str(q_order[i])
+			break
+	if candidates.is_empty():
+		for i in range(qi + 1, q_order.size()):
+			if not (pools[q_order[i]] as Array).is_empty():
+				candidates = (pools[q_order[i]] as Array).duplicate()
+				quality = str(q_order[i])
+				break
 	if candidates.is_empty():
 		return {}
 	# ★ v6.70 方案E：软保底——连续 N 次未出新流派时，给"队伍尚未觉醒流派"的防具加权。
@@ -1343,7 +1628,7 @@ func roll_armor(quality_level: int) -> Dictionary:
 	#   不传 allowed_schools，避免「异常词条永远优先」导致其余流派词条永远抽不到。
 	var affixes : Array = []
 	if idata != null and idata.type == "armor":
-		affixes = AffixManager.roll_affixes(quality, idata.tags)
+		affixes = AffixManager.roll_affixes(quality, idata.tags, [], [], quality_level)
 	var school := get_school_of_affixes(affixes, item_id)
 	# 更新连续未出新流派计数
 	if school != "" and not owned_schools.has(school):

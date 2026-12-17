@@ -165,9 +165,9 @@ func launch():
 	_ui = scene.instantiate()
 	_attach_to_root(_ui)
 
-	# AnvilTavern 需要 setup(tab)；0 = TEAM_RELIC（团队遗物）
+	# AnvilTavern 需要 setup(tab)；2 = ARMOR_CODEX（防具图鉴，界面默认页签）
 	if str(cfg.get("setup", "")) == "anvil" and _ui.has_method("setup"):
-		_ui.call("setup", 0)
+		_ui.call("setup", 2)
 
 	# 通用关闭信号清理引用
 	if _ui.has_signal("closed") and not _ui.closed.is_connected(_on_ui_closed):

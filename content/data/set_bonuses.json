@@ -1,20 +1,16 @@
 {
   "暴击": {
-    "description": "攻击 +10%（3件）/ +25% 且暴击伤害 +30%（含史诗质变）【暴击套·随力量放大】",
-    "effect": "attack_percent",
-    "value": 0.1,
+    "description": "暴击伤害 +15%（3件）/ 暴击伤害 +30%（含史诗质变）【暴击套·随力量放大】",
+    "effect": "crit_damage",
+    "value": 0.15,
     "effects": [
       {
-        "effect": "attack_percent",
-        "value": 0.1
+        "effect": "crit_damage",
+        "value": 0.15
       }
     ],
-    "tier2_description": "攻击 +25%，暴击伤害 +30%",
+    "tier2_description": "暴击伤害 +30%",
     "tier2_effects": [
-      {
-        "effect": "attack_percent",
-        "value": 0.25
-      },
       {
         "effect": "crit_damage",
         "value": 0.3
@@ -22,7 +18,7 @@
     ]
   },
   "吸血": {
-    "description": "攻击造成伤害的 8% 回复自身 HP（3件）/ 16%（史诗质变）【吸血套·随信仰放大】",
+    "description": "攻击吸血 +8%（3件）/ 攻击吸血 +16%（史诗质变）【吸血套·随信仰放大】",
     "effect": "damage_lifesteal",
     "value": 0.08,
     "effects": [
@@ -31,7 +27,7 @@
         "value": 0.08
       }
     ],
-    "tier2_description": "攻击造成伤害的 16% 回复自身 HP",
+    "tier2_description": "攻击吸血 +16%",
     "tier2_effects": [
       {
         "effect": "damage_lifesteal",
@@ -40,32 +36,25 @@
     ]
   },
   "冰冻": {
-    "description": "移动 +1，防御 +2（3件）/ 移动 +2，防御 +5（含史诗质变）【冰冻套·防御随智力放大】",
-    "effect": "move_and_defense",
+    "description": "物魔减伤 +3%（3件）/ 物魔减伤 +6%（含史诗质变）【冰冻套·随智力放大】",
+    "effect": "damage_reduction",
+    "value": 0.03,
     "effects": [
       {
-        "effect": "move_flat",
-        "value": 1
-      },
-      {
-        "effect": "defense_flat",
-        "value": 2
+        "effect": "damage_reduction",
+        "value": 0.03
       }
     ],
-    "tier2_description": "移动 +2，防御 +5",
+    "tier2_description": "物魔减伤 +6%",
     "tier2_effects": [
       {
-        "effect": "move_flat",
-        "value": 2
-      },
-      {
-        "effect": "defense_flat",
-        "value": 5
+        "effect": "damage_reduction",
+        "value": 0.06
       }
     ]
   },
   "灼烧": {
-    "description": "对灼烧目标伤害 +10%（3件）/ +20% 且灼烧持续伤害 +30%（含史诗质变）【灼烧套·随智力放大】",
+    "description": "对灼烧目标伤害 +10%（3件）/ 对灼烧目标伤害 +20%、灼烧持续伤害 +30%（含史诗质变）【灼烧套·随智力放大】",
     "effect": "burn_target_damage",
     "value": 0.1,
     "effects": [
@@ -87,58 +76,46 @@
     ]
   },
   "中毒": {
-    "description": "施加中毒时附带禁疗 2 回合、中毒持续 +1 回合（3件）/ 额外减速 2 回合、持续 +2 回合且中毒伤害 +50%（史诗质变）【中毒套·中毒持续伤害随信仰放大】",
-    "effect": "poison_debuff_rounds",
-    "value": 2,
+    "description": "中毒持续伤害 +15%（3件）/ 中毒持续伤害 +30%、施加中毒附带禁疗 1 回合（含史诗质变）【中毒套·随信仰放大】",
+    "effect": "poison_dot_bonus",
+    "value": 0.15,
     "effects": [
       {
-        "effect": "poison_debuff_rounds",
-        "value": 2
-      },
-      {
-        "effect": "poison_duration_bonus",
-        "value": 1
+        "effect": "poison_dot_bonus",
+        "value": 0.15
       }
     ],
-    "tier2_description": "施加中毒时附带禁疗与减速各 2 回合，中毒持续 +2 回合，中毒持续伤害 +50%",
+    "tier2_description": "中毒持续伤害 +30%，施加中毒附带禁疗 1 回合",
     "tier2_effects": [
       {
-        "effect": "poison_debuff_rounds",
-        "value": 2
-      },
-      {
-        "effect": "poison_slow_rounds",
-        "value": 2
-      },
-      {
-        "effect": "poison_duration_bonus",
-        "value": 2
-      },
-      {
         "effect": "poison_dot_bonus",
-        "value": 0.5
+        "value": 0.3
+      },
+      {
+        "effect": "poison_debuff_rounds",
+        "value": 1
       }
     ]
   },
   "守护": {
-    "description": "防御 +3、每回合回复 3% 最大 HP（3件）/ 防御 +8、回复 8%（史诗质变）【守护套·随力量放大】",
-    "effect": "defense_flat",
-    "value": 3,
+    "description": "物魔减伤 +3%、每回合回复 3% 最大 HP（3件）/ 物魔减伤 +8%、每回合回复 8%（含史诗质变）【守护套·随力量放大】",
+    "effect": "damage_reduction",
+    "value": 0.03,
     "effects": [
       {
-        "effect": "defense_flat",
-        "value": 3
+        "effect": "damage_reduction",
+        "value": 0.03
       },
       {
         "effect": "turn_regen",
         "value": 0.03
       }
     ],
-    "tier2_description": "防御 +8，每回合回复 8% 最大 HP",
+    "tier2_description": "物魔减伤 +8%，每回合回复 8% 最大 HP",
     "tier2_effects": [
       {
-        "effect": "defense_flat",
-        "value": 8
+        "effect": "damage_reduction",
+        "value": 0.08
       },
       {
         "effect": "turn_regen",
@@ -190,7 +167,7 @@
       "trigger": "attack",
       "effect": "lifesteal_bonus",
       "lifesteal_bonus": 0.1,
-      "description": "每次攻击的吸血比例额外 +10%（随信仰放大）"
+      "description": "每次攻击的吸血比例额外 +10%（随信仰放大，并吃激活倍率）"
     },
     "set_execution": {
       "id": "set_execution",
@@ -202,7 +179,7 @@
       "damage_bonus": 0.15,
       "defense_ignore": 0.2,
       "limit": "每回合最多1次",
-      "description": "暴击命中易伤或眩晕目标时，本次暴击伤害+15%，并无视20%防御（随力量放大）"
+      "description": "暴击命中易伤或眩晕目标时，本次暴击伤害+15%，并无视20%防御（随力量放大，并吃激活倍率）"
     },
     "set_bastion": {
       "id": "set_bastion",
@@ -214,7 +191,7 @@
       "slow_rounds": 1,
       "counter_ratio": 0.5,
       "limit": "每回合最多1次",
-      "description": "护盾被物理攻击消耗时，对攻击者施加减速1回合并反击50%普攻（随力量放大）"
+      "description": "护盾被物理攻击消耗时，对攻击者施加减速1回合并反击50%普攻（随力量放大，并吃激活倍率）"
     }
   }
 }

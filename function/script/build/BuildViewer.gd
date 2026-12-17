@@ -59,7 +59,7 @@ func _build_ui() -> void:
 	vbox.add_child(title)
 
 	var hint := Label.new()
-	hint.text = "流派机制由同流派防具并入形成，3 件激活三件套"
+	hint.text = "同流派词条 ≥2 条激活（每条词条自带独立倍率），3 件触发流派独有机制"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_theme_font_size_override("font_size", FS_SMALL)
 	hint.add_theme_color_override("font_color", _dim_color)
@@ -136,7 +136,12 @@ func _make_unit_card(ud: UnitData) -> Control:
 			row.add_child(ml)
 			vb.add_child(row)
 			var desc := Label.new()
-			desc.text = "  " + str(m["mechanic"])
+			var m_text : String = "  " + str(m["mechanic"])
+			if bool(m.get("activated", false)):
+				m_text += " · 已激活 · 词条均倍率 ×%s" % BuildManager.fmt_multiplier(float(m.get("multiplier", 1.0)))
+			else:
+				m_text += " · 未激活（再叠 1 条同流派词条）"
+			desc.text = m_text
 			desc.add_theme_font_size_override("font_size", FS_SMALL)
 			desc.add_theme_color_override("font_color", _dim_color)
 			vb.add_child(desc)
@@ -145,7 +150,7 @@ func _make_unit_card(ud: UnitData) -> Control:
 
 	# ★ v8.x：三件套（同流派 3 件激活）——列出已激活的三件套名称与描述
 	var set_title := Label.new()
-	set_title.text = "三件套（已激活）"
+	set_title.text = "流派独有机制（3 件激活）"
 	set_title.add_theme_font_size_override("font_size", FS_SMALL)
 	set_title.add_theme_color_override("font_color", _gold_color)
 	vb.add_child(set_title)

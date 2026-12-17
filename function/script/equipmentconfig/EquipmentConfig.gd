@@ -101,8 +101,7 @@ var _connectivity_groups : Array = []
 var _connected_cells : Dictionary = {}
 var _shop_direction_cache : Dictionary = {}
 
-# ★ v5.1：队伍标签统计槽（Build 引导）
-var _tag_stats_container : HBoxContainer = null
+# ★ v8.x：全队防具流派统计条已移除——改为每个单位列头顶单独显示「已激活流派」。
 
 
 func _ready():
@@ -432,60 +431,56 @@ func _build_unit_columns():
 		unit_container.add_child(_create_unit_column(i))
 
 	_backup_all_armor_styles()
-	# ★ v5.1：重建完毕后刷新标签统计（Build 引导反馈）
-	_refresh_tag_stats()
 
 
-# ============================================================
-#  v5.1：队伍标签统计槽（Build 引导）
-#  统计全队防具各标签件数，达 2 件（套装激活阈值）即高亮
-# ============================================================
-func _refresh_tag_stats():
-	var left_vbox = get_node_or_null("VBoxContainer/MainHBox/LeftVBox")
-	if left_vbox == null: return
-	# 复用已有容器，避免重复创建
-	if _tag_stats_container == null or not is_instance_valid(_tag_stats_container):
-		_tag_stats_container = HBoxContainer.new()
-		_tag_stats_container.name = "TagStatsBar"
-		_tag_stats_container.add_theme_constant_override("separation", 3)
-		left_vbox.add_child(_tag_stats_container)
-		# 置顶：统计条放在单位栏上方
-		left_vbox.move_child(_tag_stats_container, 0)
-	else:
-		for c in _tag_stats_container.get_children():
-			_tag_stats_container.remove_child(c); c.free()
-
-	# 统计全队防具标签件数
-	var counts : Dictionary = {}
-	for u in party:
-		for slot in u.armor_slots:
-			if slot == null: continue
-			var data = ItemManager.get_item_data(slot.item_id)
-			if data == null: continue
-			for tag in data.tags:
-				counts[tag] = int(counts.get(tag, 0)) + 1
-
-	# 标题
-	var title := Label.new()
-	title.text = "流派:"
-	title.add_theme_font_size_override("font_size", Style.FONT_SMALL)
-	title.add_theme_color_override("font_color", Color(0.75, 0.75, 0.75))
-	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_tag_stats_container.add_child(title)
-
-	# ★ v6.38（A4）：这是"全队防具分布"，不是套装激活——真实套装判定是同单位 2 件
-	#   (SetBonusManager.get_unit_set_tier)。旧版按全队件数标"已激活 2 件套"是假提示。
-	for tag in UIConst.BUILD_TAG_ORDER:
-		var n : int = int(counts.get(tag, 0))
-		if n <= 0: continue
-		var col : Color = BuildManager.get_school_color(tag)
+## ★ v8.x：单位列头顶的「已激活流派」标签（只列已激活：同流派词条 ≥2 条）。
+##   无激活流派时显示灰色「未激活流派」。颜色取流派色，与战场信息面板同口径。
+##   ★ 悬停不弹浮窗 tooltip，而是把说明写进左侧信息面板（EquipmentConfigDetail）。
+func _create_unit_activated_label(unit: UnitData) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.name = "ActivatedSchools"
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 4)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var activated : Array = BuildManager.get_activated_schools(unit)
+	if activated.is_empty():
+		var none_lbl := Label.new()
+		none_lbl.text = "未激活流派"
+		none_lbl.add_theme_font_size_override("font_size", Style.FONT_SMALL)
+		none_lbl.add_theme_color_override("font_color", Color(0.5, 0.5, 0.54))
+		none_lbl.mouse_filter = Control.MOUSE_FILTER_STOP
+		none_lbl.mouse_entered.connect(_on_activated_school_hover.bind(unit, ""))
+		none_lbl.mouse_exited.connect(_on_activated_school_hover_exit)
+		row.add_child(none_lbl)
+		return row
+	for sc in activated:
+		var school : String = str(sc.get("school", ""))
 		var lbl := Label.new()
-		lbl.text = "%s %d" % [tag, n]
+		# ★ v8.x（第20条）：倍率属于每条词条而非流派，标签只显示件数；悬停左侧面板逐条列出倍率档
+		lbl.text = "%s %d件" % [school, int(sc.get("count", 0))]
 		lbl.add_theme_font_size_override("font_size", Style.FONT_SMALL)
-		lbl.add_theme_color_override("font_color", col)
-		lbl.tooltip_text = "全队 %d 件【%s】防具（套装需同一单位 2 件才激活）" % [n, tag]
-		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_tag_stats_container.add_child(lbl)
+		lbl.add_theme_color_override("font_color", sc.get("color", Color.WHITE))
+		# 悬停需要接收鼠标事件（IGNORE 不会触发 mouse_entered）
+		lbl.mouse_filter = Control.MOUSE_FILTER_STOP
+		lbl.mouse_entered.connect(_on_activated_school_hover.bind(unit, school))
+		lbl.mouse_exited.connect(_on_activated_school_hover_exit)
+		row.add_child(lbl)
+	return row
+
+
+## 悬停已激活流派标签 → 左侧信息面板显示该流派详情（不新做浮窗 UI）
+func _on_activated_school_hover(unit: UnitData, school: String) -> void:
+	if _detail == null:
+		return
+	if school == "":
+		_detail.show_no_activated_school(unit)
+	else:
+		_detail.show_activated_school(unit, school)
+
+
+func _on_activated_school_hover_exit() -> void:
+	if _detail != null:
+		_detail.clear_zone()
 
 
 func _backup_all_armor_styles():
@@ -627,6 +622,8 @@ func _create_unit_column(unit_idx: int, is_preview: bool = false) -> Control:
 
 	# 头像 + 升级按钮放进紧凑子容器：两者间距压到 1px，
 	# 不影响下方防具/特技段仍用 ITEM_GRID_GAP。
+	# ★ v8.x：单位列最上方（头像头顶）显示该单位已激活的流派
+	col.add_child(_create_unit_activated_label(unit))
 	var head_group := VBoxContainer.new()
 	head_group.add_theme_constant_override("separation", 1)
 	head_group.alignment = BoxContainer.ALIGNMENT_BEGIN
@@ -692,7 +689,12 @@ func _create_unit_column(unit_idx: int, is_preview: bool = false) -> Control:
 		var mechs : Array = BuildManager.get_unit_mechanisms(unit)
 		var parts : Array = []
 		for m in mechs:
-			parts.append("%s %d件" % [str(m.get("school", "")), int(m.get("count", 1))])
+			var m_school : String = str(m.get("school", ""))
+			var m_count : int = int(m.get("count", 0))
+			if bool(m.get("activated", false)):
+				parts.append("%s %d件 已激活" % [m_school, m_count])
+			else:
+				parts.append("%s %d件 未激活" % [m_school, m_count])
 		school_lbl.text = " / ".join(parts) if not parts.is_empty() else "无流派"
 		school_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		school_lbl.add_theme_font_size_override("font_size", Style.FONT_SMALL)
@@ -742,9 +744,6 @@ func _apply_armor_pick_readonly():
 	# 左侧遗物栏：展示但不可操作（保留 hover）
 	if relic_container is Node:
 		_disable_all_input_recursive_keep_hover(relic_container)
-	# ★ v6.44：落位模式隐藏"全队流派统计条"，改由每单位列显示自己的流派
-	if _tag_stats_container and is_instance_valid(_tag_stats_container):
-		_tag_stats_container.visible = false
 	# 单位列：逐列处理——头像/等级/技能/进阶按钮灰掉，只留防具槽按钮可点
 	if unit_container is Node:
 		_gray_unit_columns_except_armor(unit_container)
@@ -817,6 +816,8 @@ func set_pending_armor(info: Dictionary) -> void:
 	var temp_inst := ItemInstance.new()
 	temp_inst.item_id = iid
 	temp_inst.count = 1
+	# ★ v8.x（第21条）：待落位防具带入品质，供图标角标显示品质档
+	temp_inst.quality = str(_pending_armor.get("quality", ""))
 	var pending_affixes : Array = _pending_armor.get("affixes", [])
 	if not pending_affixes.is_empty():
 		temp_inst.affixes = pending_affixes.duplicate()
@@ -1617,6 +1618,8 @@ func _create_pending_button(inst: ItemInstance, idx: int, src: String) -> Button
 		# ★ v5.14：待领取防具也垫 20x20 流派色块，与商店/已装备格子一致
 		if data and data.type == "armor":
 			_draw_build_tag_backdrop(btn, data)
+			# ★ v8.x（第21条）：待领取防具图标同样挂品质档小数字
+			Style.attach_quality_badge(btn, inst.get_quality())
 
 		btn.set_meta("item_id", inst.item_id)
 		btn.modulate = Color.WHITE 
@@ -1969,6 +1972,8 @@ func _create_item_button(inst: ItemInstance, slot_type: String, unit_idx: int, s
 			# ★ v5.1：防具图标背后 20x20 Build 方向色块（取第一个标签配色）
 			if slot_type == "armor" or data.type == "armor":
 				_draw_build_tag_backdrop(btn, data)
+				# ★ v8.x（第21条）：全部防具图标右下角挂品质档小数字（1~4，不写 LV）
+				Style.attach_quality_badge(btn, inst.get_quality())
 		else:
 			# 无图标的物品：只显示名字，不画灰色底块（否则会出现灰框+文字叠在一起的槽）
 			btn.text = data.name if data.name != "" else "空"
@@ -1998,7 +2003,8 @@ func _create_item_button(inst: ItemInstance, slot_type: String, unit_idx: int, s
 		if slot_type == "armor" and unit_idx >= 0 and slot_idx >= 0:
 			btn.mouse_entered.connect(_on_armor_hover_entered.bind(item_id, unit_idx, slot_idx))
 			btn.mouse_exited.connect(_on_armor_hover_exited)
-		elif slot_type == "shop_item":
+		elif slot_type == "shop_item" or slot_type == "pending":
+			# ★ v8.x（第20条）：待落位防具也把实例词条传给详情面板，roll 出的词条倍率档一眼可见
 			btn.mouse_entered.connect(_on_shop_item_hover_entered.bind(item_id, affixes_snapshot))
 			btn.mouse_exited.connect(_on_button_hover_exited)
 		else:
@@ -2772,7 +2778,6 @@ static func _clone_item_inst(src: ItemInstance) -> ItemInstance:
 	var inst = ItemInstance.new()
 	inst.item_id = src.item_id
 	inst.count = src.count
-	inst.upgrade_level = src.upgrade_level
 	inst.affixes = src.affixes.duplicate(true)
 	inst.direction = src.direction
 	inst.quality = src.quality

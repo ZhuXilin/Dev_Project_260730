@@ -3,41 +3,44 @@
     "name": "蒸汽爆裂",
     "trigger": "burn_applied",
     "handler": "steam_burst",
-    "requires_affix": "abnormal_burn_apply",
+    "requires_school": "灼烧",
     "target_stack": "冻寒",
     "enabled": true,
-    "description": "灼烧施加命中带冻寒的敌人：冻寒汽化，十字范围溅射伤害"
+    "description": "灼烧已激活（≥2词条）：灼烧施加命中带冻寒的敌人，冻寒汽化，十字范围溅射伤害"
   },
   "poison_proliferation": {
     "name": "剧毒增殖",
     "trigger": "burn_applied",
     "handler": "poison_proliferation",
-    "requires_affix": "abnormal_poison_apply",
+    "requires_school": "中毒",
     "target_stack": "中毒",
     "enabled": true,
-    "description": "灼烧施加命中带中毒的敌人：中毒层复制到相邻敌人"
+    "description": "中毒已激活（≥2词条）：灼烧施加命中带中毒的敌人，中毒层复制到相邻敌人"
   },
   "frost_seal": {
     "name": "碎冰封印",
     "trigger": "frost_consumed",
     "handler": "frost_seal",
+    "requires_school": "冰冻",
     "requires_shield": true,
     "enabled": true,
-    "description": "碎冰消费时攻击者有护盾：目标眩晕 1 回合"
+    "description": "冰冻已激活（≥2词条）且攻击者有护盾：碎冰消费时目标眩晕 1 回合"
   },
   "blood_shield": {
     "name": "血盾",
     "trigger": "heal_overflow",
     "handler": "blood_shield",
+    "requires_school": "吸血",
     "enabled": true,
-    "description": "治疗溢出：溢出量转为护盾"
+    "description": "吸血已激活（≥2词条）：治疗溢出时，溢出量转为护盾"
   },
   "crit_shatter": {
     "name": "致命一击",
     "trigger": "crit_hit",
     "handler": "crit_shatter",
+    "requires_school": "暴击",
     "target_any_stack": true,
     "enabled": true,
-    "description": "暴击命中带异常的敌人：消耗 1 层并眩晕 1 回合"
+    "description": "暴击已激活（≥2词条）：暴击命中带异常的敌人，消耗 1 层并眩晕 1 回合"
   }
 }

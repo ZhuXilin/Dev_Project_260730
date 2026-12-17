@@ -83,7 +83,6 @@ func load_items():
 					item.tags.append(t)
 
 		# ★ v7.66：固定效果/融合字段已移除，防具只保留基础数值与标签
-		item.upgrade_tier = int(dict.get("upgrade_tier", 0))
 		item.no_sell = bool(dict.get("no_sell", false))
 
 		# ★ 新增：读取熔铸防具效果
@@ -134,9 +133,7 @@ func create_instance_with_affixes(item_id: String) -> ItemInstance:
 	var inst := ItemInstance.new()
 	inst.item_id = item_id
 	inst.count = 1
-	# ★ v7.31：升级层级（普通/金/钻）由防具定义注入实例，与稀有度解耦，只乘防御数值
-	inst.upgrade_level = data.upgrade_tier
-	# ★ v8.x：实例品质跟随模板品质（商店/奖励路径不经过 roll 曲线时以模板为准）
+	# ★ v8.x（第21条）：升级层级已移除；实例品质跟随模板品质（商店/奖励路径不经过 roll 曲线时以模板为准）
 	inst.quality = data.quality
 	if data.type == "armor":
 		# ★ v7.68：每件防具 1 个词条槽；商店/奖励/落位实例都从这里取同一组词条。

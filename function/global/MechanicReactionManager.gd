@@ -49,9 +49,10 @@ func _conditions_met(r: Dictionary, attacker, defender, extra: int) -> bool:
 	var attacker_valid : bool = is_instance_valid(attacker) and attacker.hit_points > 0
 	var defender_valid : bool = is_instance_valid(defender) and defender.hit_points > 0
 
-	var req_affix : String = str(r.get("requires_affix", ""))
-	if req_affix != "":
-		if not attacker_valid or attacker.get_scaled_affix_value(req_affix) <= 0.0:
+	# ★ v8.x（第19条）：机制反应门槛 = 对应流派已激活（同流派词条数 ≥ 2），不再看「有没有某条词条」
+	var req_school : String = str(r.get("requires_school", ""))
+	if req_school != "":
+		if not attacker_valid or not BuildManager.is_school_activated(attacker, req_school):
 			return false
 
 	if bool(r.get("requires_shield", false)):

@@ -622,7 +622,8 @@ func _on_blacksmith_pressed():
 		return
 	var tavern = scene.instantiate()
 	tavern.name = "AnvilTavern"
-	tavern.setup(0)
+	# ★ v8.x（第23条微调）：铁匠铺打开即停在「防具图鉴」页签，避免进入后切页签时布局左右跳动
+	tavern.setup(AnvilTavern.Tab.ARMOR_CODEX)
 	add_child(tavern)
 	await tavern.closed
 	if not is_inside_tree():

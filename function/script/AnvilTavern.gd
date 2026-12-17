@@ -3,14 +3,24 @@ extends CanvasLayer
 
 signal closed
 # ★ v8.x：光环研究已并入遗物（aura_* 即团队遗物），子标签为「防具图鉴 / 团队遗物 / 机会遗物」。
-#   TEAM_RELIC=0 保持外部 setup(0)（Camp.gd / UIComponentTestPlugin）仍落到团队遗物页。
+#   进入界面默认激活「防具图鉴」（见 _entry_tab / current_tab），避免首次切页签时内容区宽度变化导致左右跳动。
 enum Tab { TEAM_RELIC, CHANCE_RELIC, ARMOR_CODEX }
 
 const PART_DISPLAY_NAMES : Dictionary = EquipmentConfigDetail.PART_DISPLAY_NAMES
-const ARMOR_CODEX_COLS : int = 8
+## ★ v8.x（第22条）：防具图鉴改为横排——每流派一行（行首流派名 + 多列图标网格），
+##   每流派最多 ARMOR_CODEX_SCHOOL_COLS 列，超出自动换行；整体宽度收在内容区内，不出现横向滚动条。
+## ★ v8.x（第23条微调）：流派块之间留明显间隔（ARMOR_CODEX_SCHOOL_GAP=8），格间距仍为 2，
+##   不再与流派内换行行距等距，视觉上能一眼分清流派分组。
+const ARMOR_CODEX_SCHOOL_COLS : int = 9
+const ARMOR_CODEX_CELL_GAP : int = 2
+const ARMOR_CODEX_SCHOOL_GAP : int = 8
+## ★ v8.x（第23条微调）：26 → 20。列表宽 = 20 + 4 + 196 = 220，加纵向滚动条 8 = 228，
+##   恰好不超过页签内容区可用宽（228），避免图鉴内容把 VBox 撑宽 6px 导致切页签时整体左右跳动。
+const ARMOR_CODEX_HEADER_WIDTH : float = 20.0
 const AFFIX_QUALITY_ORDER : Array = ["common", "rare", "epic", "legendary"]
 
-var _entry_tab : int = 0
+## ★ v8.x（第23条微调）：进入界面默认激活「防具图鉴」页签（原默认团队遗物，切到图鉴时内容区宽度变化导致布局左右跳动）
+var _entry_tab : int = Tab.ARMOR_CODEX
 var _info_panel : Control = null
 var _current_hover_data : Dictionary = {} # 记录悬停数据，供右键刷新
 
@@ -27,7 +37,7 @@ func setup(tab: int) -> void:
 	if is_node_ready():
 		_switch_tab(tab as Tab)
 
-var current_tab : Tab = Tab.TEAM_RELIC
+var current_tab : Tab = Tab.ARMOR_CODEX
 
 @onready var title_label : Label = $Panel/VBox/TitleBar/TitleLabel
 # ★ v6.72ay：魂数量统一由 SoulDisplayManager 显示，本界面不再自带魂标签。
@@ -158,7 +168,7 @@ func _build_armor_codex():
 	var armors : Array = ItemManager.get_armors()
 
 	var tip := Label.new()
-	tip.text = "防具图鉴 %d 件 · 悬停/点击查看数值与可能词条" % armors.size()
+	tip.text = "防具图鉴 %d 件 · 右下角数字=品质档 1普通/2稀有/3史诗/4传说" % armors.size()
 	tip.add_theme_font_size_override("font_size", UIConst.FONT_SIZE_SMALL)
 	tip.modulate = Color(0.65, 0.65, 0.65)
 	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -174,18 +184,64 @@ func _build_armor_codex():
 		content_container.add_child(hint)
 		return
 
-	var grid := GridContainer.new()
-	grid.name = "ArmorGrid"
-	grid.columns = ARMOR_CODEX_COLS
-	grid.add_theme_constant_override("h_separation", 2)
-	grid.add_theme_constant_override("v_separation", 2)
-	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	content_container.add_child(grid)
-
-	_armor_cells.clear()
+	# ★ v8.x（第22条）：横排——SCHOOL_ORDER 顺序，每流派一行（行首流派名 + 多列网格，可自动换行），无流派归最后一行
+	var groups : Dictionary = {}
+	for school in BuildManager.SCHOOL_ORDER:
+		groups[school] = []
+	var unschooled : Array = []
 	for data in armors:
 		if data == null: continue
-		grid.add_child(_make_armor_cell(data))
+		var school : String = BuildManager.get_school_of_item(str(data.id))
+		if school == "" or not groups.has(school):
+			unschooled.append(data)
+		else:
+			groups[school].append(data)
+	var rows_data : Array = []
+	for school in BuildManager.SCHOOL_ORDER:
+		if not (groups[school] as Array).is_empty():
+			(groups[school] as Array).sort_custom(func(a, b): return _armor_codex_sort_key(a) < _armor_codex_sort_key(b))
+			rows_data.append({"school": str(school), "armors": groups[school]})
+	if not unschooled.is_empty():
+		unschooled.sort_custom(func(a, b): return _armor_codex_sort_key(a) < _armor_codex_sort_key(b))
+		rows_data.append({"school": "", "armors": unschooled})
+
+	var list := VBoxContainer.new()
+	list.name = "ArmorSchoolList"
+	list.add_theme_constant_override("separation", ARMOR_CODEX_SCHOOL_GAP)
+	list.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	content_container.add_child(list)
+
+	_armor_cells.clear()
+	for entry in rows_data:
+		var school : String = str(entry["school"])
+		var row_box := HBoxContainer.new()
+		row_box.name = "SchoolRow_%s" % (school if school != "" else "无流派")
+		row_box.add_theme_constant_override("separation", 4)
+		row_box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		row_box.alignment = BoxContainer.ALIGNMENT_BEGIN
+
+		var header := Label.new()
+		header.name = "SchoolHeader"
+		header.text = school if school != "" else "无流派"
+		header.custom_minimum_size = Vector2(ARMOR_CODEX_HEADER_WIDTH, 0)
+		header.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		header.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		header.add_theme_font_size_override("font_size", UIConst.FONT_SIZE_SMALL)
+		header.add_theme_color_override("font_color", BuildManager.get_school_color(school) if school != "" else UIConst.NO_TAG_COLOR)
+		header.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row_box.add_child(header)
+
+		var grid := GridContainer.new()
+		grid.name = "ArmorGrid"
+		grid.columns = ARMOR_CODEX_SCHOOL_COLS
+		grid.add_theme_constant_override("h_separation", ARMOR_CODEX_CELL_GAP)
+		grid.add_theme_constant_override("v_separation", ARMOR_CODEX_CELL_GAP)
+		grid.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		grid.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row_box.add_child(grid)
+		for data in entry["armors"]:
+			grid.add_child(_make_armor_cell(data))
+		list.add_child(row_box)
 
 	# 默认展示上次选中（或第一件）防具的详情
 	var focus_id : String = _selected_armor_id
@@ -195,6 +251,18 @@ func _build_armor_codex():
 		if _selected_armor_id == "":
 			_set_selected_armor(focus_id)
 		_on_armor_hover_entered(focus_id)
+
+# ★ v8.x（第23条）：图鉴每流派内按「品质档 → 部位（头/胸/手/靴/饰品）→ 速度向靴在守势向靴前」排序，
+#   同一家族的 4 个品质档因此排在一起（角标 1→2→3→4），方便直接对比同流派同部位的数值差异。
+func _armor_codex_sort_key(data: ItemData) -> String:
+	var q_order : Array = EquipmentConfigStyle.QUALITY_TIER_ORDER
+	var qi : int = q_order.find(str(data.quality))
+	if qi < 0: qi = 0
+	var part_order : Array = ["head", "chest", "gloves", "boots", "accessory"]
+	var pi : int = part_order.find(str(data.equipment_part))
+	if pi < 0: pi = part_order.size()
+	var guard_flag : int = 1 if (str(data.equipment_part) == "boots" and "_guard" in str(data.id)) else 0
+	return "%d_%d_%d_%s" % [qi, pi, guard_flag, str(data.id)]
 
 func _make_armor_cell(data: ItemData) -> Button:
 	var btn := Button.new()
@@ -231,6 +299,9 @@ func _make_armor_cell(data: ItemData) -> Button:
 		icon_rect.offset_top = -10
 		icon_rect.offset_bottom = 10
 		btn.add_child(icon_rect)
+
+	# ★ v8.x（第21条）：右下角品质档小数字（1普通/2稀有/3史诗/4传说，不写 LV）
+	EquipmentConfigStyle.attach_quality_badge(btn, str(data.quality))
 
 	var iid : String = data.id
 	btn.mouse_entered.connect(_on_armor_hover_entered.bind(iid))
@@ -310,6 +381,10 @@ func _show_armor_info(item_id: String):
 	var name_color : Color = Color.WHITE
 	var type_str : String = "防具"
 	var stats_arr : Array = []
+	# ★ v8.x（第22条）：模板自带品质档——详情标题写明品质名 + 角标数字
+	var q_key : String = str(data.quality)
+	var q_cn : String = EquipmentConfigStyle.get_quality_display_name(q_key)
+	var q_num : int = EquipmentConfigStyle.get_quality_tier_number(q_key)
 	var schools : Array = []
 	for tag in data.tags:
 		if BuildManager.is_school(tag):
@@ -317,12 +392,13 @@ func _show_armor_info(item_id: String):
 	if not schools.is_empty():
 		var primary : String = str(schools[0])
 		name_color = BuildManager.get_school_color(primary)
-		type_str = "防具 · %s流派" % primary
+		type_str = "防具 · %s流派 · %s（%d）" % [primary, q_cn, q_num]
 		var mech : String = str(BuildManager.SCHOOLS.get(primary, {}).get("mechanic", ""))
 		stats_arr.append("【%s】%s" % [primary, mech])
 		if schools.size() > 1:
 			stats_arr.append("兼: " + "/".join(schools.slice(1)))
 	else:
+		type_str = "防具 · %s（%d）" % [q_cn, q_num]
 		stats_arr.append("无流派 · 仅属性")
 
 	var part_cn : String = str(PART_DISPLAY_NAMES.get(data.equipment_part, ""))
@@ -336,7 +412,7 @@ func _show_armor_info(item_id: String):
 	var attrs_text : String = _format_attr_map(data.attrs)
 	if attrs_text != "":
 		stats_arr.append("属性: %s" % attrs_text)
-	stats_arr.append("三件套：同流派 3 件激活")
+	stats_arr.append("流派激活：同流派词条 ≥2 条激活（每条词条自带独立倍率），3 件触发三件套")
 	var set_hint : String = _build_armor_set_hint(data)
 	if set_hint != "":
 		stats_arr.append(set_hint)
@@ -387,7 +463,7 @@ func _build_armor_set_hint(data: ItemData) -> String:
 				line2 += "（%s）" % limit_txt
 			parts.append(line2)
 	if parts.is_empty(): return ""
-	return "--- 套装（同单位 3 件激活）---\n" + "\n".join(parts)
+	return "--- 套装（同单位 3 件激活；每条词条各自独立倍率，三件套按流派词条均倍率缩放）---\n" + "\n".join(parts)
 
 ## 可能词条展示行：数值按 普通/稀有/史诗/传说 四档并列（{v} 直接展开成 5/7/9/11）
 func _format_affix_pool_line(aid: String) -> String:

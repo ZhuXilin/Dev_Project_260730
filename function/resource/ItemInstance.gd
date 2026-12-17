@@ -3,10 +3,9 @@ class_name ItemInstance
 
 @export var item_id: String
 @export var count: int = 1
-@export var upgrade_level: int = 0
 @export var affixes: Array = []
-## ★ v8.x：实例品质（common/rare/epic/legendary）——roll 时由品质曲线决定，与模板 data.quality 解耦。
-##   空串表示旧存档/旧路径未写入，回退到 ItemData.quality。品质决定词条档与机制 Lv 上限。
+## ★ v8.x：实例品质（common/rare/epic/legendary）——roll 时写入（模板品质决定候选池），
+##   与模板 data.quality 同口径。空串表示旧存档/旧路径未写入，回退到 ItemData.quality。
 @export var quality: String = ""
 
 # ============================================================
@@ -69,7 +68,6 @@ func get_sell_price() -> int:
 		return 0
 	var sell : int = int(base * 0.5)
 	sell += affixes.size() * 50
-	sell += upgrade_level * 30
 	return maxi(sell, 10)
 
 
@@ -77,7 +75,6 @@ func duplicate_instance() -> ItemInstance:
 	var inst := ItemInstance.new()
 	inst.item_id = item_id
 	inst.count = count
-	inst.upgrade_level = upgrade_level
 	inst.affixes = affixes.duplicate(true)
 	inst.direction = direction
 	inst.quality = quality

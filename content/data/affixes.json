@@ -23,7 +23,7 @@
     "description": "攻击 +{v}%（随力量放大）",
     "id": "affix_attack_flat",
     "min_quality": "common",
-    "name": "锋锐",
+    "name": "锐势",
     "quality_values": {
       "common": 5,
       "epic": 9,
@@ -125,7 +125,7 @@
   },
   "affix_burn_spread": {
     "attr": "intelligence",
-    "description": "击杀传播灼烧（随智力放大）",
+    "description": "击杀时对相邻敌人施加 {v} 点灼烧累积（随智力放大）",
     "id": "affix_burn_spread",
     "min_quality": "common",
     "name": "余烬",
@@ -487,10 +487,10 @@
   },
   "affix_poison_damage": {
     "attr": "faith",
-    "description": "中毒伤害 +{v}%（随信仰放大）",
+    "description": "中毒持续伤害 +{v}%（随信仰放大）",
     "id": "affix_poison_damage",
     "min_quality": "common",
-    "name": "毒爆",
+    "name": "剧毒",
     "quality_values": {
       "common": 20,
       "epic": 40,
@@ -525,7 +525,7 @@
   },
   "affix_start_shield": {
     "attr": "strength",
-    "description": "开局获得护盾（免疫一次物理受击），物魔减伤 +{v}%（随力量放大）",
+    "description": "开局获得 {v} 点护盾（免疫一次物理受击），并获得等量百分比的物魔减伤（随力量放大）",
     "id": "affix_start_shield",
     "min_quality": "common",
     "name": "护盾",

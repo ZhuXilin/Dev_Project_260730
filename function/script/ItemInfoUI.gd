@@ -128,7 +128,7 @@ func _show_item_detail(data):
 		# ★ v7.90：不再区分主/副属性，统一为「属性」一行（attrs 可含任意数量属性）。
 		var attrs_text : String = _format_attr_map(data.attrs)
 		if attrs_text != "": stats_arr.append("属性: %s" % attrs_text)
-		stats_arr.append("三件套：同流派 3 件激活")
+		stats_arr.append("流派激活：同流派词条 ≥2 条激活（每条词条自带独立倍率），3 件触发三件套")
 
 	info_panel.show_info({
 		"name": data.name,

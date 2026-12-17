@@ -37,7 +37,6 @@ const FIELD_TRANSLATIONS : Dictionary = {
 	"value_min": "最小值（旧随机字段，v7.31 已弃用）",
 	"value_max": "最大值（旧随机字段，v7.31 已弃用）",
 	"quality_values": "品质分档数值",
-	"upgrade_tier": "升级层级（0普通/1金/2钻）",
 	"icon": "图标",
 	"icon_id": "图标 ID（战场掉落物）",
 	"drop_chance": "掉落概率（0~1）",

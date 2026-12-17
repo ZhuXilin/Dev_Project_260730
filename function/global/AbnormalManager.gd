@@ -89,10 +89,15 @@ static func get_profile(unit: Unit) -> Dictionary:
 			var lvl : int = BuildManager.get_effective_school_level(unit, school)
 			var val : int = int((a as Dictionary).get("value", 0))
 			# ★ v7.27：异常词条按挂靠属性缩放（词条值 × 属性 ÷ 10）。
+			# ★ v8.x（第20条）：再乘该词条自己的独立倍率（普通×1.0/精良×1.25/卓越×1.5/完美×2.0），
+			#   流派激活不再提供固定倍率。
 			var scaled_val : int = val
+			var mult : float = BuildManager.get_affix_mult(a)
 			if bool(d.get("scale_by_attr", false)):
 				var attr : String = str(d.get("attr", "intelligence"))
-				scaled_val = maxi(1, int(float(val) * float(unit.unit_stats.get_effective_attr(attr)) / 10.0))
+				scaled_val = maxi(1, int(float(val) * float(unit.unit_stats.get_effective_attr(attr)) / 10.0 * mult))
+			else:
+				scaled_val = maxi(1, int(float(val) * mult))
 			var quality : String = str((a as Dictionary).get("quality", ""))
 			if quality == "" or not QUALITY_ORDER.has(quality):
 				quality = _quality_from_value(d, val)
@@ -104,8 +109,8 @@ static func get_profile(unit: Unit) -> Dictionary:
 				}
 			var e : Dictionary = out[t]
 			if role == "apply":
-				# 施加概率 = 词条属性缩放值 + 流派有效 Lv × 5%
-				var chance : int = scaled_val + lvl * 5
+				# 施加累积量 = 词条属性缩放值 × 流派激活倍率
+				var chance : int = scaled_val
 				if chance > int(e["apply_chance"]):
 					e["apply_chance"] = chance
 					e["apply_quality"] = quality
@@ -352,7 +357,8 @@ static func consume_on_attack(attacker: Unit, defender: Unit) -> int:
 		var lvl : int = int(pd.get("level", 0))
 		var skip_consume : bool = false
 		if t == TYPE_BURN or t == TYPE_FROST or t == TYPE_POISON:
-			var base_ratio : float = float(CONSUME_RATIO.get(t, 0.30)) + float(lvl) * CONSUME_LEVEL_STEP
+			# ★ v8.x（第20条）：旧「Lv×2%」加成已并入词条自身独立倍率（consume_value 已在 get_profile 乘词条 mult）
+			var base_ratio : float = float(CONSUME_RATIO.get(t, 0.30))
 			var quality_bonus : float = float(consume_value) / 100.0
 			var atk : float = CombatManager.get_current_attack_base(attacker)
 			var dmg : int = maxi(1, int(atk * base_ratio * (1.0 + quality_bonus)))

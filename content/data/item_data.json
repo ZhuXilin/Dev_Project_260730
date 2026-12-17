@@ -18,11 +18,35 @@
       "吸血"
     ],
     "type": "armor",
-    "upgrade_tier": 0,
     "use_type": "equipment",
     "attrs": {
       "dexterity": 2,
       "max_hp": -2
+    }
+  },
+  "blood_boots_epic": {
+    "description": "靴子（速度向），物防+3 魔防+5，敏捷+4，生命-3",
+    "enable_direction": false,
+    "equipment_part": "boots",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_037",
+    "id": "blood_boots_epic",
+    "magic_defense": 5,
+    "name": "血誓战靴",
+    "no_sell": false,
+    "physical_defense": 3,
+    "price": 20.0,
+    "quality": "epic",
+    "stats": {},
+    "tags": [
+      "吸血"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "dexterity": 4,
+      "max_hp": -3
     }
   },
   "blood_boots_guard": {
@@ -44,16 +68,296 @@
       "吸血"
     ],
     "type": "armor",
-    "upgrade_tier": 0,
     "use_type": "equipment",
     "attrs": {
-      "physical_defense": 1,
+      "dexterity": -1,
       "magic_defense": 1,
-      "dexterity": -1
+      "physical_defense": 1
+    }
+  },
+  "blood_boots_guard_epic": {
+    "description": "靴子（守势向），物防+5 魔防+7，敏捷-2",
+    "enable_direction": false,
+    "equipment_part": "boots",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_016",
+    "id": "blood_boots_guard_epic",
+    "magic_defense": 5,
+    "name": "血誓重靴",
+    "no_sell": false,
+    "physical_defense": 3,
+    "price": 20.0,
+    "quality": "epic",
+    "stats": {},
+    "tags": [
+      "吸血"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "dexterity": -2,
+      "magic_defense": 2,
+      "physical_defense": 2
+    }
+  },
+  "blood_boots_guard_legendary": {
+    "description": "靴子（守势向），物防+7 魔防+9，敏捷-2",
+    "enable_direction": false,
+    "equipment_part": "boots",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_016",
+    "id": "blood_boots_guard_legendary",
+    "magic_defense": 6,
+    "name": "永夜重靴",
+    "no_sell": false,
+    "physical_defense": 4,
+    "price": 20.0,
+    "quality": "legendary",
+    "stats": {},
+    "tags": [
+      "吸血"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "dexterity": -2,
+      "magic_defense": 3,
+      "physical_defense": 3
+    }
+  },
+  "blood_boots_guard_rare": {
+    "description": "靴子（守势向），物防+4 魔防+5，敏捷-1",
+    "enable_direction": false,
+    "equipment_part": "boots",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_016",
+    "id": "blood_boots_guard_rare",
+    "magic_defense": 4,
+    "name": "赤纹重靴",
+    "no_sell": false,
+    "physical_defense": 3,
+    "price": 20.0,
+    "quality": "rare",
+    "stats": {},
+    "tags": [
+      "吸血"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "dexterity": -1,
+      "magic_defense": 1,
+      "physical_defense": 1
+    }
+  },
+  "blood_boots_legendary": {
+    "description": "靴子（速度向），物防+4 魔防+6，敏捷+5，生命-4",
+    "enable_direction": false,
+    "equipment_part": "boots",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_037",
+    "id": "blood_boots_legendary",
+    "magic_defense": 6,
+    "name": "永夜战靴",
+    "no_sell": false,
+    "physical_defense": 4,
+    "price": 20.0,
+    "quality": "legendary",
+    "stats": {},
+    "tags": [
+      "吸血"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "dexterity": 5,
+      "max_hp": -4
+    }
+  },
+  "blood_boots_rare": {
+    "description": "靴子（速度向），物防+3 魔防+4，敏捷+3，生命-2",
+    "enable_direction": false,
+    "equipment_part": "boots",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_037",
+    "id": "blood_boots_rare",
+    "magic_defense": 4,
+    "name": "赤纹战靴",
+    "no_sell": false,
+    "physical_defense": 3,
+    "price": 20.0,
+    "quality": "rare",
+    "stats": {},
+    "tags": [
+      "吸血"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "dexterity": 3,
+      "max_hp": -2
+    }
+  },
+  "blood_charm_heart": {
+    "description": "饰品（属性向），物防+2 魔防+8，信仰+4，力量-2",
+    "enable_direction": false,
+    "equipment_part": "accessory",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_040",
+    "id": "blood_charm_heart",
+    "magic_defense": 8,
+    "name": "血誓心坠",
+    "no_sell": false,
+    "physical_defense": 2,
+    "price": 20.0,
+    "quality": "epic",
+    "stats": {},
+    "tags": [
+      "吸血"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "faith": 4,
+      "strength": -2
+    }
+  },
+  "blood_charm_legendary": {
+    "description": "饰品（属性向），物防+2 魔防+10，信仰+5，力量-2",
+    "enable_direction": false,
+    "equipment_part": "accessory",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_040",
+    "id": "blood_charm_legendary",
+    "magic_defense": 10,
+    "name": "永夜念珠",
+    "no_sell": false,
+    "physical_defense": 2,
+    "price": 20.0,
+    "quality": "legendary",
+    "stats": {},
+    "tags": [
+      "吸血"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "faith": 5,
+      "strength": -2
+    }
+  },
+  "blood_charm_rare": {
+    "description": "饰品（属性向），物防+1 魔防+6，信仰+3，力量-1",
+    "enable_direction": false,
+    "equipment_part": "accessory",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_040",
+    "id": "blood_charm_rare",
+    "magic_defense": 6,
+    "name": "赤纹念珠",
+    "no_sell": false,
+    "physical_defense": 1,
+    "price": 20.0,
+    "quality": "rare",
+    "stats": {},
+    "tags": [
+      "吸血"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "faith": 3,
+      "strength": -1
+    }
+  },
+  "blood_chest_epic": {
+    "description": "胸甲（物防向），物防+11 魔防+6，信仰+4，力量-2",
+    "enable_direction": false,
+    "equipment_part": "chest",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_033",
+    "id": "blood_chest_epic",
+    "magic_defense": 6,
+    "name": "血誓法衣",
+    "no_sell": false,
+    "physical_defense": 9,
+    "price": 20.0,
+    "quality": "epic",
+    "stats": {},
+    "tags": [
+      "吸血"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "faith": 4,
+      "physical_defense": 2,
+      "strength": -2
+    }
+  },
+  "blood_chest_legendary": {
+    "description": "胸甲（物防向），物防+14 魔防+8，信仰+5，力量-2",
+    "enable_direction": false,
+    "equipment_part": "chest",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_033",
+    "id": "blood_chest_legendary",
+    "magic_defense": 8,
+    "name": "永夜法衣",
+    "no_sell": false,
+    "physical_defense": 11,
+    "price": 20.0,
+    "quality": "legendary",
+    "stats": {},
+    "tags": [
+      "吸血"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "faith": 5,
+      "physical_defense": 3,
+      "strength": -2
+    }
+  },
+  "blood_chest_rare": {
+    "description": "胸甲（物防向），物防+9 魔防+5，信仰+3，力量-1",
+    "enable_direction": false,
+    "equipment_part": "chest",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_033",
+    "id": "blood_chest_rare",
+    "magic_defense": 5,
+    "name": "赤纹法衣",
+    "no_sell": false,
+    "physical_defense": 8,
+    "price": 20.0,
+    "quality": "rare",
+    "stats": {},
+    "tags": [
+      "吸血"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "faith": 3,
+      "physical_defense": 1,
+      "strength": -1
     }
   },
   "blood_gloves": {
-    "description": "手套（力量向），物防+4 魔防+2，力量+2，敏捷-1",
+    "description": "手套（属性向），物防+4 魔防+2，信仰+2，力量-1",
     "enable_direction": false,
     "equipment_part": "gloves",
     "equipment_slot": "armor",
@@ -71,15 +375,89 @@
       "吸血"
     ],
     "type": "armor",
-    "upgrade_tier": 0,
     "use_type": "equipment",
     "attrs": {
-      "strength": 2,
-      "dexterity": -1
+      "faith": 2,
+      "strength": -1
+    }
+  },
+  "blood_gloves_epic": {
+    "description": "手套（属性向），物防+6 魔防+3，信仰+4，力量-2",
+    "enable_direction": false,
+    "equipment_part": "gloves",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_036",
+    "id": "blood_gloves_epic",
+    "magic_defense": 3,
+    "name": "血誓护腕",
+    "no_sell": false,
+    "physical_defense": 6,
+    "price": 20.0,
+    "quality": "epic",
+    "stats": {},
+    "tags": [
+      "吸血"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "faith": 4,
+      "strength": -2
+    }
+  },
+  "blood_gloves_legendary": {
+    "description": "手套（属性向），物防+8 魔防+4，信仰+5，力量-2",
+    "enable_direction": false,
+    "equipment_part": "gloves",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_036",
+    "id": "blood_gloves_legendary",
+    "magic_defense": 4,
+    "name": "永夜护腕",
+    "no_sell": false,
+    "physical_defense": 8,
+    "price": 20.0,
+    "quality": "legendary",
+    "stats": {},
+    "tags": [
+      "吸血"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "faith": 5,
+      "strength": -2
+    }
+  },
+  "blood_gloves_rare": {
+    "description": "手套（属性向），物防+5 魔防+3，信仰+3，力量-1",
+    "enable_direction": false,
+    "equipment_part": "gloves",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_036",
+    "id": "blood_gloves_rare",
+    "magic_defense": 3,
+    "name": "赤纹护腕",
+    "no_sell": false,
+    "physical_defense": 5,
+    "price": 20.0,
+    "quality": "rare",
+    "stats": {},
+    "tags": [
+      "吸血"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "faith": 3,
+      "strength": -1
     }
   },
   "blood_helm": {
-    "description": "头盔（法防向），物防+3 魔防+8，智力+1，力量-1",
+    "description": "头盔（法防向），物防+3 魔防+8，信仰+2，力量-1",
     "enable_direction": false,
     "equipment_part": "head",
     "equipment_slot": "armor",
@@ -97,39 +475,114 @@
       "吸血"
     ],
     "type": "armor",
-    "upgrade_tier": 0,
     "use_type": "equipment",
     "attrs": {
+      "faith": 2,
       "magic_defense": 1,
-      "intelligence": 1,
       "strength": -1
     }
   },
-  "blood_helm_guard": {
-    "description": "头盔（守势向），物防+6 魔防+7，敏捷-1",
+  "blood_helm_epic": {
+    "description": "头盔（法防向），物防+5 魔防+13，信仰+4，力量-2",
     "enable_direction": false,
     "equipment_part": "head",
     "equipment_slot": "armor",
     "flavor": "",
-    "icon": "armor_031",
-    "id": "blood_helm_guard",
-    "magic_defense": 6,
-    "name": "血纹面甲",
+    "icon": "armor_032",
+    "id": "blood_helm_epic",
+    "magic_defense": 11,
+    "name": "血誓战盔",
     "no_sell": false,
     "physical_defense": 5,
     "price": 20.0,
-    "quality": "common",
+    "quality": "epic",
     "stats": {},
     "tags": [
       "吸血"
     ],
     "type": "armor",
-    "upgrade_tier": 0,
     "use_type": "equipment",
     "attrs": {
-      "physical_defense": 1,
+      "faith": 4,
+      "magic_defense": 2,
+      "strength": -2
+    }
+  },
+  "blood_helm_guard": {
+    "description": "头盔（法防向），物防+6 魔防+16，信仰+5，力量-2",
+    "enable_direction": false,
+    "equipment_part": "head",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_032",
+    "id": "blood_helm_guard",
+    "magic_defense": 13,
+    "name": "血纹面甲",
+    "no_sell": false,
+    "physical_defense": 6,
+    "price": 20.0,
+    "quality": "legendary",
+    "stats": {},
+    "tags": [
+      "吸血"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "faith": 5,
+      "magic_defense": 3,
+      "strength": -2
+    }
+  },
+  "blood_helm_hood": {
+    "description": "头盔（法防向），物防+4 魔防+10，信仰+3，力量-1",
+    "enable_direction": false,
+    "equipment_part": "head",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_032",
+    "id": "blood_helm_hood",
+    "magic_defense": 9,
+    "name": "血纹兜帽",
+    "no_sell": false,
+    "physical_defense": 4,
+    "price": 20.0,
+    "quality": "rare",
+    "stats": {},
+    "tags": [
+      "吸血"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "faith": 3,
       "magic_defense": 1,
-      "dexterity": -1
+      "strength": -1
+    }
+  },
+  "burn_boots_epic": {
+    "description": "靴子（速度向），物防+5 魔防+3，敏捷+4，生命-3",
+    "enable_direction": false,
+    "equipment_part": "boots",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_018",
+    "id": "burn_boots_epic",
+    "magic_defense": 3,
+    "name": "熔火战靴",
+    "no_sell": false,
+    "physical_defense": 5,
+    "price": 20.0,
+    "quality": "epic",
+    "stats": {},
+    "tags": [
+      "灼烧"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "dexterity": 4,
+      "max_hp": -3
     }
   },
   "burn_boots_guard": {
@@ -151,12 +604,139 @@
       "灼烧"
     ],
     "type": "armor",
-    "upgrade_tier": 0,
     "use_type": "equipment",
     "attrs": {
-      "physical_defense": 1,
+      "dexterity": -1,
       "magic_defense": 1,
-      "dexterity": -1
+      "physical_defense": 1
+    }
+  },
+  "burn_boots_guard_epic": {
+    "description": "靴子（守势向），物防+7 魔防+5，敏捷-2",
+    "enable_direction": false,
+    "equipment_part": "boots",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_022",
+    "id": "burn_boots_guard_epic",
+    "magic_defense": 3,
+    "name": "熔火重靴",
+    "no_sell": false,
+    "physical_defense": 5,
+    "price": 20.0,
+    "quality": "epic",
+    "stats": {},
+    "tags": [
+      "灼烧"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "dexterity": -2,
+      "magic_defense": 2,
+      "physical_defense": 2
+    }
+  },
+  "burn_boots_guard_legendary": {
+    "description": "靴子（守势向），物防+9 魔防+7，敏捷-2",
+    "enable_direction": false,
+    "equipment_part": "boots",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_022",
+    "id": "burn_boots_guard_legendary",
+    "magic_defense": 4,
+    "name": "焚天重靴",
+    "no_sell": false,
+    "physical_defense": 6,
+    "price": 20.0,
+    "quality": "legendary",
+    "stats": {},
+    "tags": [
+      "灼烧"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "dexterity": -2,
+      "magic_defense": 3,
+      "physical_defense": 3
+    }
+  },
+  "burn_boots_guard_rare": {
+    "description": "靴子（守势向），物防+5 魔防+4，敏捷-1",
+    "enable_direction": false,
+    "equipment_part": "boots",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_022",
+    "id": "burn_boots_guard_rare",
+    "magic_defense": 3,
+    "name": "炽焰重靴",
+    "no_sell": false,
+    "physical_defense": 4,
+    "price": 20.0,
+    "quality": "rare",
+    "stats": {},
+    "tags": [
+      "灼烧"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "dexterity": -1,
+      "magic_defense": 1,
+      "physical_defense": 1
+    }
+  },
+  "burn_boots_legendary": {
+    "description": "靴子（速度向），物防+6 魔防+4，敏捷+5，生命-4",
+    "enable_direction": false,
+    "equipment_part": "boots",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_018",
+    "id": "burn_boots_legendary",
+    "magic_defense": 4,
+    "name": "焚天战靴",
+    "no_sell": false,
+    "physical_defense": 6,
+    "price": 20.0,
+    "quality": "legendary",
+    "stats": {},
+    "tags": [
+      "灼烧"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "dexterity": 5,
+      "max_hp": -4
+    }
+  },
+  "burn_boots_rare": {
+    "description": "靴子（速度向），物防+4 魔防+3，敏捷+3，生命-2",
+    "enable_direction": false,
+    "equipment_part": "boots",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_018",
+    "id": "burn_boots_rare",
+    "magic_defense": 3,
+    "name": "炽焰战靴",
+    "no_sell": false,
+    "physical_defense": 4,
+    "price": 20.0,
+    "quality": "rare",
+    "stats": {},
+    "tags": [
+      "灼烧"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "dexterity": 3,
+      "max_hp": -2
     }
   },
   "burn_charm": {
@@ -178,41 +758,167 @@
       "灼烧"
     ],
     "type": "armor",
-    "upgrade_tier": 0,
     "use_type": "equipment",
     "attrs": {
-      "intelligence": 2,
-      "faith": -1
+      "faith": -1,
+      "intelligence": 2
     }
   },
-  "burn_charm_hp": {
-    "description": "饰品（生命向），物防+1 魔防+3，生命+4，力量-1",
+  "burn_charm_ember": {
+    "description": "饰品（属性向），物防+1 魔防+5，智力+3，信仰-1",
     "enable_direction": false,
     "equipment_part": "accessory",
     "equipment_slot": "armor",
     "flavor": "",
-    "icon": "armor_035",
-    "id": "burn_charm_hp",
-    "magic_defense": 3,
-    "name": "余烬护符",
+    "icon": "armor_019",
+    "id": "burn_charm_ember",
+    "magic_defense": 5,
+    "name": "炽焰吊坠",
     "no_sell": false,
     "physical_defense": 1,
     "price": 20.0,
-    "quality": "common",
+    "quality": "rare",
     "stats": {},
     "tags": [
       "灼烧"
     ],
     "type": "armor",
-    "upgrade_tier": 0,
     "use_type": "equipment",
     "attrs": {
-      "max_hp": 4,
-      "strength": -1
+      "faith": -1,
+      "intelligence": 3
+    }
+  },
+  "burn_charm_epic": {
+    "description": "饰品（属性向），物防+2 魔防+6，智力+4，信仰-2",
+    "enable_direction": false,
+    "equipment_part": "accessory",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_019",
+    "id": "burn_charm_epic",
+    "magic_defense": 6,
+    "name": "熔火火种匣",
+    "no_sell": false,
+    "physical_defense": 2,
+    "price": 20.0,
+    "quality": "epic",
+    "stats": {},
+    "tags": [
+      "灼烧"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "faith": -2,
+      "intelligence": 4
+    }
+  },
+  "burn_charm_hp": {
+    "description": "饰品（属性向），物防+2 魔防+8，智力+5，信仰-2",
+    "enable_direction": false,
+    "equipment_part": "accessory",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_019",
+    "id": "burn_charm_hp",
+    "magic_defense": 8,
+    "name": "余烬护符",
+    "no_sell": false,
+    "physical_defense": 2,
+    "price": 20.0,
+    "quality": "legendary",
+    "stats": {},
+    "tags": [
+      "灼烧"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "faith": -2,
+      "intelligence": 5
+    }
+  },
+  "burn_chest_bulwark": {
+    "description": "胸甲（物防向），物防+14 魔防+5，智力+4，信仰-2",
+    "enable_direction": false,
+    "equipment_part": "chest",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_015",
+    "id": "burn_chest_bulwark",
+    "magic_defense": 5,
+    "name": "熔火壁垒",
+    "no_sell": false,
+    "physical_defense": 12,
+    "price": 20.0,
+    "quality": "epic",
+    "stats": {},
+    "tags": [
+      "灼烧"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "faith": -2,
+      "intelligence": 4,
+      "physical_defense": 2
+    }
+  },
+  "burn_chest_legendary": {
+    "description": "胸甲（物防向），物防+18 魔防+6，智力+5，信仰-2",
+    "enable_direction": false,
+    "equipment_part": "chest",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_015",
+    "id": "burn_chest_legendary",
+    "magic_defense": 6,
+    "name": "焚天战铠",
+    "no_sell": false,
+    "physical_defense": 15,
+    "price": 20.0,
+    "quality": "legendary",
+    "stats": {},
+    "tags": [
+      "灼烧"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "faith": -2,
+      "intelligence": 5,
+      "physical_defense": 3
+    }
+  },
+  "burn_chest_rare": {
+    "description": "胸甲（物防向），物防+11 魔防+4，智力+3，信仰-1",
+    "enable_direction": false,
+    "equipment_part": "chest",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_015",
+    "id": "burn_chest_rare",
+    "magic_defense": 4,
+    "name": "炽焰战铠",
+    "no_sell": false,
+    "physical_defense": 10,
+    "price": 20.0,
+    "quality": "rare",
+    "stats": {},
+    "tags": [
+      "灼烧"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "faith": -1,
+      "intelligence": 3,
+      "physical_defense": 1
     }
   },
   "burn_gloves": {
-    "description": "手套（力量向），物防+4 魔防+2，力量+2，敏捷-1",
+    "description": "手套（属性向），物防+4 魔防+2，智力+2，信仰-1",
     "enable_direction": false,
     "equipment_part": "gloves",
     "equipment_slot": "armor",
@@ -230,15 +936,89 @@
       "灼烧"
     ],
     "type": "armor",
-    "upgrade_tier": 0,
     "use_type": "equipment",
     "attrs": {
-      "strength": 2,
-      "dexterity": -1
+      "faith": -1,
+      "intelligence": 2
+    }
+  },
+  "burn_gloves_epic": {
+    "description": "手套（属性向），物防+6 魔防+3，智力+4，信仰-2",
+    "enable_direction": false,
+    "equipment_part": "gloves",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_017",
+    "id": "burn_gloves_epic",
+    "magic_defense": 3,
+    "name": "熔火护腕",
+    "no_sell": false,
+    "physical_defense": 6,
+    "price": 20.0,
+    "quality": "epic",
+    "stats": {},
+    "tags": [
+      "灼烧"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "faith": -2,
+      "intelligence": 4
+    }
+  },
+  "burn_gloves_legendary": {
+    "description": "手套（属性向），物防+8 魔防+4，智力+5，信仰-2",
+    "enable_direction": false,
+    "equipment_part": "gloves",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_017",
+    "id": "burn_gloves_legendary",
+    "magic_defense": 4,
+    "name": "焚天护腕",
+    "no_sell": false,
+    "physical_defense": 8,
+    "price": 20.0,
+    "quality": "legendary",
+    "stats": {},
+    "tags": [
+      "灼烧"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "faith": -2,
+      "intelligence": 5
+    }
+  },
+  "burn_gloves_rare": {
+    "description": "手套（属性向），物防+5 魔防+3，智力+3，信仰-1",
+    "enable_direction": false,
+    "equipment_part": "gloves",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_017",
+    "id": "burn_gloves_rare",
+    "magic_defense": 3,
+    "name": "炽焰护腕",
+    "no_sell": false,
+    "physical_defense": 5,
+    "price": 20.0,
+    "quality": "rare",
+    "stats": {},
+    "tags": [
+      "灼烧"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "faith": -1,
+      "intelligence": 3
     }
   },
   "burn_helm": {
-    "description": "头盔（法防向），物防+2 魔防+9，智力+1，力量-1",
+    "description": "头盔（法防向），物防+2 魔防+9，智力+2，信仰-1",
     "enable_direction": false,
     "equipment_part": "head",
     "equipment_slot": "armor",
@@ -256,12 +1036,89 @@
       "灼烧"
     ],
     "type": "armor",
-    "upgrade_tier": 0,
     "use_type": "equipment",
     "attrs": {
-      "magic_defense": 1,
-      "intelligence": 1,
-      "strength": -1
+      "faith": -1,
+      "intelligence": 2,
+      "magic_defense": 1
+    }
+  },
+  "burn_helm_epic": {
+    "description": "头盔（法防向），物防+3 魔防+14，智力+4，信仰-2",
+    "enable_direction": false,
+    "equipment_part": "head",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_010",
+    "id": "burn_helm_epic",
+    "magic_defense": 12,
+    "name": "熔火战盔",
+    "no_sell": false,
+    "physical_defense": 3,
+    "price": 20.0,
+    "quality": "epic",
+    "stats": {},
+    "tags": [
+      "灼烧"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "faith": -2,
+      "intelligence": 4,
+      "magic_defense": 2
+    }
+  },
+  "burn_helm_legendary": {
+    "description": "头盔（法防向），物防+4 魔防+18，智力+5，信仰-2",
+    "enable_direction": false,
+    "equipment_part": "head",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_010",
+    "id": "burn_helm_legendary",
+    "magic_defense": 15,
+    "name": "焚天战盔",
+    "no_sell": false,
+    "physical_defense": 4,
+    "price": 20.0,
+    "quality": "legendary",
+    "stats": {},
+    "tags": [
+      "灼烧"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "faith": -2,
+      "intelligence": 5,
+      "magic_defense": 3
+    }
+  },
+  "burn_helm_rare": {
+    "description": "头盔（法防向），物防+3 魔防+11，智力+3，信仰-1",
+    "enable_direction": false,
+    "equipment_part": "head",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_010",
+    "id": "burn_helm_rare",
+    "magic_defense": 10,
+    "name": "炽焰战盔",
+    "no_sell": false,
+    "physical_defense": 3,
+    "price": 20.0,
+    "quality": "rare",
+    "stats": {},
+    "tags": [
+      "灼烧"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "faith": -1,
+      "intelligence": 3,
+      "magic_defense": 1
     }
   },
   "cinder_boots": {
@@ -283,7 +1140,6 @@
       "灼烧"
     ],
     "type": "armor",
-    "upgrade_tier": 0,
     "use_type": "equipment",
     "attrs": {
       "dexterity": 2,
@@ -309,11 +1165,35 @@
       "暴击"
     ],
     "type": "armor",
-    "upgrade_tier": 0,
     "use_type": "equipment",
     "attrs": {
       "dexterity": 2,
       "max_hp": -2
+    }
+  },
+  "crit_boots_epic": {
+    "description": "靴子（速度向），物防+3 魔防+4，敏捷+4，生命-3",
+    "enable_direction": false,
+    "equipment_part": "boots",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_068",
+    "id": "crit_boots_epic",
+    "magic_defense": 4,
+    "name": "龙纹疾风靴",
+    "no_sell": false,
+    "physical_defense": 3,
+    "price": 20.0,
+    "quality": "epic",
+    "stats": {},
+    "tags": [
+      "暴击"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "dexterity": 4,
+      "max_hp": -3
     }
   },
   "crit_boots_guard": {
@@ -335,16 +1215,193 @@
       "暴击"
     ],
     "type": "armor",
-    "upgrade_tier": 0,
     "use_type": "equipment",
     "attrs": {
-      "physical_defense": 1,
+      "dexterity": -1,
       "magic_defense": 1,
-      "dexterity": -1
+      "physical_defense": 1
+    }
+  },
+  "crit_boots_guard_epic": {
+    "description": "靴子（守势向），物防+5 魔防+6，敏捷-2",
+    "enable_direction": false,
+    "equipment_part": "boots",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_014",
+    "id": "crit_boots_guard_epic",
+    "magic_defense": 4,
+    "name": "龙纹重靴",
+    "no_sell": false,
+    "physical_defense": 3,
+    "price": 20.0,
+    "quality": "epic",
+    "stats": {},
+    "tags": [
+      "暴击"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "dexterity": -2,
+      "magic_defense": 2,
+      "physical_defense": 2
+    }
+  },
+  "crit_boots_guard_legendary": {
+    "description": "靴子（守势向），物防+7 魔防+7，敏捷-2",
+    "enable_direction": false,
+    "equipment_part": "boots",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_014",
+    "id": "crit_boots_guard_legendary",
+    "magic_defense": 4,
+    "name": "天穹重靴",
+    "no_sell": false,
+    "physical_defense": 4,
+    "price": 20.0,
+    "quality": "legendary",
+    "stats": {},
+    "tags": [
+      "暴击"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "dexterity": -2,
+      "magic_defense": 3,
+      "physical_defense": 3
+    }
+  },
+  "crit_boots_guard_rare": {
+    "description": "靴子（守势向），物防+4 魔防+4，敏捷-1",
+    "enable_direction": false,
+    "equipment_part": "boots",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_014",
+    "id": "crit_boots_guard_rare",
+    "magic_defense": 3,
+    "name": "鹰眼重靴",
+    "no_sell": false,
+    "physical_defense": 3,
+    "price": 20.0,
+    "quality": "rare",
+    "stats": {},
+    "tags": [
+      "暴击"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "dexterity": -1,
+      "magic_defense": 1,
+      "physical_defense": 1
+    }
+  },
+  "crit_boots_legendary": {
+    "description": "靴子（速度向），物防+4 魔防+4，敏捷+5，生命-4",
+    "enable_direction": false,
+    "equipment_part": "boots",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_068",
+    "id": "crit_boots_legendary",
+    "magic_defense": 4,
+    "name": "天穹疾风靴",
+    "no_sell": false,
+    "physical_defense": 4,
+    "price": 20.0,
+    "quality": "legendary",
+    "stats": {},
+    "tags": [
+      "暴击"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "dexterity": 5,
+      "max_hp": -4
+    }
+  },
+  "crit_boots_rare": {
+    "description": "靴子（速度向），物防+3 魔防+3，敏捷+3，生命-2",
+    "enable_direction": false,
+    "equipment_part": "boots",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_068",
+    "id": "crit_boots_rare",
+    "magic_defense": 3,
+    "name": "鹰眼疾风靴",
+    "no_sell": false,
+    "physical_defense": 3,
+    "price": 20.0,
+    "quality": "rare",
+    "stats": {},
+    "tags": [
+      "暴击"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "dexterity": 3,
+      "max_hp": -2
+    }
+  },
+  "crit_charm_legendary": {
+    "description": "饰品（属性向），物防+2 魔防+8，力量+5，信仰-2",
+    "enable_direction": false,
+    "equipment_part": "accessory",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_002",
+    "id": "crit_charm_legendary",
+    "magic_defense": 8,
+    "name": "天穹指环",
+    "no_sell": false,
+    "physical_defense": 2,
+    "price": 20.0,
+    "quality": "legendary",
+    "stats": {},
+    "tags": [
+      "暴击"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "faith": -2,
+      "strength": 5
+    }
+  },
+  "crit_charm_rare": {
+    "description": "饰品（属性向），物防+1 魔防+5，力量+3，信仰-1",
+    "enable_direction": false,
+    "equipment_part": "accessory",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_002",
+    "id": "crit_charm_rare",
+    "magic_defense": 5,
+    "name": "鹰眼指环",
+    "no_sell": false,
+    "physical_defense": 1,
+    "price": 20.0,
+    "quality": "rare",
+    "stats": {},
+    "tags": [
+      "暴击"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "faith": -1,
+      "strength": 3
     }
   },
   "crit_chest": {
-    "description": "胸甲（物防向），物防+8 魔防+3，力量+1，敏捷-1",
+    "description": "胸甲（物防向），物防+8 魔防+3，力量+2，信仰-1",
     "enable_direction": false,
     "equipment_part": "chest",
     "equipment_slot": "armor",
@@ -362,16 +1419,93 @@
       "暴击"
     ],
     "type": "armor",
-    "upgrade_tier": 0,
     "use_type": "equipment",
     "attrs": {
+      "faith": -1,
       "physical_defense": 1,
-      "strength": 1,
-      "dexterity": -1
+      "strength": 2
+    }
+  },
+  "crit_chest_epic": {
+    "description": "胸甲（物防向），物防+13 魔防+5，力量+4，信仰-2",
+    "enable_direction": false,
+    "equipment_part": "chest",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_058",
+    "id": "crit_chest_epic",
+    "magic_defense": 5,
+    "name": "龙纹战甲",
+    "no_sell": false,
+    "physical_defense": 11,
+    "price": 20.0,
+    "quality": "epic",
+    "stats": {},
+    "tags": [
+      "暴击"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "faith": -2,
+      "physical_defense": 2,
+      "strength": 4
+    }
+  },
+  "crit_chest_legendary": {
+    "description": "胸甲（物防向），物防+16 魔防+6，力量+5，信仰-2",
+    "enable_direction": false,
+    "equipment_part": "chest",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_058",
+    "id": "crit_chest_legendary",
+    "magic_defense": 6,
+    "name": "天穹战甲",
+    "no_sell": false,
+    "physical_defense": 13,
+    "price": 20.0,
+    "quality": "legendary",
+    "stats": {},
+    "tags": [
+      "暴击"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "faith": -2,
+      "physical_defense": 3,
+      "strength": 5
+    }
+  },
+  "crit_chest_rare": {
+    "description": "胸甲（物防向），物防+10 魔防+4，力量+3，信仰-1",
+    "enable_direction": false,
+    "equipment_part": "chest",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_058",
+    "id": "crit_chest_rare",
+    "magic_defense": 4,
+    "name": "鹰眼战甲",
+    "no_sell": false,
+    "physical_defense": 9,
+    "price": 20.0,
+    "quality": "rare",
+    "stats": {},
+    "tags": [
+      "暴击"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "faith": -1,
+      "physical_defense": 1,
+      "strength": 3
     }
   },
   "crit_gloves": {
-    "description": "手套（力量向），物防+5 魔防+2，力量+2，敏捷-1",
+    "description": "手套（属性向），物防+5 魔防+2，力量+2，信仰-1",
     "enable_direction": false,
     "equipment_part": "gloves",
     "equipment_slot": "armor",
@@ -389,41 +1523,89 @@
       "暴击"
     ],
     "type": "armor",
-    "upgrade_tier": 0,
     "use_type": "equipment",
     "attrs": {
-      "strength": 2,
-      "dexterity": -1
+      "faith": -1,
+      "strength": 2
     }
   },
-  "crit_gloves_speed": {
-    "description": "手套（速度向），物防+3 魔防+2，敏捷+2，生命-2",
+  "crit_gloves_epic": {
+    "description": "手套（属性向），物防+8 魔防+3，力量+4，信仰-2",
     "enable_direction": false,
     "equipment_part": "gloves",
     "equipment_slot": "armor",
     "flavor": "",
-    "icon": "armor_028",
-    "id": "crit_gloves_speed",
-    "magic_defense": 2,
-    "name": "猎手轻腕",
+    "icon": "armor_062",
+    "id": "crit_gloves_epic",
+    "magic_defense": 3,
+    "name": "龙纹护腕",
     "no_sell": false,
-    "physical_defense": 3,
+    "physical_defense": 8,
     "price": 20.0,
-    "quality": "common",
+    "quality": "epic",
     "stats": {},
     "tags": [
       "暴击"
     ],
     "type": "armor",
-    "upgrade_tier": 0,
     "use_type": "equipment",
     "attrs": {
-      "dexterity": 2,
-      "max_hp": -2
+      "faith": -2,
+      "strength": 4
+    }
+  },
+  "crit_gloves_rare": {
+    "description": "手套（属性向），物防+6 魔防+3，力量+3，信仰-1",
+    "enable_direction": false,
+    "equipment_part": "gloves",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_062",
+    "id": "crit_gloves_rare",
+    "magic_defense": 3,
+    "name": "鹰眼护腕",
+    "no_sell": false,
+    "physical_defense": 6,
+    "price": 20.0,
+    "quality": "rare",
+    "stats": {},
+    "tags": [
+      "暴击"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "faith": -1,
+      "strength": 3
+    }
+  },
+  "crit_gloves_speed": {
+    "description": "手套（属性向），物防+10 魔防+4，力量+5，信仰-2",
+    "enable_direction": false,
+    "equipment_part": "gloves",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_062",
+    "id": "crit_gloves_speed",
+    "magic_defense": 4,
+    "name": "猎手轻腕",
+    "no_sell": false,
+    "physical_defense": 10,
+    "price": 20.0,
+    "quality": "legendary",
+    "stats": {},
+    "tags": [
+      "暴击"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "faith": -2,
+      "strength": 5
     }
   },
   "crit_helm": {
-    "description": "头盔（法防向），物防+3 魔防+7，智力+1，力量-1",
+    "description": "头盔（法防向），物防+3 魔防+7，力量+2，信仰-1",
     "enable_direction": false,
     "equipment_part": "head",
     "equipment_slot": "armor",
@@ -441,12 +1623,114 @@
       "暴击"
     ],
     "type": "armor",
-    "upgrade_tier": 0,
     "use_type": "equipment",
     "attrs": {
+      "faith": -1,
       "magic_defense": 1,
-      "intelligence": 1,
-      "strength": -1
+      "strength": 2
+    }
+  },
+  "crit_helm_epic": {
+    "description": "头盔（法防向），物防+5 魔防+11，力量+4，信仰-2",
+    "enable_direction": false,
+    "equipment_part": "head",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_055",
+    "id": "crit_helm_epic",
+    "magic_defense": 9,
+    "name": "龙纹猎盔",
+    "no_sell": false,
+    "physical_defense": 5,
+    "price": 20.0,
+    "quality": "epic",
+    "stats": {},
+    "tags": [
+      "暴击"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "faith": -2,
+      "magic_defense": 2,
+      "strength": 4
+    }
+  },
+  "crit_helm_falcon": {
+    "description": "头盔（法防向），物防+4 魔防+9，力量+3，信仰-1",
+    "enable_direction": false,
+    "equipment_part": "head",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_055",
+    "id": "crit_helm_falcon",
+    "magic_defense": 8,
+    "name": "鹰隼目镜",
+    "no_sell": false,
+    "physical_defense": 4,
+    "price": 20.0,
+    "quality": "rare",
+    "stats": {},
+    "tags": [
+      "暴击"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "faith": -1,
+      "magic_defense": 1,
+      "strength": 3
+    }
+  },
+  "crit_helm_legendary": {
+    "description": "头盔（法防向），物防+6 魔防+14，力量+5，信仰-2",
+    "enable_direction": false,
+    "equipment_part": "head",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_055",
+    "id": "crit_helm_legendary",
+    "magic_defense": 11,
+    "name": "天穹猎盔",
+    "no_sell": false,
+    "physical_defense": 6,
+    "price": 20.0,
+    "quality": "legendary",
+    "stats": {},
+    "tags": [
+      "暴击"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "faith": -2,
+      "magic_defense": 3,
+      "strength": 5
+    }
+  },
+  "crit_ring_dragon": {
+    "description": "饰品（属性向），物防+2 魔防+6，力量+4，信仰-2",
+    "enable_direction": false,
+    "equipment_part": "accessory",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_002",
+    "id": "crit_ring_dragon",
+    "magic_defense": 6,
+    "name": "龙牙战徽",
+    "no_sell": false,
+    "physical_defense": 2,
+    "price": 20.0,
+    "quality": "epic",
+    "stats": {},
+    "tags": [
+      "暴击"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "faith": -2,
+      "strength": 4
     }
   },
   "ember_ring": {
@@ -468,15 +1752,14 @@
       "暴击"
     ],
     "type": "armor",
-    "upgrade_tier": 0,
     "use_type": "equipment",
     "attrs": {
-      "strength": 2,
-      "faith": -1
+      "faith": -1,
+      "strength": 2
     }
   },
   "flame_glaive_armor": {
-    "description": "胸甲（物防向），物防+9 魔防+3，力量+1，敏捷-1",
+    "description": "胸甲（物防向），物防+9 魔防+3，智力+2，信仰-1",
     "enable_direction": false,
     "equipment_part": "chest",
     "equipment_slot": "armor",
@@ -494,12 +1777,36 @@
       "灼烧"
     ],
     "type": "armor",
-    "upgrade_tier": 0,
     "use_type": "equipment",
     "attrs": {
-      "physical_defense": 1,
-      "strength": 1,
-      "dexterity": -1
+      "faith": -1,
+      "intelligence": 2,
+      "physical_defense": 1
+    }
+  },
+  "frost_boots_epic": {
+    "description": "靴子（速度向），物防+3 魔防+5，敏捷+4，生命-3",
+    "enable_direction": false,
+    "equipment_part": "boots",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_007",
+    "id": "frost_boots_epic",
+    "magic_defense": 5,
+    "name": "凛冬行靴",
+    "no_sell": false,
+    "physical_defense": 3,
+    "price": 20.0,
+    "quality": "epic",
+    "stats": {},
+    "tags": [
+      "冰冻"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "dexterity": 4,
+      "max_hp": -3
     }
   },
   "frost_boots_guard": {
@@ -521,12 +1828,139 @@
       "冰冻"
     ],
     "type": "armor",
-    "upgrade_tier": 0,
     "use_type": "equipment",
     "attrs": {
-      "physical_defense": 1,
+      "dexterity": -1,
       "magic_defense": 1,
-      "dexterity": -1
+      "physical_defense": 1
+    }
+  },
+  "frost_boots_guard_epic": {
+    "description": "靴子（守势向），物防+5 魔防+7，敏捷-2",
+    "enable_direction": false,
+    "equipment_part": "boots",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_020",
+    "id": "frost_boots_guard_epic",
+    "magic_defense": 5,
+    "name": "凛冬重靴",
+    "no_sell": false,
+    "physical_defense": 3,
+    "price": 20.0,
+    "quality": "epic",
+    "stats": {},
+    "tags": [
+      "冰冻"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "dexterity": -2,
+      "magic_defense": 2,
+      "physical_defense": 2
+    }
+  },
+  "frost_boots_guard_legendary": {
+    "description": "靴子（守势向），物防+7 魔防+9，敏捷-2",
+    "enable_direction": false,
+    "equipment_part": "boots",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_020",
+    "id": "frost_boots_guard_legendary",
+    "magic_defense": 6,
+    "name": "永冬重靴",
+    "no_sell": false,
+    "physical_defense": 4,
+    "price": 20.0,
+    "quality": "legendary",
+    "stats": {},
+    "tags": [
+      "冰冻"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "dexterity": -2,
+      "magic_defense": 3,
+      "physical_defense": 3
+    }
+  },
+  "frost_boots_guard_rare": {
+    "description": "靴子（守势向），物防+4 魔防+5，敏捷-1",
+    "enable_direction": false,
+    "equipment_part": "boots",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_020",
+    "id": "frost_boots_guard_rare",
+    "magic_defense": 4,
+    "name": "霜晶重靴",
+    "no_sell": false,
+    "physical_defense": 3,
+    "price": 20.0,
+    "quality": "rare",
+    "stats": {},
+    "tags": [
+      "冰冻"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "dexterity": -1,
+      "magic_defense": 1,
+      "physical_defense": 1
+    }
+  },
+  "frost_boots_legendary": {
+    "description": "靴子（速度向），物防+4 魔防+6，敏捷+5，生命-4",
+    "enable_direction": false,
+    "equipment_part": "boots",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_007",
+    "id": "frost_boots_legendary",
+    "magic_defense": 6,
+    "name": "永冬行靴",
+    "no_sell": false,
+    "physical_defense": 4,
+    "price": 20.0,
+    "quality": "legendary",
+    "stats": {},
+    "tags": [
+      "冰冻"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "dexterity": 5,
+      "max_hp": -4
+    }
+  },
+  "frost_boots_rare": {
+    "description": "靴子（速度向），物防+3 魔防+4，敏捷+3，生命-2",
+    "enable_direction": false,
+    "equipment_part": "boots",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_007",
+    "id": "frost_boots_rare",
+    "magic_defense": 4,
+    "name": "霜晶行靴",
+    "no_sell": false,
+    "physical_defense": 3,
+    "price": 20.0,
+    "quality": "rare",
+    "stats": {},
+    "tags": [
+      "冰冻"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "dexterity": 3,
+      "max_hp": -2
     }
   },
   "frost_charm": {
@@ -548,15 +1982,89 @@
       "冰冻"
     ],
     "type": "armor",
-    "upgrade_tier": 0,
     "use_type": "equipment",
     "attrs": {
       "intelligence": 2,
       "strength": -1
     }
   },
+  "frost_charm_legendary": {
+    "description": "饰品（属性向），物防+2 魔防+10，智力+5，力量-2",
+    "enable_direction": false,
+    "equipment_part": "accessory",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_008",
+    "id": "frost_charm_legendary",
+    "magic_defense": 10,
+    "name": "永冬护符",
+    "no_sell": false,
+    "physical_defense": 2,
+    "price": 20.0,
+    "quality": "legendary",
+    "stats": {},
+    "tags": [
+      "冰冻"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "intelligence": 5,
+      "strength": -2
+    }
+  },
+  "frost_charm_orb": {
+    "description": "饰品（属性向），物防+2 魔防+8，智力+4，力量-2",
+    "enable_direction": false,
+    "equipment_part": "accessory",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_008",
+    "id": "frost_charm_orb",
+    "magic_defense": 8,
+    "name": "永冬冰珠",
+    "no_sell": false,
+    "physical_defense": 2,
+    "price": 20.0,
+    "quality": "epic",
+    "stats": {},
+    "tags": [
+      "冰冻"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "intelligence": 4,
+      "strength": -2
+    }
+  },
+  "frost_charm_rare": {
+    "description": "饰品（属性向），物防+1 魔防+6，智力+3，力量-1",
+    "enable_direction": false,
+    "equipment_part": "accessory",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_008",
+    "id": "frost_charm_rare",
+    "magic_defense": 6,
+    "name": "霜晶护符",
+    "no_sell": false,
+    "physical_defense": 1,
+    "price": 20.0,
+    "quality": "rare",
+    "stats": {},
+    "tags": [
+      "冰冻"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "intelligence": 3,
+      "strength": -1
+    }
+  },
   "frost_chest": {
-    "description": "胸甲（物防向），物防+7 魔防+4，力量+1，敏捷-1",
+    "description": "胸甲（物防向），物防+7 魔防+4，智力+2，力量-1",
     "enable_direction": false,
     "equipment_part": "chest",
     "equipment_slot": "armor",
@@ -574,43 +2082,93 @@
       "冰冻"
     ],
     "type": "armor",
-    "upgrade_tier": 0,
     "use_type": "equipment",
     "attrs": {
+      "intelligence": 2,
       "physical_defense": 1,
-      "strength": 1,
-      "dexterity": -1
+      "strength": -1
     }
   },
-  "frost_chest_mdef": {
-    "description": "胸甲（法防向），物防+4 魔防+7，智力+1，力量-1",
+  "frost_chest_epic": {
+    "description": "胸甲（物防向），物防+11 魔防+6，智力+4，力量-2",
     "enable_direction": false,
     "equipment_part": "chest",
     "equipment_slot": "armor",
     "flavor": "",
-    "icon": "armor_034",
-    "id": "frost_chest_mdef",
+    "icon": "armor_004",
+    "id": "frost_chest_epic",
     "magic_defense": 6,
-    "name": "霜纹长袍",
+    "name": "凛冬胸甲",
     "no_sell": false,
-    "physical_defense": 4,
+    "physical_defense": 9,
     "price": 20.0,
-    "quality": "common",
+    "quality": "epic",
     "stats": {},
     "tags": [
       "冰冻"
     ],
     "type": "armor",
-    "upgrade_tier": 0,
     "use_type": "equipment",
     "attrs": {
-      "magic_defense": 1,
-      "intelligence": 1,
+      "intelligence": 4,
+      "physical_defense": 2,
+      "strength": -2
+    }
+  },
+  "frost_chest_mdef": {
+    "description": "胸甲（物防向），物防+14 魔防+8，智力+5，力量-2",
+    "enable_direction": false,
+    "equipment_part": "chest",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_004",
+    "id": "frost_chest_mdef",
+    "magic_defense": 8,
+    "name": "霜纹长袍",
+    "no_sell": false,
+    "physical_defense": 11,
+    "price": 20.0,
+    "quality": "legendary",
+    "stats": {},
+    "tags": [
+      "冰冻"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "intelligence": 5,
+      "physical_defense": 3,
+      "strength": -2
+    }
+  },
+  "frost_chest_rare": {
+    "description": "胸甲（物防向），物防+9 魔防+5，智力+3，力量-1",
+    "enable_direction": false,
+    "equipment_part": "chest",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_004",
+    "id": "frost_chest_rare",
+    "magic_defense": 5,
+    "name": "霜晶胸甲",
+    "no_sell": false,
+    "physical_defense": 8,
+    "price": 20.0,
+    "quality": "rare",
+    "stats": {},
+    "tags": [
+      "冰冻"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "intelligence": 3,
+      "physical_defense": 1,
       "strength": -1
     }
   },
   "frost_gloves": {
-    "description": "手套（力量向），物防+3 魔防+2，力量+2，敏捷-1",
+    "description": "手套（属性向），物防+3 魔防+2，智力+2，力量-1",
     "enable_direction": false,
     "equipment_part": "gloves",
     "equipment_slot": "armor",
@@ -628,15 +2186,89 @@
       "冰冻"
     ],
     "type": "armor",
-    "upgrade_tier": 0,
     "use_type": "equipment",
     "attrs": {
-      "strength": 2,
-      "dexterity": -1
+      "intelligence": 2,
+      "strength": -1
+    }
+  },
+  "frost_gloves_epic": {
+    "description": "手套（属性向），物防+5 魔防+3，智力+4，力量-2",
+    "enable_direction": false,
+    "equipment_part": "gloves",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_006",
+    "id": "frost_gloves_epic",
+    "magic_defense": 3,
+    "name": "凛冬护手",
+    "no_sell": false,
+    "physical_defense": 5,
+    "price": 20.0,
+    "quality": "epic",
+    "stats": {},
+    "tags": [
+      "冰冻"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "intelligence": 4,
+      "strength": -2
+    }
+  },
+  "frost_gloves_legendary": {
+    "description": "手套（属性向），物防+6 魔防+4，智力+5，力量-2",
+    "enable_direction": false,
+    "equipment_part": "gloves",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_006",
+    "id": "frost_gloves_legendary",
+    "magic_defense": 4,
+    "name": "永冬护手",
+    "no_sell": false,
+    "physical_defense": 6,
+    "price": 20.0,
+    "quality": "legendary",
+    "stats": {},
+    "tags": [
+      "冰冻"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "intelligence": 5,
+      "strength": -2
+    }
+  },
+  "frost_gloves_rare": {
+    "description": "手套（属性向），物防+4 魔防+3，智力+3，力量-1",
+    "enable_direction": false,
+    "equipment_part": "gloves",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_006",
+    "id": "frost_gloves_rare",
+    "magic_defense": 3,
+    "name": "霜晶护手",
+    "no_sell": false,
+    "physical_defense": 4,
+    "price": 20.0,
+    "quality": "rare",
+    "stats": {},
+    "tags": [
+      "冰冻"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "intelligence": 3,
+      "strength": -1
     }
   },
   "frost_helm": {
-    "description": "头盔（法防向），物防+2 魔防+10，智力+1，力量-1",
+    "description": "头盔（法防向），物防+2 魔防+10，智力+2，力量-1",
     "enable_direction": false,
     "equipment_part": "head",
     "equipment_slot": "armor",
@@ -654,11 +2286,88 @@
       "冰冻"
     ],
     "type": "armor",
-    "upgrade_tier": 0,
     "use_type": "equipment",
     "attrs": {
+      "intelligence": 2,
       "magic_defense": 1,
-      "intelligence": 1,
+      "strength": -1
+    }
+  },
+  "frost_helm_epic": {
+    "description": "头盔（法防向），物防+3 魔防+16，智力+4，力量-2",
+    "enable_direction": false,
+    "equipment_part": "head",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_001",
+    "id": "frost_helm_epic",
+    "magic_defense": 14,
+    "name": "凛冬战盔",
+    "no_sell": false,
+    "physical_defense": 3,
+    "price": 20.0,
+    "quality": "epic",
+    "stats": {},
+    "tags": [
+      "冰冻"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "intelligence": 4,
+      "magic_defense": 2,
+      "strength": -2
+    }
+  },
+  "frost_helm_legendary": {
+    "description": "头盔（法防向），物防+4 魔防+20，智力+5，力量-2",
+    "enable_direction": false,
+    "equipment_part": "head",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_001",
+    "id": "frost_helm_legendary",
+    "magic_defense": 17,
+    "name": "永冬战盔",
+    "no_sell": false,
+    "physical_defense": 4,
+    "price": 20.0,
+    "quality": "legendary",
+    "stats": {},
+    "tags": [
+      "冰冻"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "intelligence": 5,
+      "magic_defense": 3,
+      "strength": -2
+    }
+  },
+  "frost_helm_mask": {
+    "description": "头盔（法防向），物防+3 魔防+12，智力+3，力量-1",
+    "enable_direction": false,
+    "equipment_part": "head",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_001",
+    "id": "frost_helm_mask",
+    "magic_defense": 11,
+    "name": "霜镜面甲",
+    "no_sell": false,
+    "physical_defense": 3,
+    "price": 20.0,
+    "quality": "rare",
+    "stats": {},
+    "tags": [
+      "冰冻"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "intelligence": 3,
+      "magic_defense": 1,
       "strength": -1
     }
   },
@@ -681,11 +2390,35 @@
       "守护"
     ],
     "type": "armor",
-    "upgrade_tier": 0,
     "use_type": "equipment",
     "attrs": {
       "dexterity": 2,
       "max_hp": -2
+    }
+  },
+  "guard_boots_epic": {
+    "description": "靴子（速度向），物防+5 魔防+3，敏捷+4，生命-3",
+    "enable_direction": false,
+    "equipment_part": "boots",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_012",
+    "id": "guard_boots_epic",
+    "magic_defense": 3,
+    "name": "圣翼钢靴",
+    "no_sell": false,
+    "physical_defense": 5,
+    "price": 20.0,
+    "quality": "epic",
+    "stats": {},
+    "tags": [
+      "守护"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "dexterity": 4,
+      "max_hp": -3
     }
   },
   "guard_boots_guard": {
@@ -707,12 +2440,139 @@
       "守护"
     ],
     "type": "armor",
-    "upgrade_tier": 0,
     "use_type": "equipment",
     "attrs": {
-      "physical_defense": 1,
+      "dexterity": -1,
       "magic_defense": 1,
-      "dexterity": -1
+      "physical_defense": 1
+    }
+  },
+  "guard_boots_guard_epic": {
+    "description": "靴子（守势向），物防+7 魔防+5，敏捷-2",
+    "enable_direction": false,
+    "equipment_part": "boots",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_025",
+    "id": "guard_boots_guard_epic",
+    "magic_defense": 3,
+    "name": "圣翼重靴",
+    "no_sell": false,
+    "physical_defense": 5,
+    "price": 20.0,
+    "quality": "epic",
+    "stats": {},
+    "tags": [
+      "守护"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "dexterity": -2,
+      "magic_defense": 2,
+      "physical_defense": 2
+    }
+  },
+  "guard_boots_guard_legendary": {
+    "description": "靴子（守势向），物防+9 魔防+7，敏捷-2",
+    "enable_direction": false,
+    "equipment_part": "boots",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_025",
+    "id": "guard_boots_guard_legendary",
+    "magic_defense": 4,
+    "name": "守誓重靴",
+    "no_sell": false,
+    "physical_defense": 6,
+    "price": 20.0,
+    "quality": "legendary",
+    "stats": {},
+    "tags": [
+      "守护"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "dexterity": -2,
+      "magic_defense": 3,
+      "physical_defense": 3
+    }
+  },
+  "guard_boots_guard_rare": {
+    "description": "靴子（守势向），物防+5 魔防+4，敏捷-1",
+    "enable_direction": false,
+    "equipment_part": "boots",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_025",
+    "id": "guard_boots_guard_rare",
+    "magic_defense": 3,
+    "name": "铁誓重靴",
+    "no_sell": false,
+    "physical_defense": 4,
+    "price": 20.0,
+    "quality": "rare",
+    "stats": {},
+    "tags": [
+      "守护"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "dexterity": -1,
+      "magic_defense": 1,
+      "physical_defense": 1
+    }
+  },
+  "guard_boots_legendary": {
+    "description": "靴子（速度向），物防+6 魔防+4，敏捷+5，生命-4",
+    "enable_direction": false,
+    "equipment_part": "boots",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_012",
+    "id": "guard_boots_legendary",
+    "magic_defense": 4,
+    "name": "守誓钢靴",
+    "no_sell": false,
+    "physical_defense": 6,
+    "price": 20.0,
+    "quality": "legendary",
+    "stats": {},
+    "tags": [
+      "守护"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "dexterity": 5,
+      "max_hp": -4
+    }
+  },
+  "guard_boots_rare": {
+    "description": "靴子（速度向），物防+4 魔防+3，敏捷+3，生命-2",
+    "enable_direction": false,
+    "equipment_part": "boots",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_012",
+    "id": "guard_boots_rare",
+    "magic_defense": 3,
+    "name": "铁誓钢靴",
+    "no_sell": false,
+    "physical_defense": 4,
+    "price": 20.0,
+    "quality": "rare",
+    "stats": {},
+    "tags": [
+      "守护"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "dexterity": 3,
+      "max_hp": -2
     }
   },
   "guard_charm": {
@@ -734,42 +2594,167 @@
       "守护"
     ],
     "type": "armor",
-    "upgrade_tier": 0,
     "use_type": "equipment",
     "attrs": {
-      "strength": 2,
-      "dexterity": -1
+      "dexterity": -1,
+      "strength": 2
     }
   },
-  "guard_charm_guard": {
-    "description": "饰品（守势向），物防+3 魔防+4，敏捷-1",
+  "guard_charm_epic": {
+    "description": "饰品（属性向），物防+2 魔防+6，力量+4，敏捷-2",
     "enable_direction": false,
     "equipment_part": "accessory",
     "equipment_slot": "armor",
     "flavor": "",
-    "icon": "armor_050",
-    "id": "guard_charm_guard",
-    "magic_defense": 3,
-    "name": "守誓坠饰",
+    "icon": "armor_013",
+    "id": "guard_charm_epic",
+    "magic_defense": 6,
+    "name": "圣翼符印",
     "no_sell": false,
     "physical_defense": 2,
     "price": 20.0,
-    "quality": "common",
+    "quality": "epic",
     "stats": {},
     "tags": [
       "守护"
     ],
     "type": "armor",
-    "upgrade_tier": 0,
     "use_type": "equipment",
     "attrs": {
+      "dexterity": -2,
+      "strength": 4
+    }
+  },
+  "guard_charm_guard": {
+    "description": "饰品（属性向），物防+2 魔防+8，力量+5，敏捷-2",
+    "enable_direction": false,
+    "equipment_part": "accessory",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_013",
+    "id": "guard_charm_guard",
+    "magic_defense": 8,
+    "name": "守誓坠饰",
+    "no_sell": false,
+    "physical_defense": 2,
+    "price": 20.0,
+    "quality": "legendary",
+    "stats": {},
+    "tags": [
+      "守护"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "dexterity": -2,
+      "strength": 5
+    }
+  },
+  "guard_charm_oath": {
+    "description": "饰品（属性向），物防+1 魔防+5，力量+3，敏捷-1",
+    "enable_direction": false,
+    "equipment_part": "accessory",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_013",
+    "id": "guard_charm_oath",
+    "magic_defense": 5,
+    "name": "铁誓护符",
+    "no_sell": false,
+    "physical_defense": 1,
+    "price": 20.0,
+    "quality": "rare",
+    "stats": {},
+    "tags": [
+      "守护"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "dexterity": -1,
+      "strength": 3
+    }
+  },
+  "guard_chest_legendary": {
+    "description": "胸甲（物防向），物防+20 魔防+4，力量+5，敏捷-2",
+    "enable_direction": false,
+    "equipment_part": "chest",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_009",
+    "id": "guard_chest_legendary",
+    "magic_defense": 4,
+    "name": "守誓战铠",
+    "no_sell": false,
+    "physical_defense": 17,
+    "price": 20.0,
+    "quality": "legendary",
+    "stats": {},
+    "tags": [
+      "守护"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "dexterity": -2,
+      "physical_defense": 3,
+      "strength": 5
+    }
+  },
+  "guard_chest_rare": {
+    "description": "胸甲（物防向），物防+12 魔防+3，力量+3，敏捷-1",
+    "enable_direction": false,
+    "equipment_part": "chest",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_009",
+    "id": "guard_chest_rare",
+    "magic_defense": 3,
+    "name": "铁誓战铠",
+    "no_sell": false,
+    "physical_defense": 11,
+    "price": 20.0,
+    "quality": "rare",
+    "stats": {},
+    "tags": [
+      "守护"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "dexterity": -1,
       "physical_defense": 1,
-      "magic_defense": 1,
-      "dexterity": -1
+      "strength": 3
+    }
+  },
+  "guard_chest_wings": {
+    "description": "胸甲（物防向），物防+16 魔防+3，力量+4，敏捷-2",
+    "enable_direction": false,
+    "equipment_part": "chest",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_009",
+    "id": "guard_chest_wings",
+    "magic_defense": 3,
+    "name": "圣翼战铠",
+    "no_sell": false,
+    "physical_defense": 14,
+    "price": 20.0,
+    "quality": "epic",
+    "stats": {},
+    "tags": [
+      "守护"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "dexterity": -2,
+      "physical_defense": 2,
+      "strength": 4
     }
   },
   "guard_gloves": {
-    "description": "手套（力量向），物防+5 魔防+2，力量+2，敏捷-1",
+    "description": "手套（属性向），物防+5 魔防+2，力量+2，敏捷-1",
     "enable_direction": false,
     "equipment_part": "gloves",
     "equipment_slot": "armor",
@@ -787,15 +2772,89 @@
       "守护"
     ],
     "type": "armor",
-    "upgrade_tier": 0,
     "use_type": "equipment",
     "attrs": {
-      "strength": 2,
-      "dexterity": -1
+      "dexterity": -1,
+      "strength": 2
+    }
+  },
+  "guard_gloves_epic": {
+    "description": "手套（属性向），物防+8 魔防+3，力量+4，敏捷-2",
+    "enable_direction": false,
+    "equipment_part": "gloves",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_011",
+    "id": "guard_gloves_epic",
+    "magic_defense": 3,
+    "name": "圣翼护手",
+    "no_sell": false,
+    "physical_defense": 8,
+    "price": 20.0,
+    "quality": "epic",
+    "stats": {},
+    "tags": [
+      "守护"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "dexterity": -2,
+      "strength": 4
+    }
+  },
+  "guard_gloves_legendary": {
+    "description": "手套（属性向），物防+10 魔防+4，力量+5，敏捷-2",
+    "enable_direction": false,
+    "equipment_part": "gloves",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_011",
+    "id": "guard_gloves_legendary",
+    "magic_defense": 4,
+    "name": "守誓护手",
+    "no_sell": false,
+    "physical_defense": 10,
+    "price": 20.0,
+    "quality": "legendary",
+    "stats": {},
+    "tags": [
+      "守护"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "dexterity": -2,
+      "strength": 5
+    }
+  },
+  "guard_gloves_rare": {
+    "description": "手套（属性向），物防+6 魔防+3，力量+3，敏捷-1",
+    "enable_direction": false,
+    "equipment_part": "gloves",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_011",
+    "id": "guard_gloves_rare",
+    "magic_defense": 3,
+    "name": "铁誓护手",
+    "no_sell": false,
+    "physical_defense": 6,
+    "price": 20.0,
+    "quality": "rare",
+    "stats": {},
+    "tags": [
+      "守护"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "dexterity": -1,
+      "strength": 3
     }
   },
   "guard_helm": {
-    "description": "头盔（法防向），物防+4 魔防+7，智力+1，力量-1",
+    "description": "头盔（法防向），物防+4 魔防+7，力量+2，敏捷-1",
     "enable_direction": false,
     "equipment_part": "head",
     "equipment_slot": "armor",
@@ -813,12 +2872,89 @@
       "守护"
     ],
     "type": "armor",
-    "upgrade_tier": 0,
     "use_type": "equipment",
     "attrs": {
+      "dexterity": -1,
       "magic_defense": 1,
-      "intelligence": 1,
-      "strength": -1
+      "strength": 2
+    }
+  },
+  "guard_helm_epic": {
+    "description": "头盔（法防向），物防+6 魔防+11，力量+4，敏捷-2",
+    "enable_direction": false,
+    "equipment_part": "head",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_005",
+    "id": "guard_helm_epic",
+    "magic_defense": 9,
+    "name": "圣翼战盔",
+    "no_sell": false,
+    "physical_defense": 6,
+    "price": 20.0,
+    "quality": "epic",
+    "stats": {},
+    "tags": [
+      "守护"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "dexterity": -2,
+      "magic_defense": 2,
+      "strength": 4
+    }
+  },
+  "guard_helm_legendary": {
+    "description": "头盔（法防向），物防+8 魔防+14，力量+5，敏捷-2",
+    "enable_direction": false,
+    "equipment_part": "head",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_005",
+    "id": "guard_helm_legendary",
+    "magic_defense": 11,
+    "name": "守誓战盔",
+    "no_sell": false,
+    "physical_defense": 8,
+    "price": 20.0,
+    "quality": "legendary",
+    "stats": {},
+    "tags": [
+      "守护"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "dexterity": -2,
+      "magic_defense": 3,
+      "strength": 5
+    }
+  },
+  "guard_helm_rare": {
+    "description": "头盔（法防向），物防+5 魔防+9，力量+3，敏捷-1",
+    "enable_direction": false,
+    "equipment_part": "head",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_005",
+    "id": "guard_helm_rare",
+    "magic_defense": 8,
+    "name": "铁誓战盔",
+    "no_sell": false,
+    "physical_defense": 5,
+    "price": 20.0,
+    "quality": "rare",
+    "stats": {},
+    "tags": [
+      "守护"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "dexterity": -1,
+      "magic_defense": 1,
+      "strength": 3
     }
   },
   "poison_boots": {
@@ -840,11 +2976,35 @@
       "中毒"
     ],
     "type": "armor",
-    "upgrade_tier": 0,
     "use_type": "equipment",
     "attrs": {
       "dexterity": 2,
       "max_hp": -2
+    }
+  },
+  "poison_boots_epic": {
+    "description": "靴子（速度向），物防+3 魔防+4，敏捷+4，生命-3",
+    "enable_direction": false,
+    "equipment_part": "boots",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_029",
+    "id": "poison_boots_epic",
+    "magic_defense": 4,
+    "name": "疫核沼靴",
+    "no_sell": false,
+    "physical_defense": 3,
+    "price": 20.0,
+    "quality": "epic",
+    "stats": {},
+    "tags": [
+      "中毒"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "dexterity": 4,
+      "max_hp": -3
     }
   },
   "poison_boots_guard": {
@@ -866,12 +3026,139 @@
       "中毒"
     ],
     "type": "armor",
-    "upgrade_tier": 0,
     "use_type": "equipment",
     "attrs": {
-      "physical_defense": 1,
+      "dexterity": -1,
       "magic_defense": 1,
-      "dexterity": -1
+      "physical_defense": 1
+    }
+  },
+  "poison_boots_guard_epic": {
+    "description": "靴子（守势向），物防+5 魔防+6，敏捷-2",
+    "enable_direction": false,
+    "equipment_part": "boots",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_023",
+    "id": "poison_boots_guard_epic",
+    "magic_defense": 4,
+    "name": "疫核重靴",
+    "no_sell": false,
+    "physical_defense": 3,
+    "price": 20.0,
+    "quality": "epic",
+    "stats": {},
+    "tags": [
+      "中毒"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "dexterity": -2,
+      "magic_defense": 2,
+      "physical_defense": 2
+    }
+  },
+  "poison_boots_guard_legendary": {
+    "description": "靴子（守势向），物防+7 魔防+7，敏捷-2",
+    "enable_direction": false,
+    "equipment_part": "boots",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_023",
+    "id": "poison_boots_guard_legendary",
+    "magic_defense": 4,
+    "name": "万蛊重靴",
+    "no_sell": false,
+    "physical_defense": 4,
+    "price": 20.0,
+    "quality": "legendary",
+    "stats": {},
+    "tags": [
+      "中毒"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "dexterity": -2,
+      "magic_defense": 3,
+      "physical_defense": 3
+    }
+  },
+  "poison_boots_guard_rare": {
+    "description": "靴子（守势向），物防+4 魔防+4，敏捷-1",
+    "enable_direction": false,
+    "equipment_part": "boots",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_023",
+    "id": "poison_boots_guard_rare",
+    "magic_defense": 3,
+    "name": "腐毒重靴",
+    "no_sell": false,
+    "physical_defense": 3,
+    "price": 20.0,
+    "quality": "rare",
+    "stats": {},
+    "tags": [
+      "中毒"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "dexterity": -1,
+      "magic_defense": 1,
+      "physical_defense": 1
+    }
+  },
+  "poison_boots_legendary": {
+    "description": "靴子（速度向），物防+4 魔防+4，敏捷+5，生命-4",
+    "enable_direction": false,
+    "equipment_part": "boots",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_029",
+    "id": "poison_boots_legendary",
+    "magic_defense": 4,
+    "name": "万蛊沼靴",
+    "no_sell": false,
+    "physical_defense": 4,
+    "price": 20.0,
+    "quality": "legendary",
+    "stats": {},
+    "tags": [
+      "中毒"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "dexterity": 5,
+      "max_hp": -4
+    }
+  },
+  "poison_boots_rare": {
+    "description": "靴子（速度向），物防+3 魔防+3，敏捷+3，生命-2",
+    "enable_direction": false,
+    "equipment_part": "boots",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_029",
+    "id": "poison_boots_rare",
+    "magic_defense": 3,
+    "name": "腐毒沼靴",
+    "no_sell": false,
+    "physical_defense": 3,
+    "price": 20.0,
+    "quality": "rare",
+    "stats": {},
+    "tags": [
+      "中毒"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "dexterity": 3,
+      "max_hp": -2
     }
   },
   "poison_charm": {
@@ -893,15 +3180,89 @@
       "中毒"
     ],
     "type": "armor",
-    "upgrade_tier": 0,
     "use_type": "equipment",
     "attrs": {
       "faith": 2,
       "intelligence": -1
     }
   },
+  "poison_charm_legendary": {
+    "description": "饰品（属性向），物防+2 魔防+8，信仰+5，智力-2",
+    "enable_direction": false,
+    "equipment_part": "accessory",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_030",
+    "id": "poison_charm_legendary",
+    "magic_defense": 8,
+    "name": "万蛊毒瓶",
+    "no_sell": false,
+    "physical_defense": 2,
+    "price": 20.0,
+    "quality": "legendary",
+    "stats": {},
+    "tags": [
+      "中毒"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "faith": 5,
+      "intelligence": -2
+    }
+  },
+  "poison_charm_venom": {
+    "description": "饰品（属性向），物防+1 魔防+5，信仰+3，智力-1",
+    "enable_direction": false,
+    "equipment_part": "accessory",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_030",
+    "id": "poison_charm_venom",
+    "magic_defense": 5,
+    "name": "毒雾吊坠",
+    "no_sell": false,
+    "physical_defense": 1,
+    "price": 20.0,
+    "quality": "rare",
+    "stats": {},
+    "tags": [
+      "中毒"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "faith": 3,
+      "intelligence": -1
+    }
+  },
+  "poison_charm_vial": {
+    "description": "饰品（属性向），物防+2 魔防+6，信仰+4，智力-2",
+    "enable_direction": false,
+    "equipment_part": "accessory",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_030",
+    "id": "poison_charm_vial",
+    "magic_defense": 6,
+    "name": "疫核药瓶",
+    "no_sell": false,
+    "physical_defense": 2,
+    "price": 20.0,
+    "quality": "epic",
+    "stats": {},
+    "tags": [
+      "中毒"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "faith": 4,
+      "intelligence": -2
+    }
+  },
   "poison_chest": {
-    "description": "胸甲（物防向），物防+8 魔防+4，力量+1，敏捷-1",
+    "description": "胸甲（物防向），物防+8 魔防+4，信仰+2，智力-1",
     "enable_direction": false,
     "equipment_part": "chest",
     "equipment_slot": "armor",
@@ -919,42 +3280,246 @@
       "中毒"
     ],
     "type": "armor",
-    "upgrade_tier": 0,
     "use_type": "equipment",
     "attrs": {
-      "physical_defense": 1,
-      "strength": 1,
-      "dexterity": -1
+      "faith": 2,
+      "intelligence": -1,
+      "physical_defense": 1
     }
   },
-  "poison_helm_hp": {
-    "description": "头盔（生命向），物防+3 魔防+6，生命+4，力量-1",
+  "poison_chest_epic": {
+    "description": "胸甲（物防向），物防+13 魔防+6，信仰+4，智力-2",
     "enable_direction": false,
-    "equipment_part": "head",
+    "equipment_part": "chest",
     "equipment_slot": "armor",
     "flavor": "",
-    "icon": "armor_049",
-    "id": "poison_helm_hp",
+    "icon": "armor_026",
+    "id": "poison_chest_epic",
     "magic_defense": 6,
-    "name": "毒纹面罩",
+    "name": "疫核战甲",
     "no_sell": false,
-    "physical_defense": 3,
+    "physical_defense": 11,
     "price": 20.0,
-    "quality": "common",
+    "quality": "epic",
     "stats": {},
     "tags": [
       "中毒"
     ],
     "type": "armor",
-    "upgrade_tier": 0,
     "use_type": "equipment",
     "attrs": {
-      "max_hp": 4,
-      "strength": -1
+      "faith": 4,
+      "intelligence": -2,
+      "physical_defense": 2
+    }
+  },
+  "poison_chest_legendary": {
+    "description": "胸甲（物防向），物防+16 魔防+8，信仰+5，智力-2",
+    "enable_direction": false,
+    "equipment_part": "chest",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_026",
+    "id": "poison_chest_legendary",
+    "magic_defense": 8,
+    "name": "万蛊战甲",
+    "no_sell": false,
+    "physical_defense": 13,
+    "price": 20.0,
+    "quality": "legendary",
+    "stats": {},
+    "tags": [
+      "中毒"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "faith": 5,
+      "intelligence": -2,
+      "physical_defense": 3
+    }
+  },
+  "poison_chest_rare": {
+    "description": "胸甲（物防向），物防+10 魔防+5，信仰+3，智力-1",
+    "enable_direction": false,
+    "equipment_part": "chest",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_026",
+    "id": "poison_chest_rare",
+    "magic_defense": 5,
+    "name": "腐毒战甲",
+    "no_sell": false,
+    "physical_defense": 9,
+    "price": 20.0,
+    "quality": "rare",
+    "stats": {},
+    "tags": [
+      "中毒"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "faith": 3,
+      "intelligence": -1,
+      "physical_defense": 1
+    }
+  },
+  "poison_gloves_epic": {
+    "description": "手套（属性向），物防+6 魔防+3，信仰+4，智力-2",
+    "enable_direction": false,
+    "equipment_part": "gloves",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_027",
+    "id": "poison_gloves_epic",
+    "magic_defense": 3,
+    "name": "疫核护腕",
+    "no_sell": false,
+    "physical_defense": 6,
+    "price": 20.0,
+    "quality": "epic",
+    "stats": {},
+    "tags": [
+      "中毒"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "faith": 4,
+      "intelligence": -2
+    }
+  },
+  "poison_gloves_legendary": {
+    "description": "手套（属性向），物防+8 魔防+4，信仰+5，智力-2",
+    "enable_direction": false,
+    "equipment_part": "gloves",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_027",
+    "id": "poison_gloves_legendary",
+    "magic_defense": 4,
+    "name": "万蛊护腕",
+    "no_sell": false,
+    "physical_defense": 8,
+    "price": 20.0,
+    "quality": "legendary",
+    "stats": {},
+    "tags": [
+      "中毒"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "faith": 5,
+      "intelligence": -2
+    }
+  },
+  "poison_gloves_rare": {
+    "description": "手套（属性向），物防+5 魔防+3，信仰+3，智力-1",
+    "enable_direction": false,
+    "equipment_part": "gloves",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_027",
+    "id": "poison_gloves_rare",
+    "magic_defense": 3,
+    "name": "腐毒护腕",
+    "no_sell": false,
+    "physical_defense": 5,
+    "price": 20.0,
+    "quality": "rare",
+    "stats": {},
+    "tags": [
+      "中毒"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "faith": 3,
+      "intelligence": -1
+    }
+  },
+  "poison_helm_epic": {
+    "description": "头盔（法防向），物防+5 魔防+13，信仰+4，智力-2",
+    "enable_direction": false,
+    "equipment_part": "head",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_024",
+    "id": "poison_helm_epic",
+    "magic_defense": 11,
+    "name": "疫核面具",
+    "no_sell": false,
+    "physical_defense": 5,
+    "price": 20.0,
+    "quality": "epic",
+    "stats": {},
+    "tags": [
+      "中毒"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "faith": 4,
+      "intelligence": -2,
+      "magic_defense": 2
+    }
+  },
+  "poison_helm_hp": {
+    "description": "头盔（法防向），物防+6 魔防+16，信仰+5，智力-2",
+    "enable_direction": false,
+    "equipment_part": "head",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_024",
+    "id": "poison_helm_hp",
+    "magic_defense": 13,
+    "name": "毒纹面罩",
+    "no_sell": false,
+    "physical_defense": 6,
+    "price": 20.0,
+    "quality": "legendary",
+    "stats": {},
+    "tags": [
+      "中毒"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "faith": 5,
+      "intelligence": -2,
+      "magic_defense": 3
+    }
+  },
+  "poison_helm_rare": {
+    "description": "头盔（法防向），物防+4 魔防+10，信仰+3，智力-1",
+    "enable_direction": false,
+    "equipment_part": "head",
+    "equipment_slot": "armor",
+    "flavor": "",
+    "icon": "armor_024",
+    "id": "poison_helm_rare",
+    "magic_defense": 9,
+    "name": "腐毒面具",
+    "no_sell": false,
+    "physical_defense": 4,
+    "price": 20.0,
+    "quality": "rare",
+    "stats": {},
+    "tags": [
+      "中毒"
+    ],
+    "type": "armor",
+    "use_type": "equipment",
+    "attrs": {
+      "faith": 3,
+      "intelligence": -1,
+      "magic_defense": 1
     }
   },
   "sacrificial_bracer": {
-    "description": "手套（力量向），物防+4 魔防+2，力量+2，敏捷-1",
+    "description": "手套（属性向），物防+4 魔防+2，信仰+2，智力-1",
     "enable_direction": false,
     "equipment_part": "gloves",
     "equipment_slot": "armor",
@@ -972,15 +3537,14 @@
       "中毒"
     ],
     "type": "armor",
-    "upgrade_tier": 0,
     "use_type": "equipment",
     "attrs": {
-      "strength": 2,
-      "dexterity": -1
+      "faith": 2,
+      "intelligence": -1
     }
   },
   "sacrificial_mask": {
-    "description": "头盔（法防向），物防+3 魔防+8，智力+1，力量-1",
+    "description": "头盔（法防向），物防+3 魔防+8，信仰+2，智力-1",
     "enable_direction": false,
     "equipment_part": "head",
     "equipment_slot": "armor",
@@ -998,12 +3562,11 @@
       "中毒"
     ],
     "type": "armor",
-    "upgrade_tier": 0,
     "use_type": "equipment",
     "attrs": {
-      "magic_defense": 1,
-      "intelligence": 1,
-      "strength": -1
+      "faith": 2,
+      "intelligence": -1,
+      "magic_defense": 1
     }
   },
   "samsara_beads": {
@@ -1025,7 +3588,6 @@
       "吸血"
     ],
     "type": "armor",
-    "upgrade_tier": 0,
     "use_type": "equipment",
     "attrs": {
       "faith": 2,
@@ -1033,7 +3595,7 @@
     }
   },
   "samsara_robe": {
-    "description": "胸甲（物防向），物防+7 魔防+4，力量+1，敏捷-1",
+    "description": "胸甲（物防向），物防+7 魔防+4，信仰+2，力量-1",
     "enable_direction": false,
     "equipment_part": "chest",
     "equipment_slot": "armor",
@@ -1051,16 +3613,15 @@
       "吸血"
     ],
     "type": "armor",
-    "upgrade_tier": 0,
     "use_type": "equipment",
     "attrs": {
+      "faith": 2,
       "physical_defense": 1,
-      "strength": 1,
-      "dexterity": -1
+      "strength": -1
     }
   },
   "soul_guardian_plate": {
-    "description": "胸甲（物防向），物防+10 魔防+2，力量+1，敏捷-1",
+    "description": "胸甲（物防向），物防+10 魔防+2，力量+2，敏捷-1",
     "enable_direction": false,
     "equipment_part": "chest",
     "equipment_slot": "armor",
@@ -1078,12 +3639,11 @@
       "守护"
     ],
     "type": "armor",
-    "upgrade_tier": 0,
     "use_type": "equipment",
     "attrs": {
+      "dexterity": -1,
       "physical_defense": 1,
-      "strength": 1,
-      "dexterity": -1
+      "strength": 2
     }
   },
   "traveler_boots": {
@@ -1105,7 +3665,6 @@
       "冰冻"
     ],
     "type": "armor",
-    "upgrade_tier": 0,
     "use_type": "equipment",
     "attrs": {
       "dexterity": 2,

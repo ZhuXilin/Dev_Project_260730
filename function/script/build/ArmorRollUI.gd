@@ -355,13 +355,14 @@ func _prepare_spin() -> void:
 
 
 func _quality_desc() -> String:
+	# ★ v8.x（第20条）：roll 等级同时提升「防具品质」与「词条倍率档权重」
 	match _quality_level:
-		0: return "common 为主"
-		1: return "rare 概率提升"
-		2: return "epic 概率提升"
-		3: return "legendary 出现"
-		4: return "高品几率大幅提升"
-		_: return "legendary 高概率"
+		0: return "common 为主 · 词条多为普通"
+		1: return "rare 概率提升 · 精良词条增多"
+		2: return "epic 概率提升 · 卓越词条增多"
+		3: return "legendary 出现 · 高倍率词条提升"
+		4: return "高品几率大幅提升 · 完美可期"
+		_: return "legendary 高概率 · 完美词条高概率"
 
 
 func _on_upgrade_quality() -> void:
@@ -567,7 +568,11 @@ func _render_result() -> void:
 				mark.custom_minimum_size = Vector2(7, 7)
 				school_row.add_child(mark)
 				var tag := Label.new()
-				tag.text = "%s %d件" % [str(m.get("school", "")), int(m.get("count", 1))]
+				var m_count : int = int(m.get("count", 0))
+				if bool(m.get("activated", false)):
+					tag.text = "%s %d件 已激活" % [str(m.get("school", "")), m_count]
+				else:
+					tag.text = "%s %d件 未激活" % [str(m.get("school", "")), m_count]
 				tag.add_theme_font_size_override("font_size", FS_BODY)
 				tag.add_theme_color_override("font_color", mcolor)
 				school_row.add_child(tag)
@@ -606,8 +611,8 @@ func _render_result() -> void:
 		unit_row.add_child(card)
 
 
-## ★ v7.68：预判落位结果，让"该给谁"一眼可见（不改动任何状态）。
-## 口径与 BuildManager.apply_armor 的同流派并入计数一致。
+## ★ v7.68 / v8.x：预判落位结果，让"该给谁"一眼可见（不改动任何状态）。
+## 口径与 BuildManager.apply_armor 的同流派并入一致：并入保留词条 → n+1；≥2 件激活（三件套/机制开关）。
 func _preview_placement(ud: UnitData, school: String, cap: int) -> String:
 	if ud == null:
 		return ""
@@ -617,13 +622,18 @@ func _preview_placement(ud: UnitData, school: String, cap: int) -> String:
 	for m in mechs:
 		if str(m.get("school", "")) != school:
 			continue
-		var count: int = int(m.get("count", 1)) + 1
+		var cur: int = int(m.get("count", 0))
 		var new_cap: int = maxi(int(m.get("cap", 1)), cap)
-		return "并入 → %d 件（上限 %d 件）" % [count, new_cap]
+		if cur >= new_cap:
+			return "已达上限 %d 件（可返还/替换词条）" % new_cap
+		var next_n: int = cur + 1
+		if cur < BuildManager.ACTIVATION_MIN_PIECES and next_n >= BuildManager.ACTIVATION_MIN_PIECES:
+			return "并入 → %d 件 · 激活（上限 %d 件）" % [next_n, new_cap]
+		return "并入 → %d 件（上限 %d 件）" % [next_n, new_cap]
 	var used: int = mechs.size()
 	var slots: int = ud.max_armor_slots   # ★ v7.68：槽位保持原样
 	if used < slots:
-		return "新流派 → 1 件"
+		return "新流派 → 1 件（未激活）"
 	# 槽满：覆盖会删掉该流派所有旧防具，统计件数
 	var remove_n: int = 0
 	for slot in ud.armor_slots:
@@ -766,7 +776,7 @@ func _show_capped_choice(ud: UnitData, slot_idx: int, school: String, affixes: A
 	var inject_text : String = "用新防具词条替换该槽旧词条"
 	if _inject_used_this_session:
 		inject_text = "本场已用过替换，本次只能返还金币"
-	var a_detail : String = "退回本次抽取花费 %dG（该流派已达上限）" % refund_gold
+	var a_detail : String = "退回本次抽取花费 %dG（该流派已达深度上限）" % refund_gold
 	var b_detail : String = inject_text + "：" + _affix_summary(affixes, ud)
 	var refund_cb := func():
 		_refund_capped_roll(refund_gold)
@@ -807,17 +817,14 @@ func _refund_capped_roll(amount: int) -> void:
 	_refresh()
 
 
-## ★ v8.x：词条摘要统一为「名称：描述（含依赖属性与实际生效值）」，不再只给异常词条展开；
+## ★ v8.x：词条摘要统一为「名称［倍率档］：描述（含依赖属性与实际生效值）」；
 ##   unit 非空时按该单位属性换算（落位确认/替换词条时都能看到给谁生效多少）。
 func _affix_summary(affixes: Array, unit = null) -> String:
 	var parts : Array = []
 	for a in affixes:
 		if not (a is Dictionary):
 			continue
-		var aid : String = str(a.get("id", ""))
-		var d : Dictionary = AffixManager.get_affix(aid)
-		var label : String = str(d.get("name", aid if aid != "" else "?"))
-		parts.append("%s：%s" % [label, AffixManager.format_description(aid, int(a.get("value", 0)), unit)])
+		parts.append(AffixManager.format_affix_line(a as Dictionary, unit))
 	return " / ".join(parts) if not parts.is_empty() else "无词条"
 
 
@@ -829,7 +836,8 @@ func _on_merge_cancelled() -> void:
 
 func _do_apply_armor(ud: UnitData, item_id: String, quality: String, affixes: Array = [], slot_idx: int = -1) -> void:
 	# ★ v7.94：slot_idx>=0 表示玩家点了具体空槽（仅新流派走这里）；同流派由 _on_place 走并入
-	var result := BuildManager.apply_armor(ud, item_id, quality, "", affixes, slot_idx)
+	# ★ v8.x（第20条）：把当前 roll 品质等级传入，重复词条防呆重抽时沿用同一倍率档权重
+	var result := BuildManager.apply_armor(ud, item_id, quality, "", affixes, slot_idx, _quality_level)
 	match str(result.get("result", "")):
 		"merge":
 			# ★ v8.x：同流派已达上限（Lv 未提升）→ 弹「返还金币 / 替换词条」二选一
@@ -853,7 +861,7 @@ func _do_apply_armor(ud: UnitData, item_id: String, quality: String, affixes: Ar
 
 ## ★ v7.68：替换执行——覆盖点击槽的流派与新词条
 func _do_overwrite_at(ud: UnitData, slot_idx: int, slot_school: String,item_id: String, quality: String, affixes: Array, inherit_lv: int) -> void:
-	BuildManager.overwrite_at_slot(ud, slot_idx, slot_school, item_id, quality, affixes, inherit_lv)
+	BuildManager.overwrite_at_slot(ud, slot_idx, slot_school, item_id, quality, affixes, inherit_lv, _quality_level)
 	SoundManager.play_get_item_sound()
 	_set_current({})
 	_refresh()

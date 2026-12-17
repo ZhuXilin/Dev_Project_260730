@@ -43,8 +43,8 @@ class_name ItemData
 @export var tags: Array[String] = []
 ## ★ v7.66：固定效果/融合/指定套装已全部移除，防具回归干净基础数据（数值+标签）。
 ##   后续词条与 build 构建将重建，届时再定义新的效果字段。
-## ★ v7.31：升级层级（与稀有度解耦，只乘防御数值）。0=普通 1=金 2=钻
-@export var upgrade_tier: int = 0
+## ★ v8.x（第21条）：旧「升级层级 upgrade_tier（0普通/1金/2钻）」全系统移除——
+##   防具等级统一由「品质档」表达（common/rare/epic/legendary → 图标角标 1~4）。
 
 @export var no_sell: bool = false
 
@@ -59,18 +59,11 @@ class_name ItemData
 @export var enable_direction: bool = true
 
 
-## ★ v7.86：升级层级倍率（与 combat_config.json 的 upgrade_tier_mult 同口径）。
-##   内联在 Resource 里，避免 Resource 依赖 autoload 的加载顺序问题。
-const UPGRADE_TIER_MULT : Dictionary = {"0": 1.0, "1": 1.5, "2": 2.0}
-
 ## 返回该防具的防御点数（1 点 = 1% 减伤）。
+## ★ v8.x（第21条）：升级层级倍率已移除，防御点数只由基础防御 + attrs 防御键决定。
 func get_defense_points(is_magic: bool) -> float:
 	var base : int = magic_defense if is_magic else physical_defense
 	var key : String = "magic_defense" if is_magic else "physical_defense"
 	# ★ v7.90：防具属性字典里的防御键（如物防+2）可再补防御点数
 	base += int(attrs.get(key, 0))
-	# ★ v7.86：升级层级倍率生效——0普通×1.0 / 1金×1.5 / 2钻×2.0。
-	#   此前该倍率只有定义与配置加载、零消费者，升金/钻对战斗无影响。
-	#   只乘防御点数，不改属性加成。
-	var tier_mult : float = float(UPGRADE_TIER_MULT.get(str(upgrade_tier), 1.0))
-	return float(base) * tier_mult
+	return float(base)

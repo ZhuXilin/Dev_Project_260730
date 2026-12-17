@@ -678,7 +678,11 @@ func _on_back_pressed():
 func _on_build_awakened_arena(unit_data, school: String, new_level: int, color: Color) -> void:
 	if not is_inside_tree():
 		return
-	var tag := "觉醒" if new_level <= 1 else "Lv%d 质变" % new_level
+	var tag := "觉醒"
+	if new_level >= BuildManager.ACTIVATION_MIN_PIECES:
+		tag = "激活"
+	if new_level >= 3:
+		tag += " · 三件套"
 	var uname := str(unit_data.display_name) if unit_data != null and str(unit_data.display_name) != "" else "单位"
 	if hint_label:
 		hint_label.text = "★ %s · %s %s！" % [uname, school, tag]

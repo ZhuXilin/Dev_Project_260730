@@ -1299,7 +1299,11 @@ func get_suppressed_range_unit() -> Unit:
 ## ★ v6.34（B1）：build 觉醒仪式反馈——震屏 + 流派色飘字 + 单位高亮。
 ##   防具 roll 多在战后结算触发，此时战场可能无对应单位；hint 始终生效，高亮仅在单位存在时执行。
 func _on_build_awakened(unit_data, school: String, new_level: int, color: Color) -> void:
-	var tag := "觉醒" if new_level <= 1 else "Lv%d 质变" % new_level
+	var tag := "觉醒"
+	if new_level >= BuildManager.ACTIVATION_MIN_PIECES:
+		tag = "激活"
+	if new_level >= 3:
+		tag += " · 三件套"
 	SignalBus.request_hint_override.emit("★ %s · %s %s！" % [_display_name_of(unit_data), school, tag], 1.6)
 	SignalBus.request_screen_shake.emit(0.25, 5.0, Vector2.ZERO)
 	# 战场存在该单位则高亮其所在格
@@ -1528,6 +1532,17 @@ func _on_request_show_info(unit: Unit):
 				status_parts.append("%s%d" % [str(st.get("name", "")), int(st.get("turns", 0))])
 		if not status_parts.is_empty():
 			lines.append("异常: " + " ".join(status_parts))
+
+	# ★ v8.x（第20条）：已激活流派（同流派词条 ≥2 条）——只列已激活，带件数，按流派色着色。
+	#   每条词条的独立倍率在装备配置悬停面板里逐条展示（流派本身不再有固定倍率）。
+	var act_schools : Array = BuildManager.get_activated_schools(unit)
+	if not act_schools.is_empty():
+		var school_parts : Array = []
+		for sc in act_schools:
+			var scol : Color = sc.get("color", Color.WHITE)
+			school_parts.append("[color=#%s]%s %d件[/color]" % [
+				scol.to_html(false), str(sc.get("school", "")), int(sc.get("count", 0))])
+		lines.append("流派: " + " ".join(school_parts))
 
 	# ★ v6.89：魂火是我方机制——敌方不吃魂火，相关加成/标签一律按未激活处理。
 	var is_player_team : bool = (us.team_id == 0)

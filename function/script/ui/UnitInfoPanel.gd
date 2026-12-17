@@ -90,6 +90,13 @@ func refresh():
 		lines.append("智力    %d" % int(display_unit.intelligence))
 		lines.append("信仰    %d" % int(display_unit.faith))
 		lines.append("移动力  %d" % display_unit.move_range)
+		# ★ v8.x（第20条）：已激活流派（同流派词条 ≥2 条）；倍率归每条词条各自所有，这里只列件数
+		var act_sc : Array = BuildManager.get_activated_schools(display_unit)
+		if not act_sc.is_empty():
+			var sc_names : Array = []
+			for sc in act_sc:
+				sc_names.append("%s %d件" % [str(sc.get("school", "")), int(sc.get("count", 0))])
+			lines.append("流派    " + " ".join(sc_names))
 		desc = unit_dict.get("description", "")
 	else:
 		display = unit_dict.get("display_name", current_unit_name)

@@ -53,6 +53,9 @@ func setup(effect_id : String, world_pos : Vector2, max_duration : float = 0.0,
 			mat.set_shader_parameter("tint_color", Color(tint_color.r, tint_color.g, tint_color.b, 1.0))
 			mat.set_shader_parameter("tint_strength", 1.0)
 			sprite.material = mat
+	else:
+		# 无流派：显式清空材质，确保不会继承任何残留染色（每个实例独立）
+		sprite.material = null
 
 	# 总时长收敛：配置帧长算出原始时长，若超过表演窗口就整体加速。
 	var total : float = frame_count * frame_duration
